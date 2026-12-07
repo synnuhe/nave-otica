@@ -904,6 +904,7 @@ html,body{overflow-x:hidden;max-width:100%}
 
 <div class="qrbox" id="qrBox" hidden><div class="qrc">
   <h3>Bipar ficha</h3><p class="note" id="qrQuem"></p>
+  <div id="qrCam" hidden style="position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;margin:4px 0 8px"><video id="qrVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video><div style="position:absolute;inset:16%;border:2px solid #22D3EE;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35),0 0 18px #22D3EE"></div><div style="position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#cfefff;font-size:13px">Aponte para o QR da ficha</div></div>
   <button class="btn" type="button" id="qrFoto">📷 Tirar foto do QR</button><input type="file" id="qrArq" accept="image/*" capture="environment" hidden>
   <label class="lbl" for="qrIn">Ou digite o código da ficha</label><input class="in" id="qrIn" autocomplete="off" autocapitalize="characters" placeholder="Ex.: OSGL0002PRAF">
   <div class="chips" style="justify-content:flex-end"><button class="chip" type="button" id="qrX">Cancelar</button><button class="chip on" type="button" id="qrOk">Ok</button></div>
@@ -1098,7 +1099,7 @@ html,body{overflow-x:hidden;max-width:100%}
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sincronizar(); });
     };
     document.body ? vai() : addEventListener('DOMContentLoaded', vai);
-    if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
@@ -2180,10 +2181,19 @@ function imprimirFicha(os){
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
   const html=fichaDocHTML(fichasDe(r));
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios||window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;
 }
+function imprimirNaPagina(html){
+  let pa=$('printArea');if(pa)pa.remove();pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);
+  const d=new DOMParser().parseFromString(html,'text/html');const css=[...d.querySelectorAll('style')].map(s=>s.textContent).join('\n').replace(/@page\{[^}]*\}/g,'').replace(/html,body\{/g,':host{display:block;');
+  const sh=pa.attachShadow({mode:'open'});sh.innerHTML='<style>'+css+'</style>'+d.body.innerHTML;
+  if(!$('printStyle')){const st=document.createElement('style');st.id='printStyle';st.textContent='@media screen{#printArea{display:none}}@media print{@page{size:A4 portrait;margin:8mm}html,body{background:#fff!important;height:auto!important;overflow:visible!important}body>*:not(#printArea){display:none!important}#printArea{display:block!important}}';document.head.appendChild(st);}
+  const tira=()=>{const x=$('printArea');if(x)x.remove();};addEventListener('afterprint',tira,{once:true});
+  setTimeout(()=>{window.print();setTimeout(tira,60000);},250);}
 function ajustaPrev(){document.querySelectorAll('.fprev').forEach(b=>{const w=b.clientWidth;b.querySelector('.fpi').style.zoom=(w/740).toFixed(3);});}
 addEventListener('resize',ajustaPrev);
 
@@ -3832,7 +3842,25 @@ function quem(tit,cb,reusar){if(reusar&&S.leitor&&Date.now()-S.leitorT<3e5){S.le
   escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado quem fez.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',p=>{S.leitor=p;S.leitorT=Date.now();cb(p);}));}
 function lerQR(continua){quem('Quem está bipando?',p=>{
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'lerqr'}));return;}
-  $('qrIn').value='';$('qrQuem').textContent='Bipando como '+p[1];$('qrFoto').hidden=!('BarcodeDetector' in window);$('qrBox').hidden=false;setTimeout(()=>$('qrIn').focus(),60);},continua);}
+  $('qrIn').value='';$('qrQuem').textContent='Bipando como '+p[1];$('qrFoto').hidden=false;$('qrBox').hidden=false;camStart();},continua);}
+/* leitura do QR pela câmera do iPhone/iPad no Safari (no app Expo quem lê é o próprio app) */
+let qrStream=null,qrTimer=null;
+function jsqrCarrega(){if(window.jsQR)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src='jsqr.js';s.onload=()=>ok(!!window.jsQR);s.onerror=()=>ok(false);document.head.appendChild(s);});}
+async function camStart(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!(await jsqrCarrega()))return;
+  try{qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});}
+  catch(_){$('qrQuem').textContent+=' · câmera não liberada: tire foto ou digite o código';return;}
+  if($('qrBox').hidden){camStop();return;}
+  const v=$('qrVid');v.srcObject=qrStream;$('qrCam').hidden=false;try{await v.play();}catch(_){}
+  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+  qrTimer=setInterval(()=>{if(!v.videoWidth)return;const w=480,h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;x.drawImage(v,0,0,w,h);
+    const r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});
+    if(r&&r.data){camStop();$('qrBox').hidden=true;try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}processaQR(r.data);}},180);}
+function camStop(){clearInterval(qrTimer);qrTimer=null;if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null;}const v=$('qrVid');if(v)v.srcObject=null;if($('qrCam'))$('qrCam').hidden=true;}
+async function qrDaFoto(fl){const bm=await createImageBitmap(fl);
+  if('BarcodeDetector' in window){const r=await new BarcodeDetector({formats:['qr_code']}).detect(bm);return r[0]?r[0].rawValue:null;}
+  if(!(await jsqrCarrega()))return null;const w=Math.min(1200,bm.width),h=Math.round(bm.height*w/bm.width);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bm,0,0,w,h);
+  const r=jsQR(x.getImageData(0,0,w,h).data,w,h);return r?r.data:null;}
 document.addEventListener('click',e=>{if(e.target.closest('[data-lerqr]'))lerQR();});
 window.naveQR=code=>processaQR(code);
 function processaQR(raw){const p=S.leitor;if(!p){lerQR();return;}S.leitorT=Date.now();
@@ -3874,12 +3902,12 @@ function processaQR(raw){const p=S.leitor;if(!p){lerQR();return;}S.leitorT=Date.
     if(pend.length>1)op.push({html:`<div class="av">1</div><div><b>Exceção: entregar só este par</b><small>${f.sub} · o cliente leva um antes${todos?'':' (o outro ainda não voltou)'}</small></div>`,on:()=>{S.entrega=null;entrega([f]);}});
     folha(todos?'Entregar o pedido?':'Pedido incompleto',(todos?'':`Ainda não voltou: ${pend.filter(x=>x.st<2).map(x=>x.sub+' ('+(x.cliente||'').split(' ')[0]+')').join(', ')}. `)+(sd>0?`Atenção: falta receber ${brl(sd)} nesta OS. `:'')+'O normal é entregar todos os pares juntos.',[...op,abre]);return;}
   folha('Já entregue',f.sub+' foi entregue por '+(pessoa(f.porEnt)||['','—'])[1]+' em '+new Date(f.tEnt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'.',[abre,...mais]);}
-$('qrOk').onclick=()=>{const v=$('qrIn').value.trim();if(!v)return;$('qrBox').hidden=true;processaQR(v);};
+$('qrOk').onclick=()=>{const v=$('qrIn').value.trim();if(!v)return;camStop();$('qrBox').hidden=true;processaQR(v);};
 $('qrIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('qrOk').click();});
-$('qrX').onclick=()=>{$('qrBox').hidden=true;};
+$('qrX').onclick=()=>{camStop();$('qrBox').hidden=true;};
 $('qrFoto').onclick=()=>$('qrArq').click();
-$('qrArq').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;try{const bm=await createImageBitmap(fl);const r=await new BarcodeDetector({formats:['qr_code']}).detect(bm);
-  if(r[0]){$('qrBox').hidden=true;processaQR(r[0].rawValue);}else $('qrQuem').textContent='Não achei o QR na foto. Tente de novo ou digite o código.';}catch(_){$('qrQuem').textContent='Não consegui ler. Digite o código da ficha.';}};
+$('qrArq').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;try{const v=await qrDaFoto(fl);
+  if(v){camStop();$('qrBox').hidden=true;processaQR(v);}else $('qrQuem').textContent='Não achei o QR na foto. Tente de novo ou digite o código.';}catch(_){$('qrQuem').textContent='Não consegui ler. Digite o código da ficha.';}};
 
 /* cores do histórico */
 function corEv(e){e=String(e);return /desfeito/i.test(e)?'ev-desf':/entregue ao cliente|Pedido completo/i.test(e)?'ev-ent':/recebido do laborat/i.test(e)?'ev-volta':/enviado ao laborat/i.test(e)?'ev-lab':/arrumado|WhatsApp/i.test(e)?'ev-arr':'';}
