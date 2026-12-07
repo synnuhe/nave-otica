@@ -1986,12 +1986,72 @@ function imprimirFicha(os){
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
-  if((ios&&tela)||window.NAVE_PRINT_SAFARI){imprimirPeloSafari(html);return;}
+  if((ios&&tela)||window.NAVE_PRINT_SAFARI){fichaParaCompartilhar(r,html);return;}
   if(ios||window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;
 }
+
+/* ---------- Ficha em PDF (para o app na Tela de Início do iPhone: Compartilhar → Imprimir / WhatsApp / Arquivos) ---------- */
+function fichaImg(src){return new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src;});}
+function desenhaFicha(c,f,X,Y,W,logo){
+  const k=W/740,F=(px,w)=>c.font=(w||400)+' '+(px*k)+'px -apple-system,"Helvetica Neue",Arial,sans-serif',T=(t,x,y,cor)=>{c.fillStyle=cor||'#111';c.fillText(t,X+x*k,Y+y*k);};
+  const d=x=>(x===0||x)&&String(x).trim()!==''?String(x):'—';const multi=/multi|ocup|bifo/i.test(f.familia||'')||f.md.pertoOd||f.md.pertoOe;
+  c.textBaseline='alphabetic';c.textAlign='left';
+  // cabeçalho
+  if(logo){const h=34,w=logo.width*h/logo.height;c.drawImage(logo,X,Y+8*k,w*k,h*k);}
+  F(9,700);T('FICHA DE LABORATÓRIO'+(f.par?' · '+String(f.par).toUpperCase():''),150,18,'#555');F(22,700);T(d(f.sub),150,44);
+  // QR
+  const svg=f.sub?NAVEQR('NAVE:'+f.sub,62):'';const vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
+  if(vb&&pd){const q=62*k,qx=X+W-q,qy=Y+2*k;c.save();c.fillStyle='#fff';c.fillRect(qx,qy,q,q);c.translate(qx,qy);c.scale(q/vb,q/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
+  c.textAlign='right';F(9.5);T('OS principal',740-76,20,'#444');F(13,700);T(d(f.os),740-76,36);F(9.5);T(new Date(f.data).toLocaleDateString('pt-BR'),740-76,50,'#444');c.textAlign='left';
+  c.fillStyle='#111';c.fillRect(X,Y+70*k,W,2*k);
+  F(9,700);T('CLIENTE',0,92,'#555');F(14,700);T(d(f.cliente),62,93);
+  // caixas Lente / Armação
+  const caixa=(x,y,w,tit,linhas)=>{const lh=14,h=20+linhas.length*lh+4;c.strokeStyle='#bbb';c.lineWidth=k;c.beginPath();c.roundRect?c.roundRect(X+x*k,Y+y*k,w*k,h*k,6*k):c.rect(X+x*k,Y+y*k,w*k,h*k);c.stroke();
+    F(9,700);T(tit.toUpperCase(),x+8,y+14,'#555');
+    linhas.forEach((ln,i)=>{let cx=x+8;const cy=y+30+i*lh;ln.forEach(([lab,val])=>{F(10.5);c.fillStyle='#666';c.fillText(lab+' ',X+cx*k,Y+cy*k);cx+=c.measureText(lab+' ').width/k;F(10.5,600);c.fillStyle='#111';c.fillText(val,X+cx*k,Y+cy*k);cx+=c.measureText(val).width/k+10;});});return h;};
+  const lente=[[['Fabricante',d(f.fab)]],[['Produto',d(f.produto)]],[['Tipo',d(f.familia)]],[['Material / índice',d(f.material)+(f.linha&&f.linha!=='Incolor'?' · '+f.linha:'')]],[['Tratamento',d(f.trat)]]];if(f.cod)lente.push([['Código',f.cod]]);
+  const arm=[[['Descrição',d(f.arm)]],[['Origem',d(f.armOrigem)]]];if(f.armCod)arm.push([['Código',f.armCod]]);
+  arm.push([['Horizontal',d(f.md.h)],['Vertical',d(f.md.v)]],[['Maior diagonal',d(f.md.d)],['Ponte',d(f.md.p)]],[['Dist. vértice',d(f.md.dv)],['Curvatura',d(f.md.curv)+(f.md.curv?'°':'')]],[['Pantoscópica',d(f.md.panto)+(f.md.panto?'°':'')]]);
+  const yb=104,hb=Math.max(caixa(0,yb,366,'Lente',lente),caixa(374,yb,366,'Armação',arm));
+  // tabelas
+  const tabela=(x,y,w,cab,lin)=>{const n=cab.length,cw=w/n,rh=22;c.strokeStyle='#bbb';c.lineWidth=k;
+    for(let r=0;r<=lin.length;r++)for(let j=0;j<n;j++){const cx=X+(x+j*cw)*k,cy=Y+(y+r*rh)*k;if(r===0||j===0){c.fillStyle='#f0f2f5';c.fillRect(cx,cy,cw*k,rh*k);}c.strokeRect(cx,cy,cw*k,rh*k);
+      const t=r===0?cab[j]:lin[r-1][j];c.textAlign='center';F(r===0||j===0?9:12,700);T(t,x+j*cw+cw/2,y+r*rh+15);c.textAlign='left';}return rh*(lin.length+1);};
+  const yt=yb+hb+8;const rx=f.rx||{OD:{},OE:{}};
+  const ht=tabela(0,yt,366,['','Esférico','Cilíndrico','Eixo','Adição'],['OD','OE'].map(e=>[e,d((rx[e]||{}).esf),d((rx[e]||{}).cil),d((rx[e]||{}).eixo),d((rx[e]||{}).add)]));
+  tabela(374,yt,366,multi?['','DNP longe','DNP perto','Altura']:['','DNP','Altura'],['Od','Oe'].map(e=>multi?[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['perto'+e]),d(f.md['alt'+e])]:[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['alt'+e])]));
+  const yo=yt+ht+8;c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);}
+async function fichaPDF(fichas){
+  const PW=1240,PH=1754,M=47,HALF=803,logo=await fichaImg(LABLOGO),paginas=[];
+  for(let i=0;i<fichas.length;i+=2){const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
+    desenhaFicha(c,fichas[i],M+20,M+10,PW-2*M-40,logo);
+    const yc=M+HALF+8;c.setLineDash([8,6]);c.strokeStyle='#888';c.lineWidth=2;c.beginPath();c.moveTo(M,yc);c.lineTo(PW-M,yc);c.stroke();c.setLineDash([]);
+    c.fillStyle='#888';c.font='18px Arial';c.textAlign='center';c.fillText('✂ corte aqui',PW/2,yc+22);c.textAlign='left';
+    if(fichas[i+1])desenhaFicha(c,fichas[i+1],M+20,yc+40,PW-2*M-40,logo);
+    const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));paginas.push(new Uint8Array(await b.arrayBuffer()));}
+  // PDF simples: uma imagem JPEG por página A4
+  const enc=new TextEncoder(),partes=[],offs=[];let tam=0;const add=x=>{const u=typeof x==='string'?enc.encode(x):x;partes.push(u);tam+=u.length;};
+  const n=paginas.length,obj=(id,corpo)=>{offs[id]=tam;add(id+' 0 obj\n');corpo();add('\nendobj\n');};
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1,()=>add('<</Type/Catalog/Pages 2 0 R>>'));
+  obj(2,()=>add('<</Type/Pages/Count '+n+'/Kids['+paginas.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>'));
+  paginas.forEach((jp,i)=>{const pg=3+i*3,im=pg+1,ct=pg+2,cs='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(pg,()=>add('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 '+im+' 0 R>>>>/Contents '+ct+' 0 R>>'));
+    obj(im,()=>{add('<</Type/XObject/Subtype/Image/Width '+PW+'/Height '+PH+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jp.length+'>>\nstream\n');add(jp);add('\nendstream');});
+    obj(ct,()=>add('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream'));});
+  const total=3+n*3,xref=tam;add('xref\n0 '+total+'\n0000000000 65535 f \n');for(let i=1;i<total;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  add('trailer\n<</Size '+total+'/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(partes,{type:'application/pdf'});}
+async function fichaParaCompartilhar(r,html){
+  let arq=null;try{arq=new File([await fichaPDF(fichasDe(r))],'Ficha '+r.os+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
+  const pode=arq&&navigator.canShare&&navigator.canShare({files:[arq]});
+  const ops=[];
+  if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a ficha</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:'Ficha '+r.os}).catch(()=>{});}});
+  ops.push({html:'<div class="av">↗</div><div><b>Abrir a ficha no Safari</b><small>Outra forma de imprimir</small></div>',on:()=>{fechaSheet();imprimirPeloSafari(html);}});
+  folha('Ficha '+r.os+' pronta',pode?'Toque em “Imprimir ou enviar” e escolha Imprimir (ou WhatsApp).':'Este aparelho não abriu o Compartilhar. Use a opção do Safari.',ops);}
 /* App na Tela de Início do iPhone não deixa imprimir: abre a ficha numa página do Safari, que imprime */
 async function imprimirPeloSafari(html){
   const leve=html.split(LABLOGO).join('lablogo.png');let cod;
