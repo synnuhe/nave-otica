@@ -1985,11 +1985,21 @@ function imprimirFicha(os){
   const html=fichaDocHTML(fichasDe(r));
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  if((ios&&tela)||window.NAVE_PRINT_SAFARI){imprimirPeloSafari(html);return;}
   if(ios||window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;
 }
+/* App na Tela de Início do iPhone não deixa imprimir: abre a ficha numa página do Safari, que imprime */
+async function imprimirPeloSafari(html){
+  const leve=html.split(LABLOGO).join('lablogo.png');let cod;
+  try{const cs=new Blob([leve]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());
+    let b='';for(let i=0;i<buf.length;i+=8192)b+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));cod='z'+btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+  catch(_){cod='t'+encodeURIComponent(leve);}
+  const url=new URL('ficha.html',location.href).href+'#'+cod;
+  const w=window.open(url,'_blank');if(!w)location.href=url;}
 function imprimirNaPagina(html){
   let pa=$('printArea');if(pa)pa.remove();pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);
   const d=new DOMParser().parseFromString(html,'text/html');const css=[...d.querySelectorAll('style')].map(s=>s.textContent).join('\n').replace(/@page\{[^}]*\}/g,'').replace(/html,body\{/g,':host{display:block;');

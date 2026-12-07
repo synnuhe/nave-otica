@@ -1,0 +1,24 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ficha de laboratório · NAVE</title>
+<style>#naveBar{position:sticky;top:0;z-index:9;display:flex;gap:10px;justify-content:center;align-items:center;padding:12px;background:#0a1230;font:600 16px -apple-system,sans-serif;color:#fff}
+#naveBar button{font:700 17px -apple-system,sans-serif;padding:12px 22px;border:0;border-radius:12px;background:linear-gradient(90deg,#1c6dff,#29c4ff);color:#fff}
+#naveBar small{opacity:.75;font-weight:500}@media print{#naveBar{display:none}}@media screen{#ficha{width:760px;transform:scale(var(--k,1));transform-origin:0 0}}</style></head>
+<body><div id="naveBar"><button type="button" onclick="window.print()">🖨 Imprimir ficha</button><small>ou Compartilhar → Imprimir</small></div><div id="ficha">Carregando a ficha…</div>
+<script>
+(async function(){
+  var h=location.hash.slice(1),html='';
+  try{
+    if(h[0]==='z'){var b=h.slice(1).replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';var bin=atob(b),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      html=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}
+    else if(h[0]==='t')html=decodeURIComponent(h.slice(1));
+  }catch(e){document.getElementById('ficha').textContent='Não consegui abrir a ficha. Volte ao NAVE e toque em imprimir de novo.';return;}
+  if(!html){document.getElementById('ficha').textContent='Ficha vazia. Volte ao NAVE e toque em imprimir de novo.';return;}
+  var d=new DOMParser().parseFromString(html,'text/html');
+  d.querySelectorAll('style').forEach(function(s){document.head.appendChild(s);});
+  document.getElementById('ficha').innerHTML=d.body.innerHTML;
+  var imgs=[].slice.call(document.images).filter(function(i){return !i.complete;});
+  await Promise.all(imgs.map(function(i){return new Promise(function(ok){i.onload=i.onerror=ok;});}));
+  var aj=function(){document.getElementById('ficha').style.setProperty('--k',Math.min(1,innerWidth/760));};aj();addEventListener('resize',aj);
+  setTimeout(function(){try{window.print();}catch(_){}} ,400);
+})();
+</script></body></html>
