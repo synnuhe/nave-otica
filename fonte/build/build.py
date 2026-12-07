@@ -13,7 +13,7 @@ cab=open(os.path.join(R,'src','cabecalho-pwa.html'),encoding='utf8').read()
 html=html.replace('<!--NAVE-NUVEM-->','<script>\n'+nuvem+'\n</script>',1)
 os.makedirs(os.path.join(R,'saida'),exist_ok=True)
 open(os.path.join(R,'saida','nave-otica-venda.html'),'w',encoding='utf8').write(html)
-site=os.path.join(R,'site'); os.makedirs(site,exist_ok=True)
+site=os.path.join(os.path.dirname(R),'') if os.environ.get('NAVE_REPO') else os.path.join(R,'site'); os.makedirs(site,exist_ok=True)
 pagina=('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
   '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">'
   + cab + '</head><body>' + html + '</body></html>')

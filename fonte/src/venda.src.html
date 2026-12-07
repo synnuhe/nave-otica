@@ -1699,7 +1699,7 @@ function nvQuem(){return S.pessoa?S.pessoa[1]:(S.ger?S.ger[1]||null:null);}
 function nvLoja(){return {fila:S.fila,st:S.st,log:S.log.slice(0,300)};}
 function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;
   try{for(const r of S.regs){if(r.ex)continue;const j=JSON.stringify(r);if(NV.os[r.os]!==j){NV.os[r.os]=j;NaveNuvem.salvarOS(r.os,JSON.parse(j),nvQuem());}}
-    const l=JSON.stringify(nvLoja());if(NV.loja!==l){NV.loja=l;NaveNuvem.salvarEstado('loja',JSON.parse(l),nvQuem());}}catch(e){console.error('nuvem',e);}}
+    const l=JSON.stringify(nvLoja());if(NV.loja!==l&&NaveNuvem.status().pronto){NV.loja=l;NaveNuvem.salvarEstado('loja',JSON.parse(l),nvQuem());}}catch(e){console.error('nuvem',e);}}
 function nuvemRecebe(tipo,k,d){if(!d)return;S.nvAplicando=true;try{
   if(tipo==='os'){if(NV.os[k]===JSON.stringify(d))return;migra(d);const i=S.regs.findIndex(r=>r.os===k);
     if(i>=0)S.regs[i]=d;else{S.regs.push(d);S.regs.sort((a,b)=>(b.data||0)-(a.data||0));}
@@ -1736,7 +1736,7 @@ try{if(localStorage.getItem('nave-nuvem-inicio')!==NUVEM_ID){const old=localStor
   localStorage.removeItem(BASE);localStorage.setItem('nave-nuvem-inicio',NUVEM_ID);}}catch(_){}
 carrega();S.regs.forEach(migra);
 S.regs.forEach(r=>{NV.os[r.os]=JSON.stringify(r);});NV.loja=JSON.stringify(nvLoja());
-if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]));NaveNuvem.iniciar({aoMudar:nuvemRecebe});}S.minhas=false;S.ger=null;
+if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]));NaveNuvem.iniciar({aoMudar:nuvemRecebe});let _nvP=false;NaveNuvem.aoStatus(st=>{if(st.pronto&&!_nvP){_nvP=true;nuvemEnvia();}});}S.minhas=false;S.ger=null;
 const fmtData=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const pagoDe=r=>r.pags.reduce((s,p)=>s+p.valor,0);
 const saldoDe=r=>Math.round((r.total-pagoDe(r))*100)/100;
