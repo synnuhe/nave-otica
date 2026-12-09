@@ -326,6 +326,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .fx-box p{margin:1px 0}.fx-box p span{color:#666;margin-right:4px}
 .fx table{width:100%;border-collapse:collapse}.fx th,.fx td{border:1px solid #bbb;padding:4px 3px;text-align:center;font-size:11px}
 .fx th,.fx td{color:#111}.fx th{background:#f0f2f5;font-size:9px;font-weight:700}.fx td{font-weight:700;font-size:12px}
+.fx-ass{border:2px solid #111;border-radius:6px;padding:5px 8px;font-size:11px;background:#f3f3f3;color:#111}.fx-ass b{letter-spacing:.06em}
 .fx-obs{border:1px solid #bbb;border-radius:6px;padding:5px 8px;min-height:34px}.fx-obs span{display:block;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#555;font-weight:700}
 
 .sum .del{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}
@@ -690,6 +691,16 @@ html,body{overflow-x:hidden;max-width:100%}
 @media (max-width:520px){
   html:not(.rn) .wrap:has(#s-fila:not([hidden])){padding-top:calc(env(safe-area-inset-top,0px) + clamp(8px, (100dvh - 760px) / 3, 40px))!important}
 }
+
+/* assistência / garantia */
+.ev-ass{color:#FF9A52}
+.asstag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,138,61,.6);background:rgba(255,138,61,.12);color:#FFB27A;font-size:12px;font-weight:700}
+.par .ass{display:grid;gap:4px;padding:8px 10px;border-radius:12px;border:1px dashed rgba(255,138,61,.5);background:rgba(255,138,61,.06);font-size:12.5px;color:#FFC79E}
+.par .ass b{color:#FFB27A}
+.par .gar{font-size:12px;color:var(--muted)}.par .gar.fora{color:var(--amber)}
+.assbt{justify-self:start;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,138,61,.55);background:rgba(255,138,61,.08);color:#FFB27A;font-weight:700;font-size:13px}
+.assbt.cn{border-color:rgba(255,255,255,.2);background:transparent;color:var(--muted);font-weight:600}
+.assobs{width:100%;min-height:64px;margin:0 0 10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(120,170,255,.25);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:15px;box-sizing:border-box}
 </style>
 
 <div class="wrap" id="app">
@@ -2022,7 +2033,7 @@ function renderOS(){
   $('etabs').querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{S.osEtapa=+b.dataset.et;renderOS();});
   const L=base.filter(r=>S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
   $('oslist').innerHTML=L.slice(0,80).map(r=>{const sd=saldoDe(r),ac=acaoDe(r);return `<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}">
-    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${r.cli.nome||'Sem nome'} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
+    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${r.cli.nome||'Sem nome'} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
     ${ac.length?`<span class="acs">${ac.map(a=>`<span class="ac"><i></i>${a}</span>`).join('')}</span>`:''}</div>
     <span class="r">${brl(r.total)}${sd>0?`<em>falta ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nada aqui. Tudo em dia.</p>';
   $('oslist').querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>abrirOS(b.dataset.os));
@@ -2149,7 +2160,7 @@ const fichasDe=r=>r.fichas&&r.fichas.length?r.fichas:[];
 function fichaCorpo(f){
   const d=x=>esc(x)||'—';const multi=/multi|ocup|bifo/i.test(f.familia)||f.md.pertoOd||f.md.pertoOe;
   return `<div class="fx">
-  <div class="fx-hd"><img src="${LABLOGO}" alt="litz Lab"><div class="fx-tt"><span>FICHA DE LABORATÓRIO${f.par?' · '+esc(f.par).toUpperCase():''}</span><b>${d(f.sub)}</b></div>
+  <div class="fx-hd"><img src="${LABLOGO}" alt="litz Lab"><div class="fx-tt"><span>${assAberta(f)?'ASSISTÊNCIA / GARANTIA':'FICHA DE LABORATÓRIO'}${f.par?' · '+esc(f.par).toUpperCase():''}</span><b>${assAberta(f)?d(assCod(f,assAberta(f))):d(f.sub)}</b></div>
     <div class="fx-dt"><span>OS principal</span><b>${d(f.os)}</b><span>${new Date(f.data).toLocaleDateString('pt-BR')}</span></div><div class="fx-qr">${f.sub?NAVEQR('NAVE:'+f.sub,62):''}</div></div>
   <div class="fx-cli"><span>Cliente</span><b>${d(f.cliente)}</b></div>
   <div class="fx-2">
@@ -2161,6 +2172,7 @@ function fichaCorpo(f){
     <table><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${['OD','OE'].map(e=>`<tr><th>${e}</th><td>${d(f.rx[e].esf)}</td><td>${d(f.rx[e].cil)}</td><td>${d(f.rx[e].eixo)}</td><td>${d(f.rx[e].add)}</td></tr>`).join('')}</table>
     <table><tr><th></th><th>DNP${multi?' longe':''}</th>${multi?'<th>DNP perto</th>':''}<th>Altura</th></tr>${['Od','Oe'].map(e=>`<tr><th>${e.toUpperCase()}</th><td>${d(f.md['dnp'+e])}</td>${multi?`<td>${d(f.md['perto'+e])}</td>`:''}<td>${d(f.md['alt'+e])}</td></tr>`).join('')}</table>
   </div>
+  ${assAberta(f)?`<div class="fx-ass"><b>ASSISTÊNCIA ${esc(assCod(f,assAberta(f)))} · GARANTIA</b> — referente à OS ${esc(f.os)} / ${esc(f.sub)} · Motivo: ${esc(assAberta(f).motivo)}${assAberta(f).det?' ('+esc(assAberta(f).det)+')':''}${assAberta(f).obs?' · '+esc(assAberta(f).obs):''}</div>`:''}
   <div class="fx-obs"><span>Observações para o laboratório</span>${esc(f.obs)||'&nbsp;'}</div>
 </div>`;}
 const FICHA_CSS=`.fx{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;color:#111;font-size:10.5px;line-height:1.3;display:grid;gap:7px}
@@ -2173,6 +2185,7 @@ const FICHA_CSS=`.fx{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif
 .fx-box p{margin:1px 0}.fx-box p span{color:#666;margin-right:4px}
 .fx table{width:100%;border-collapse:collapse}.fx th,.fx td{border:1px solid #bbb;padding:4px 3px;text-align:center;font-size:11px}
 .fx th,.fx td{color:#111}.fx th{background:#f0f2f5;font-size:9px;font-weight:700}.fx td{font-weight:700;font-size:12px}
+.fx-ass{border:2px solid #111;border-radius:6px;padding:5px 8px;font-size:11px;background:#f3f3f3;color:#111}.fx-ass b{letter-spacing:.06em}
 .fx-obs{border:1px solid #bbb;border-radius:6px;padding:5px 8px;min-height:34px}.fx-obs span{display:block;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#555;font-weight:700}`;
 function fichaDocHTML(fichas){
   const metades=fichas.map(f=>`<div class="half">${fichaCorpo(f)}</div>`);
@@ -2185,7 +2198,7 @@ function fichaDocHTML(fichas){
 ${FICHA_CSS}</style></head><body>${pags.join('')}</body></html>`;}
 function imprimirFicha(os){
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
-  const html=fichaDocHTML(fichasDe(r));
+  const emA=fichasDe(r).filter(f=>assAberta(f)&&f.st===0);const html=fichaDocHTML(emA.length?emA:fichasDe(r));
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -3903,15 +3916,73 @@ return function(txt,px){var q=new QRCode(-1,L.M);q.addData(txt);q.make();var n=q
 
 /* ======== OS por par: QR da ficha ======== */
 const ev2=(r,t)=>{(r.eventos=r.eventos||[]).push([Date.now(),t]);};
+/* ---------- assistência / garantia ---------- */
+const ASS_MOT=['Grau / receita','Medida / montagem','Lente com defeito / risco','Veio diferente do pedido','Armação quebrada / solda','Adaptação','Outro'];
+const ASS_DIF=['Coloração (faltou ou cor errada)','Tratamento (antirreflexo, filtro azul, fotossensível)','Tipo de lente','Índice / material','Outro'];
+const ASS_ERRO={lab:'Laboratório',loja:'Loja',cli:'Adaptação do cliente'};
+const assAberta=f=>{const A=f.ass||[];const a=A[A.length-1];return a&&!a.tEnt?a:null;};
+const assCod=(f,a)=>f.sub+'-A'+a.n;
+function garantiaAte(f){const t0=f.tEnt0||((f.ass||[]).length?null:f.tEnt);let ate=0;
+  if(t0){const d=new Date(t0);d.setMonth(d.getMonth()+3);ate=d.getTime();}
+  for(const a of f.ass||[])if(a.tEnt)ate=Math.max(ate,a.tEnt+30*864e5);
+  return ate||null;}
+const fmtDia=t=>new Date(t).toLocaleDateString('pt-BR');
+function garantiaTxt(f){const ate=garantiaAte(f);if(!ate)return null;return Date.now()<=ate?{ok:true,t:'Garantia até '+fmtDia(ate)}:{ok:false,t:'Fora da garantia desde '+fmtDia(ate)};}
+/* abrir assistência: escolhe motivo, de quem foi o erro e o destino; fica no histórico com nome + PIN */
+function abrirAssist(r,f,p,depois){
+  const de=r.dona!==p[0]?' · venda de '+pessoa(r.dona)[1]:'';
+  const g=f.st===3?garantiaTxt(f):null;const n=(f.ass||[]).length+1;
+  const cod=f.sub+'-A'+n;const A={n,motivo:'',det:'',erro:'',obs:'',cortesia:!!(g&&!g.ok)};
+  const passo1=()=>folha('Assistência '+cod,(g?g.t+'. ':'')+'Qual é o problema?',ASS_MOT.map((m,k)=>({html:`<div class="av ass">${k+1}</div><div><b>${m}</b></div>`,on:()=>{A.motivo=m;if(k===3)passo1b();else passo2();}})));
+  const passo1b=()=>folha('Veio diferente do pedido','O que veio diferente?',ASS_DIF.map(m=>({html:`<div class="av ass">•</div><div><b>${m}</b></div>`,on:()=>{A.det=m;passo2();}})));
+  const passo2=()=>folha('De quem foi o erro?',A.motivo+(A.det?' · '+A.det:'')+'. Só para controle, a garantia não é cobrada.',Object.entries(ASS_ERRO).map(([k,t])=>({html:`<div class="av ass">!</div><div><b>${t}</b></div>`,on:()=>{A.erro=k;passo3();}})));
+  const passo3=()=>{folha('Confirmar assistência '+cod,`${f.cliente||''}${f.produto?' · '+f.produto:''}${de}\n${A.motivo}${A.det?' · '+A.det:''} · erro: ${ASS_ERRO[A.erro]}${A.cortesia?'\nCortesia de garantia (loja)':''}`,[
+      {html:'<div class="av lab">✓</div><div><b>Mandar ao laboratório</b><small>Volta para “Para enviar ao laboratório” · imprima a ficha '+cod+'</small></div>',on:()=>aplica('lab')},
+      {html:'<div class="av volta">✓</div><div><b>Resolver na loja</b><small>Ajuste feito aqui · vai para “Voltou: arrumar”</small></div>',on:()=>aplica('loja')}]);
+    const t=document.createElement('textarea');t.className='assobs';t.id='assObs';t.placeholder=A.motivo==='Outro'||A.det==='Outro'?'Descreva o problema (obrigatório)':'Observação (opcional)';
+    $('shLista').prepend(t);};
+  const aplica=dest=>{const o=($('assObs')&&$('assObs').value||'').trim();
+    if((A.motivo==='Outro'||A.det==='Outro')&&!o){$('assObs').focus();$('assObs').placeholder='Descreva o problema para continuar';return;}
+    A.obs=o;A.destino=dest;A.t=Date.now();A.por=p[0];A.ant={st:f.st,tEnt:f.tEnt,porEnt:f.porEnt,tLab:f.tLab,porLab:f.porLab,tVolta:f.tVolta,porVolta:f.porVolta,arr:r.arrumado||null,av:!!r.avisado};
+    if(f.st===3&&!f.tEnt0&&!(f.ass||[]).length)f.tEnt0=f.tEnt;
+    (f.ass=f.ass||[]).push(A);
+    f.st=dest==='lab'?0:2;if(dest==='lab'){f.tLab=null;f.porLab=null;}f.tVolta=dest==='loja'?Date.now():null;f.porVolta=dest==='loja'?p[0]:null;
+    r.arrumado=null;r.avisado=false;
+    const txt='assistência '+cod+' aberta · '+A.motivo+(A.det?' ('+A.det+')':'')+' · erro: '+ASS_ERRO[A.erro]+(A.cortesia?' · cortesia de garantia':'')+(dest==='loja'?' · resolver na loja':' · mandar ao laboratório')+(o?' · obs.: '+o:'');
+    (f.log=f.log||[]).push([Date.now(),txt,p[0]]);ev2(r,f.sub+': '+txt+' por '+p[1]+de);
+    sinc(r);grava();atualizaPend();if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);if(!$('s-os').hidden)renderOS();
+    folha('✓ Assistência '+cod+' aberta',dest==='lab'?'Imprima a ficha (sai com “ASSISTÊNCIA”), coloque no envelope e bipe o QR quando for ao laboratório.':'Quando o ajuste estiver pronto, toque em “Pedido arrumado” para avisar o cliente e entregue bipando o QR.',[
+      {html:'<div class="av">OS</div><div><b>Abrir a OS '+r.os+'</b><small>'+esc(r.cli.nome||'')+'</small></div>',on:()=>{fechaSheet();abrirPasta('os');abrirOS(r.os,p);}}]);
+    if(depois)depois();};
+  if(g&&!g.ok){folha('Fora da garantia',f.sub+': '+g.t+'. Só pode abrir como cortesia da loja. Fica registrado no histórico em nome de '+p[1]+'.',[
+      {html:'<div class="av ass">★</div><div><b>Abrir como cortesia de garantia (loja)</b><small>Exceção feita pela loja</small></div>',on:passo1},
+      {html:'<div class="av">✕</div><div><b>Não abrir</b></div>',on:fechaSheet}]);return;}
+  passo1();}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-assab],[data-asscn]');if(!b)return;const code=b.dataset.assab||b.dataset.asscn;let r=null,f=null;
+  for(const x of S.regs){const y=(x.fichas||[]).find(z=>z.sub===code);if(y){r=x;f=y;break;}}if(!f)return;
+  if(b.dataset.assab){quem('Quem está abrindo a assistência?',p=>abrirAssist(r,f,p));return;}
+  const a=assAberta(f);if(!a)return;
+  quem('Quem está cancelando?',p=>folha('Cancelar a assistência '+assCod(f,a)+'?','O óculos volta como estava antes. Fica registrado no histórico quem cancelou.',[
+    {html:'<div class="av">↩</div><div><b>Sim, cancelar</b><small>'+assCod(f,a)+' · por '+p[1]+'</small></div>',on:()=>{const o=a.ant||{};
+      f.st=o.st;f.tEnt=o.tEnt;f.porEnt=o.porEnt;f.tLab=o.tLab;f.porLab=o.porLab;f.tVolta=o.tVolta;f.porVolta=o.porVolta;r.arrumado=o.arr;r.avisado=o.av;
+      f.ass.pop();(f.log=f.log||[]).push([Date.now(),'desfeito: assistência '+f.sub+'-A'+a.n,p[0]]);ev2(r,f.sub+': desfeita a assistência '+f.sub+'-A'+a.n+' por '+p[1]);
+      sinc(r);grava();atualizaPend();fechaSheet();if(S.osAberta===r.os)abrirOS(r.os);}},
+    {html:'<div class="av">✕</div><div><b>Não</b></div>',on:fechaSheet}]));});
 const diasDe=t=>Math.max(0,Math.floor((Date.now()-t)/864e5));
 function parHTML(r,f){const L=f.log||[],ult=L[L.length-1],fl=faltasFicha(f);
   const txt=f.st===0?(fl.length?`<span class="warn">Falta ${fl.join(', ')}: não pode ir ao laboratório</span>`:'Imprima a ficha, monte o envelope e bipe o QR quando for ao laboratório')
     :f.st===1?`No laboratório há ${diasDe(f.tLab||r.data)} dia(s) · enviado por ${(pessoa(f.porLab)||['','—'])[1]}`
     :f.st===2?`Voltou do laboratório · recebido por ${(pessoa(f.porVolta)||['','—'])[1]}`
     :`Entregue por ${(pessoa(f.porEnt)||['','—'])[1]} · ${new Date(f.tEnt).toLocaleDateString('pt-BR')}`;
-  return `<div class="par s${f.st}"><div class="parhd"><b>${esc(f.sub)}</b><span>${esc(f.cliente||'')}${f.produto?' · '+esc(f.produto):''}</span></div>
+  const aa=assAberta(f),g=f.st===3?garantiaTxt(f):null,AL=f.ass||[];
+  const passou=aa&&(f.log||[]).length&&!/^assistência /.test((f.log[f.log.length-1]||[])[1]||'');
+  const assH=aa?`<div class="ass"><span><b>🛠 Assistência ${esc(assCod(f,aa))}</b> · ${esc(aa.motivo)}${aa.det?' ('+esc(aa.det)+')':''}</span><span>Erro: ${ASS_ERRO[aa.erro]||'—'}${aa.cortesia?' · cortesia de garantia':''} · aberta por ${(pessoa(aa.por)||['','—'])[1]} em ${fmtDia(aa.t)}${aa.obs?' · '+esc(aa.obs):''}</span>${passou?'':`<button class="assbt cn" type="button" data-asscn="${esc(f.sub)}">↩ Cancelar esta assistência</button>`}</div>`
+    :(AL.length?`<small>Assistências anteriores: ${AL.map(a=>esc(f.sub+'-A'+a.n)+' ('+esc(a.motivo)+')').join(', ')}</small>`:'');
+  const garH=g?`<span class="gar${g.ok?'':' fora'}">${g.ok?'🛡 ':'⚠ '}${g.t}</span>`:'';
+  const btnA=!aa&&f.st>=2?`<button class="assbt" type="button" data-assab="${esc(f.sub)}">🛠 Abrir assistência</button>`:'';
+  return `<div class="par s${f.st}${aa?' emass':''}"><div class="parhd"><b>${esc(f.sub)}</b>${aa?' <span class="asstag">Assistência</span>':''}<span>${esc(f.cliente||'')}${f.produto?' · '+esc(f.produto):''}</span></div>${assH}
     ${f.st>0&&r.etapa<4||f.st===3?`<button class="desf" type="button" data-desf="${esc(f.sub)}">↩ Desfazer “${['','Enviado','Voltou','Entregue'][f.st]}”</button>`:''}
-    <div class="trk">${PASSOS_PAR.map((t,i)=>`<span class="${i<=f.st?'ok':''}${i===f.st+1?' nx':''}"><i></i>${t}</span>`).join('')}</div><small>${txt}</small></div>`;}
+    <div class="trk">${PASSOS_PAR.map((t,i)=>`<span class="${i<=f.st?'ok':''}${i===f.st+1?' nx':''}"><i></i>${t}</span>`).join('')}</div><small>${txt}</small>${garH}${btnA}</div>`;}
 /* quem está fazendo: nome + PIN (vale por 5 minutos para bipar vários) */
 function quem(tit,cb,reusar){if(reusar&&S.leitor&&Date.now()-S.leitorT<3e5){S.leitorT=Date.now();cb(S.leitor);return;}S.leitor=null;
   if((S.tela==='osd'||S.tela==='os')&&opAtual()){const o=opAtual();S.leitor=o;S.leitorT=Date.now();cb(o);return;}
@@ -3940,12 +4011,13 @@ async function qrDaFoto(fl){const bm=await createImageBitmap(fl);
 document.addEventListener('click',e=>{if(e.target.closest('[data-lerqr]'))lerQR();});
 window.naveQR=code=>processaQR(code);
 function processaQR(raw){const p=S.leitor;if(!p){lerQR();return;}S.leitorT=Date.now();
-  const code=String(raw||'').trim().toUpperCase().replace(/^NAVE:/,'');let r=null,f=null;
+  const code=String(raw||'').trim().toUpperCase().replace(/^NAVE:/,'').replace(/-A\d+$/,'');let r=null,f=null;
   for(const x of S.regs){const y=(x.fichas||[]).find(z=>(z.sub||'').toUpperCase()===code);if(y){r=x;f=y;break;}}
   const mais=[{html:'<div class="av">📷</div><div><b>Bipar outra ficha</b><small>Continua como '+p[1]+'</small></div>',on:()=>{fechaSheet();lerQR(true);}}];
   if(f&&S.entrega&&S.entrega.os!==r.os)S.entrega=null;
   if(!f){folha('Ficha não encontrada','O código “'+code+'” não é de nenhuma OS deste aparelho.',mais);return;}
   const abre={html:'<div class="av">OS</div><div><b>Abrir a OS '+r.os+'</b><small>'+esc(r.cli.nome||'')+'</small></div>',on:()=>{fechaSheet();abrirPasta('os');abrirOS(r.os,p);}};
+  const assOp=assAberta(f)?[]:[{html:'<div class="av ass">🛠</div><div><b>Abrir assistência</b><small>'+f.sub+' · veio com problema ou o cliente voltou</small></div>',on:()=>abrirAssist(r,f,p)}];
   const de=r.dona!==p[0]?' · venda de '+pessoa(r.dona)[1]:'';const lg=t=>{(f.log=f.log||[]).push([Date.now(),t,p[0]]);ev2(r,f.sub+': '+t+' por '+p[1]+de);};
   const fim=(tit,msg)=>{sinc(r);grava();atualizaPend();if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);if(!$('s-os').hidden)renderOS();folha(tit,msg,[...mais,abre]);};
   if(f.st===0){const fl=faltasFicha(f);if(fl.length){folha('Não pode ir ao laboratório',f.sub+': falta '+fl.join(', ')+'. Complete na OS e bipe de novo.',[abre,...mais]);return;}
@@ -3958,7 +4030,7 @@ function processaQR(raw){const p=S.leitor;if(!p){lerQR();return;}S.leitorT=Date.
     const F=r.fichas,falta=F.filter(x=>x.st<2);
     fim('✓ Recebido do laboratório',falta.length?`Voltou ${F.length-falta.length} de ${F.length}. Falta: ${falta.map(x=>x.sub+' ('+(x.cliente||'').split(' ')[0]+')').join(', ')}.`:F.length>1?`Os ${F.length} pares voltaram. Arrume o pedido e toque em “Pedido arrumado” para avisar o cliente.`:'Arrume o pedido e toque em “Pedido arrumado” para avisar o cliente.');}
   if(f.st===2){const sd=saldoDe(r),F=r.fichas,pend=F.filter(x=>x.st<3),prontos=pend.filter(x=>x.st===2),todos=pend.every(x=>x.st===2);
-    const entrega=L=>{L.forEach(x=>{x.st=3;x.tEnt=Date.now();x.porEnt=p[0];(x.log=x.log||[]).push([Date.now(),'entregue ao cliente',p[0]]);ev2(r,x.sub+': entregue ao cliente por '+p[1]+de);});sinc(r);
+    const entrega=L=>{L.forEach(x=>{x.st=3;x.tEnt=Date.now();x.porEnt=p[0];{const a=assAberta(x);if(a){a.tEnt=x.tEnt;a.porEnt=p[0];if(!x.tEnt0&&(x.ass||[]).every(z=>!z.ant||z.ant.st<3))x.tEnt0=x.tEnt;}else if(!x.tEnt0&&!(x.ass||[]).length)x.tEnt0=x.tEnt;}(x.log=x.log||[]).push([Date.now(),'entregue ao cliente',p[0]]);ev2(r,x.sub+': entregue ao cliente por '+p[1]+de);});sinc(r);
       fim('✓ Entregue',r.entregue?'Pedido completo entregue. OS '+r.os+' finalizada.':`${L.map(x=>x.sub).join(', ')} entregue. Ainda falta entregar: ${r.fichas.filter(x=>x.st<3).map(x=>x.sub).join(', ')}.`);};
     /* entrega do pedido completo: todos os pares precisam ser bipados; vai conferindo um a um */
     const E=S.entrega&&S.entrega.os===r.os?S.entrega:null;
@@ -3972,12 +4044,12 @@ function processaQR(raw){const p=S.leitor;if(!p){lerQR();return;}S.leitorT=Date.
     const op=[];
     if(todos&&!r.arrumado){const arr={html:'<div class="av">✓</div><div><b>Pedido arrumado · avisar o cliente</b><small>Envia o WhatsApp e libera a entrega</small></div>',on:()=>{r.arrumado={t:Date.now(),por:p[0]};r.avisado=true;ev2(r,'Pedido arrumado por '+p[1]);ev2(r,'WhatsApp enviado ao cliente (automático)');sinc(r);grava();atualizaPend();
         folha('Cliente avisado ✓','Mensagem enviada: “'+zapMsg(r)+'”. Agora bipe de novo para entregar.',[...mais,abre]);}};
-      folha('Arrume o pedido primeiro','Antes de entregar, toque em “Pedido arrumado”. Assim o cliente recebe o aviso no WhatsApp.',[arr,...(pend.length>1?[{html:`<div class="av">1</div><div><b>Exceção: entregar só este par</b><small>${f.sub} · o cliente leva um antes</small></div>`,on:()=>entrega([f])}]:[]),abre]);return;}
+      folha('Arrume o pedido primeiro','Antes de entregar, toque em “Pedido arrumado”. Assim o cliente recebe o aviso no WhatsApp.',[arr,...assOp,...(pend.length>1?[{html:`<div class="av">1</div><div><b>Exceção: entregar só este par</b><small>${f.sub} · o cliente leva um antes</small></div>`,on:()=>entrega([f])}]:[]),abre]);return;}
     if(todos)op.push({html:`<div class="av">✓</div><div><b>Entregar o pedido completo</b><small>${pend.length>1?'Bipe os '+pend.length+' pares, um por um: '+pend.map(x=>x.sub).join(', '):f.sub+' · por '+p[1]}</small></div>`,on:()=>{if(sd>0){folha('Receba o saldo antes',`Falta receber ${brl(sd)} desta OS. Abra a OS, registre o pagamento e bipe de novo.`,[abre,...mais]);return;}
       if(pend.length===1){entrega(pend);return;}S.entrega={os:r.os,lidos:[f.sub]};segue();}});
     if(pend.length>1)op.push({html:`<div class="av">1</div><div><b>Exceção: entregar só este par</b><small>${f.sub} · o cliente leva um antes${todos?'':' (o outro ainda não voltou)'}</small></div>`,on:()=>{S.entrega=null;entrega([f]);}});
-    folha(todos?'Entregar o pedido?':'Pedido incompleto',(todos?'':`Ainda não voltou: ${pend.filter(x=>x.st<2).map(x=>x.sub+' ('+(x.cliente||'').split(' ')[0]+')').join(', ')}. `)+(sd>0?`Atenção: falta receber ${brl(sd)} nesta OS. `:'')+'O normal é entregar todos os pares juntos.',[...op,abre]);return;}
-  folha('Já entregue',f.sub+' foi entregue por '+(pessoa(f.porEnt)||['','—'])[1]+' em '+new Date(f.tEnt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'.',[abre,...mais]);}
+    folha(todos?'Entregar o pedido?':'Pedido incompleto',(todos?'':`Ainda não voltou: ${pend.filter(x=>x.st<2).map(x=>x.sub+' ('+(x.cliente||'').split(' ')[0]+')').join(', ')}. `)+(sd>0?`Atenção: falta receber ${brl(sd)} nesta OS. `:'')+'O normal é entregar todos os pares juntos.',[...op,...assOp,abre]);return;}
+  {const g=garantiaTxt(f);folha('Já entregue',f.sub+' foi entregue por '+(pessoa(f.porEnt)||['','—'])[1]+' em '+new Date(f.tEnt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'.'+(g?' '+g.t+'.':'')+' Se o cliente voltou com problema, abra a assistência.',[...assOp,abre,...mais]);}}
 $('qrOk').onclick=()=>{const v=$('qrIn').value.trim();if(!v)return;camStop();$('qrBox').hidden=true;processaQR(v);};
 $('qrIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('qrOk').click();});
 $('qrX').onclick=()=>{camStop();$('qrBox').hidden=true;};
@@ -3986,14 +4058,14 @@ $('qrArq').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!f
   if(v){camStop();$('qrBox').hidden=true;processaQR(v);}else $('qrQuem').textContent='Não achei o QR na foto. Tente de novo ou digite o código.';}catch(_){$('qrQuem').textContent='Não consegui ler. Digite o código da ficha.';}};
 
 /* cores do histórico */
-function corEv(e){e=String(e);return /desfeito/i.test(e)?'ev-desf':/entregue ao cliente|Pedido completo/i.test(e)?'ev-ent':/recebido do laborat/i.test(e)?'ev-volta':/enviado ao laborat/i.test(e)?'ev-lab':/arrumado|WhatsApp/i.test(e)?'ev-arr':'';}
+function corEv(e){e=String(e);return /desfeito|desfeita/i.test(e)?'ev-desf':/assistência/i.test(e)?'ev-ass':/entregue ao cliente|Pedido completo/i.test(e)?'ev-ent':/recebido do laborat/i.test(e)?'ev-volta':/enviado ao laborat/i.test(e)?'ev-lab':/arrumado|WhatsApp/i.test(e)?'ev-arr':'';}
 /* desfazer o último passo de um par (com PIN, fica no histórico) */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-desf]');if(!b)return;const code=b.dataset.desf;let r=null,f=null;
   for(const x of S.regs){const y=(x.fichas||[]).find(z=>z.sub===code);if(y){r=x;f=y;break;}}if(!f||!f.st)return;
   const nome=['','enviado ao laboratório','recebido do laboratório','entregue ao cliente'][f.st];
   quem('Quem está desfazendo?',p=>folha('Desfazer “'+nome+'”?',f.sub+' volta para a etapa anterior. Fica registrado no histórico quem desfez.',[
     {html:'<div class="av">↩</div><div><b>Sim, desfazer</b><small>'+f.sub+' · por '+p[1]+'</small></div>',on:()=>{
-      if(f.st===3){f.tEnt=null;f.porEnt=null;}else if(f.st===2){f.tVolta=null;f.porVolta=null;r.arrumado=null;}else{f.tLab=null;f.porLab=null;}
+      if(f.st===3){{const A=f.ass||[],a=A[A.length-1];if(a&&a.tEnt===f.tEnt){a.tEnt=null;a.porEnt=null;}if(f.tEnt0===f.tEnt)f.tEnt0=null;}f.tEnt=null;f.porEnt=null;}else if(f.st===2){f.tVolta=null;f.porVolta=null;r.arrumado=null;}else{f.tLab=null;f.porLab=null;}
       f.st--;(f.log=f.log||[]).push([Date.now(),'desfeito: '+nome,p[0]]);ev2(r,f.sub+': desfeito “'+nome+'” por '+p[1]);
       sinc(r);grava();atualizaPend();fechaSheet();abrirOS(r.os);}}]));});
 
