@@ -753,6 +753,19 @@ html,body{overflow-x:hidden;max-width:100%}
 .rxtab tr:first-child th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:700}
 .rxtab th:first-child{width:40px;text-align:left;font-size:12px;color:var(--cyan2);font-weight:800;letter-spacing:.06em}
 .rxtab td{font-size:15px;font-weight:700;color:var(--ink)}
+.dados{border-top:1px solid rgba(120,170,255,.12);padding-top:6px}
+.dados>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;font-size:14px;font-weight:700;color:var(--cyan2);-webkit-tap-highlight-color:transparent}
+.dados>summary::-webkit-details-marker{display:none}
+.dados>summary::after{content:'▾';font-size:13px;color:var(--faint);transition:transform .2s}
+.dados[open]>summary::after{transform:rotate(180deg)}
+.dados .dbloco{display:grid;gap:6px;padding:10px 12px;border-radius:14px;border:1px solid rgba(120,170,255,.14);background:rgba(255,255,255,.025);margin-top:8px}
+.dados .dtit{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:800}
+.dados .dkv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px;align-items:baseline}
+.dados .dkv span{color:var(--muted);font-size:13px}.dados .dkv b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;word-break:break-word}
+.dados .dmed{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.dados .dmed div{display:grid;gap:1px;padding:6px 9px;border-radius:10px;background:rgba(255,255,255,.03)}
+.dados .dmed span{font-size:11.5px;color:var(--muted)}.dados .dmed b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.dados .dvazio{font-size:13px;color:var(--faint)}
 .rxt{margin:0;font-size:14px;color:var(--ink)}
 </style>
 
@@ -2359,7 +2372,7 @@ function rxCartoes(c){const out=[];const nm=x=>norm(String(x||'').split(' ')[0])
     if(!vis.size&&r.rx){out.push(`<div class="rxcard"><div class="rxh"><b>${fmtData(r.data)}</b><span>${esc(r.os)}</span></div><p class="rxt">${esc(r.rx)}</p></div>`);continue;}
     for(const {f,rx,subs} of vis.values()){const outro=f.cliente&&nm(f.cliente)!==nm(c.nome);const d=x=>esc(x)||'—';
       out.push(`<div class="rxcard"><div class="rxh"><b>${fmtData(r.data)}</b><span>${subs.map(esc).join(' · ')}</span>${outro?`<em>${esc(f.cliente)}</em>`:''}</div>
-        <table class="rxtab"><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${['OD','OE'].map(o=>{const x=rx[o]||{};return `<tr><th>${o}</th><td>${d(x.esf)}</td><td>${d(x.cil)}</td><td>${x.eixo?esc(x.eixo)+'°':'—'}</td><td>${d(x.add)}</td></tr>`}).join('')}</table></div>`);}}
+        <table class="rxtab"><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${['OD','OE'].map(o=>{const x=rx[o]||{};return `<tr><th>${o}</th><td>${d(x.esf)}</td><td>${d(x.cil)}</td><td>${x.eixo?esc(String(x.eixo).replace(/°/g,''))+'°':'—'}</td><td>${d(x.add)}</td></tr>`}).join('')}</table></div>`);}}
   return out.join('');}
 function renderCli(){
   const q=norm(val('cliq')),qd=val('cliq').replace(/\D/g,'');
@@ -4039,6 +4052,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-assab],[da
       sinc(r);grava();atualizaPend();fechaSheet();if(S.osAberta===r.os)abrirOS(r.os);}},
     {html:'<div class="av">✕</div><div><b>Não</b></div>',on:fechaSheet}]));});
 const diasDe=t=>Math.max(0,Math.floor((Date.now()-t)/864e5));
+/* dados do óculos (só leitura) dentro do cartão do par na OS */
+function dadosHTML(f){const e=x=>esc(String(x==null?'':x).trim());const rx=f.rx||{},md=f.md||{};
+  const arm=[['Armação',f.arm],['Origem',f.armOrigem],['Código',f.armCod]].filter(([,v])=>e(v));
+  const lente=[['Lente',[f.fab,f.produto].filter(Boolean).join(' ')],['Tratamento',f.trat],['Par',f.par]].filter(([,v])=>e(v));
+  const temRx=['OD','OE'].some(o=>rx[o]&&(rx[o].esf||rx[o].cil||rx[o].eixo||rx[o].add));
+  const d=x=>e(x)||'—',ex=x=>{const v=e(x).replace(/°/g,'');return v?v+'°':'—';};
+  const MD=[['dnpOd','DNP longe OD'],['dnpOe','DNP longe OE'],['pertoOd','DNP perto OD'],['pertoOe','DNP perto OE'],['altOd','Altura OD'],['altOe','Altura OE'],
+    ['h','Horizontal'],['v','Vertical'],['d','Maior diagonal'],['p','Ponte'],['dv','Distância vértice'],['curv','Curvatura'],['panto','Pantoscópica']].filter(([k])=>e(md[k]));
+  const kv=L=>`<div class="dkv">${L.map(([t,v])=>`<span>${t}</span><b>${e(v)}</b>`).join('')}</div>`;
+  const B=[];
+  B.push(`<div class="dbloco"><div class="dtit">Armação</div>${arm.length?kv(arm):'<div class="dvazio">Sem dados da armação</div>'}</div>`);
+  if(lente.length)B.push(`<div class="dbloco"><div class="dtit">Lente</div>${kv(lente)}</div>`);
+  B.push(`<div class="dbloco"><div class="dtit">Receita</div>${temRx?`<table class="rxtab"><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${['OD','OE'].map(o=>{const x=rx[o]||{};return `<tr><th>${o}</th><td>${d(x.esf)}</td><td>${d(x.cil)}</td><td>${ex(x.eixo)}</td><td>${d(x.add)}</td></tr>`}).join('')}</table>`:'<div class="dvazio">Sem receita lançada</div>'}</div>`);
+  B.push(`<div class="dbloco"><div class="dtit">Medidas</div>${MD.length?`<div class="dmed">${MD.map(([k,t])=>`<div><span>${t}</span><b>${e(md[k])}</b></div>`).join('')}</div>`:'<div class="dvazio">Sem medidas lançadas</div>'}</div>`);
+  if(e(f.obs))B.push(`<div class="dbloco"><div class="dtit">Observações</div><div class="dkv" style="grid-template-columns:1fr"><b style="font-weight:600">${e(f.obs)}</b></div></div>`);
+  const ab=(S.dadosAb||{})[f.os+'|'+f.sub];
+  return `<details class="dados" data-dados="${e(f.os+'|'+f.sub)}"${ab?' open':''}><summary>👓 Ver dados do óculos</summary>${B.join('')}</details>`;}
+document.addEventListener('toggle',ev=>{const t=ev.target;if(!t||!t.matches||!t.matches('details[data-dados]'))return;S.dadosAb=S.dadosAb||{};S.dadosAb[t.dataset.dados]=t.open;},true);
 function parHTML(r,f){const L=f.log||[],ult=L[L.length-1],fl=faltasFicha(f);
   const txt=f.st===0?(fl.length?`<span class="warn">Falta ${fl.join(', ')}: não pode ir ao laboratório</span>`:'Imprima a ficha, monte o envelope e bipe o QR quando for ao laboratório')
     :f.st===1?`No laboratório há ${diasDe(f.tLab||r.data)} dia(s) · enviado por ${(pessoa(f.porLab)||['','—'])[1]}`
@@ -4052,7 +4083,7 @@ function parHTML(r,f){const L=f.log||[],ult=L[L.length-1],fl=faltasFicha(f);
   const btnA=!aa&&f.st>=2?`<button class="assbt" type="button" data-assab="${esc(f.sub)}">🛠 Abrir assistência</button>`:'';
   return `<div class="par s${f.st}${aa?' emass':''}"><div class="parhd"><b>${esc(f.sub)}</b>${aa?' <span class="asstag">Assistência</span>':''}<span>${esc(f.cliente||'')}${f.produto?' · '+esc(f.produto):''}</span></div>${assH}
     ${f.st>0&&r.etapa<4||f.st===3?`<button class="desf" type="button" data-desf="${esc(f.sub)}">↩ Desfazer “${['','Enviado','Voltou','Entregue'][f.st]}”</button>`:''}
-    <div class="trk">${PASSOS_PAR.map((t,i)=>`<span class="${i<=f.st?'ok':''}${i===f.st+1?' nx':''}"><i></i>${t}</span>`).join('')}</div><small>${txt}</small>${garH}${btnA}</div>`;}
+    <div class="trk">${PASSOS_PAR.map((t,i)=>`<span class="${i<=f.st?'ok':''}${i===f.st+1?' nx':''}"><i></i>${t}</span>`).join('')}</div><small>${txt}</small>${garH}${btnA}${dadosHTML(f.os?f:{...f,os:r.os})}</div>`;}
 /* quem está fazendo: nome + PIN (vale por 5 minutos para bipar vários) */
 function quem(tit,cb,reusar){if(reusar&&S.leitor&&Date.now()-S.leitorT<3e5){S.leitorT=Date.now();cb(S.leitor);return;}S.leitor=null;
   if((S.tela==='osd'||S.tela==='os')&&opAtual()){const o=opAtual();S.leitor=o;S.leitorT=Date.now();cb(o);return;}
