@@ -2165,9 +2165,9 @@ function abrirOS(os,quemJa){
     <div class="fprevs" id="fprevs">${fichasDe(r).map(f=>`<div class="fprev"><div class="fpi">${fichaCorpo(f)}</div></div>`).join('')}</div>
     <button class="btn alt" type="button" id="fImp">🖨 Imprimir ficha · meia folha A4</button>
     <p class="note">${fichasDe(r).length>1?'As duas fichas (1º e 2º par) saem na mesma folha A4: corte na linha do meio.':'Sai na metade de cima da folha A4: corte na linha pontilhada.'}</p></div>`:''}
-  <div class="sec"><header><h2>Via do cliente</h2><span class="tag t-mute">⅓ da folha A4</span></header>
+  <div class="sec"><header><h2>Via do cliente</h2><span class="tag t-mute">via + cartão de cada óculos</span></header>
     <button class="btn alt" type="button" id="fVia">🧾 Imprimir via do cliente</button>
-    <p class="note">O que comprou, como pagou, o que falta pagar e a previsão de entrega. Corte na linha e dobre no meio.</p></div>
+    <p class="note">Em cima, o pedido: o que comprou, como pagou e o que falta pagar. Embaixo, um cartão com QR para cada óculos.</p></div>
   <div class="sec"><header><h2>Cliente</h2></header>
     <div class="kv"><span>Nome</span><b>${r.cli.nome||'—'}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
   </div>
@@ -2277,6 +2277,9 @@ function imprimirFicha(os,so){
 
 /* ---------- Via do cliente: 1/3 da folha A4 (210 × 99 mm), dobra no meio, cabe na carteira ---------- */
 function prevFicha(r,f){let d=f.entregaProm||null;if(!d){try{d=entregaSugerida(r.data,f.fab,f.familia,f.produto).data;}catch(_){d=null;}}return d?new Date(d).getTime():0;}
+/* cartões da via: um por óculos; venda sem lente = um cartão do pedido com o QR da OS */
+function viaCartoes(r){const F=fichasDe(r);if(F.length)return F;
+  return [{sub:r.os,cliente:r.cli.nome,par:'Pedido sem lente',semLente:true,itens:viaItens(r).filter(o=>!o.cab).map(o=>o.t)}];}
 function viaPrevisao(r){const F=fichasDe(r);if(!F.length)return null;let m=0;F.forEach(f=>{const t=prevFicha(r,f);if(t>m)m=t;});return m||null;}
 function viaItens(r){const lim=x=>String(x||'').replace(/<em class="cod">([^<]*)<\/em>/g,' · $1').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
   return (r.itens||[]).filter(([,v,t])=>t!=='s'&&t!=='falta'&&!(t===''&&!v&&v!==0)).map(([k,v,t])=>({t:lim(k),v,cab:t==='h'||t==='och',neg:v!=null&&v<0}));}
@@ -2305,21 +2308,14 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
     F(7,700);T('Você vai receber um WhatsApp avisando',L+3,54.6,'#111');T('quando o óculos estiver pronto para retirar.',L+3,57.6,'#111');}
   else if(sdR>0.004){F(6.5,700);T('RETIRADA',L+3,43.2,'#555');F(12.5,800);T('Na loja, ao pagar o restante',L+3,50.6);F(7);T('Traga esta via no dia da retirada.',L+3,55.6,'#333');}
   else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T('Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
-  // QR Code: o mesmo da ficha do laboratório (NAVE:sub-OS), um por par; venda sem lente usa o da OS
-  const muitos=fichasDe(r).length>2,F2=muitos?[]:fichasDe(r),cods=F2.length?F2.map(f=>f.sub):[r.os],n=cods.length,q=n===1?21:n===2?20:17;
-  /* separação para o celular não ler dois ao mesmo tempo: 1 centralizado; 2 ou mais nas pontas, espaço igual entre eles */
-  const qxs=cods.map((_,i)=>n===1?(L+R)/2-q/2:L+i*(R-L-q)/(n-1));
-  if(!muitos)cods.forEach((cd,i)=>{const qx=qxs[i];const svg=NAVEQR('NAVE:'+cd,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
-    if(vb&&pd){c.save();c.translate(mm(qx),mm(62));c.scale(mm(q)/vb,mm(q)/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
-    F(cods.length>2?5.2:6,700);T(cd,qx+q/2,62+q+2.6,'#111','center');});
-  if(muitos){const FS=fichasDe(r),dois=FS.length>4,cw=dois?(R-L)/2:R-L,rows=dois?Math.ceil(FS.length/2):FS.length,lh=Math.min(4.6,20/rows);
-    F(6.5,700);T('SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T('O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
+  // lista dos óculos (o QR de cada um fica no cartão embaixo, nunca na via)
+  {const FS=viaCartoes(r),dois=FS.length>4,cw=dois?(R-L)/2:R-L,rows=dois?Math.ceil(FS.length/2):FS.length,lh=Math.min(4.6,20/rows);
+    F(6.5,700);T(FS[0].semLente?'SEU PEDIDO':FS.length===1?'SEU ÓCULOS':'SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T(FS.length===1?'O QR está no cartão abaixo':'O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
     c.fillStyle='#111';c.fillRect(mm(L),mm(64.6),mm(R-L),mm(.3));
     FS.forEach((f,i)=>{const col=dois?Math.floor(i/rows):0,row=dois?i%rows:i,x=L+col*cw,y=68.4+row*lh,pv=prevFicha(r,f);
       F(dois?6:7,800);T(String(i+1),x,y,'#111');F(dois?6:7,700);T(corta(f.sub,dois?24:30),x+3.5,y,'#111');F(dois?5.6:6.6);
       const dt=pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—';const wd=c.measureText(dt).width/s;
-      T(dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
-  if(n===2){F(6.5,700);T(F2[0]&&F2[1]?'1º par  ←':'',L+q+4,62+q/2-1,'#555');T(F2[1]?'→  2º par':'',R-q-4,62+q/2+3,'#555','right');}
+      T(f.semLente?(saldoDe(r)>0.004?'ao pagar o restante':'levou na hora'):dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
   F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
   F(5.6);T('Litz Armações · R. Desembargador Westphalen, 295, 5º andar, sala 55',(L+R)/2,92.4,'#555','center');T('Centro · Curitiba/PR · WhatsApp (41) 99604-1359',(L+R)/2,95,'#555','center');
   // ===== lado direito =====
@@ -2346,9 +2342,8 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
 function desenhaCartoes(c,r,W,Y0){const s=W/210,mm=x=>x*s;const F=(pt,w)=>c.font=(w||400)+' '+mm(pt*0.3528)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
   const T=(t,x,y,cor,al)=>{c.fillStyle=cor||'#111';c.textAlign=al||'left';c.fillText(t,mm(x),mm(Y0+y));c.textAlign='left';};
   const corta=(t,max)=>{t=String(t||'');if(c.measureText(t).width<=mm(max))return t;while(t.length>1&&c.measureText(t+'…').width>mm(max))t=t.slice(0,-1);return t+'…';};
-  const FS=fichasDe(r),cw=52.5,ch=49.5;c.setLineDash([mm(1.2),mm(1)]);c.strokeStyle='#aaa';c.lineWidth=mm(.25);
-  const lin=Math.ceil(FS.length/4);for(let i=1;i<4;i++){c.beginPath();c.moveTo(mm(i*cw),mm(Y0));c.lineTo(mm(i*cw),mm(Y0+lin*ch));c.stroke();}
-  for(let j=1;j<=lin;j++){c.beginPath();c.moveTo(0,mm(Y0+j*ch));c.lineTo(W,mm(Y0+j*ch));c.stroke();}c.setLineDash([]);
+  const FS=viaCartoes(r),cw=52.5,ch=49.5;c.setLineDash([mm(1.2),mm(1)]);c.strokeStyle='#aaa';c.lineWidth=mm(.25);
+  FS.forEach((_,i)=>{const x=(i%4)*cw,y=Y0+Math.floor(i/4)*ch;c.beginPath();c.moveTo(mm(x+cw),mm(y));c.lineTo(mm(x+cw),mm(y+ch));c.moveTo(mm(x),mm(y+ch));c.lineTo(mm(x+cw),mm(y+ch));c.stroke();});c.setLineDash([]);
   FS.forEach((f,i)=>{const x=(i%4)*cw,y=Math.floor(i/4)*ch,q=22;
     F(5.5,700);T('litz · VIA DO CLIENTE · '+r.os,x+4,y+5.5,'#666');
     const svg=NAVEQR('NAVE:'+f.sub,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
@@ -2356,12 +2351,13 @@ function desenhaCartoes(c,r,W,Y0){const s=W/210,mm=x=>x*s;const F=(pt,w)=>c.font
     const tx=x+27,tw=cw-29;F(7,800);T(corta(f.sub,tw),tx,y+12);
     F(6.5,700);T(corta((f.cliente||r.cli.nome||'').split(' ').slice(0,2).join(' '),tw),tx,y+16.5,'#111');
     F(5.8);T(corta(f.par||('Óculos '+(i+1)),tw),tx,y+20,'#444');
+    if(f.semLente){F(5.3,700);T('RETIRADA',tx,y+25,'#666');F(7,800);T(saldoDe(r)>0.004?'ao pagar':'levou na hora',tx,y+29);F(5.8);(f.itens||[]).slice(0,2).forEach((t,k)=>T(corta(t,cw-7),x+4,y+36+k*3.3,'#333'));F(5.6,700);T('Apresente este cartão na loja.',x+cw/2,y+45,'#111','center');return;}
     const pv=prevFicha(r,f);F(5.3,700);T('PREVISÃO',tx,y+25,'#666');F(7.5,800);T(pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—',tx,y+29);
     F(5.8);T(corta('Lente: '+(f.produto&&f.fab&&norm(f.produto).startsWith(norm(f.fab))?f.produto:[f.fab,f.produto].filter(Boolean).join(' ')),cw-7),x+4,y+36,'#333');T(corta('Armação: '+(f.arm||'—'),cw-7),x+4,y+39.3,'#333');
     F(5.6,700);T('Apresente este cartão para retirar.',x+cw/2,y+45,'#111','center');});}
-async function viaCanvas(r){const W=2480,h3=Math.round(W*99/210),muitos=fichasDe(r).length>2,H=muitos?Math.round(W*297/210):h3;
+async function viaCanvas(r){const W=2480,h3=Math.round(W*99/210),lin=Math.ceil(viaCartoes(r).length/4),H=Math.round(W*Math.min(297,99+3+lin*49.5+1)/210);
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
-  desenhaVia(c,r,W,h3,await fichaImg(LOGO));if(muitos)desenhaCartoes(c,r,W,99+3);return cv;}
+  desenhaVia(c,r,W,h3,await fichaImg(LOGO));desenhaCartoes(c,r,W,99+3);return cv;}
 function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=0;const add=x=>{const u=typeof x==='string'?enc.encode(x):x;partes.push(u);tam+=u.length;};
   const obj=(id,f)=>{offs[id]=tam;add(id+' 0 obj\n');f();add('\nendobj\n');};const hpt=Math.min(841.89,595.28*ph/pw).toFixed(2),cs='q 595.28 0 0 '+hpt+' 0 '+(841.89-hpt).toFixed(2)+' cm /Im0 Do Q';
   add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');obj(1,()=>add('<</Type/Catalog/Pages 2 0 R>>'));obj(2,()=>add('<</Type/Pages/Count 1/Kids[3 0 R]>>'));
@@ -2373,7 +2369,7 @@ function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=
 async function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
   let cv;try{cv=await viaCanvas(r);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const url=cv.toDataURL('image/jpeg',0.92);
-  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Via do cliente ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${cv.height>cv.width?'287mm':'99mm'}}</style></head><body><img src="${url}" alt="Via do cliente ${r.os}"></body></html>`;
+  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Via do cliente ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${(cv.height/cv.width*210).toFixed(1)}mm}</style></head><body><img src="${url}" alt="Via do cliente ${r.os}"></body></html>`;
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2382,7 +2378,7 @@ async function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
     if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a via</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:'Via do cliente '+r.os}).catch(()=>{});}});
     if(!tela)ops.push({html:'<div class="av">↗</div><div><b>Imprimir por esta página</b><small>Outra forma de imprimir</small></div>',on:()=>{fechaSheet();imprimirNaPagina(html);}});
     if(arq&&!pode)ops.push({html:'<div class="av">↗</div><div><b>Abrir o PDF</b><small>Depois toque em Compartilhar → Imprimir</small></div>',on:()=>{fechaSheet();window.open(URL.createObjectURL(arq),'_blank');}});
-    folha('Via do cliente '+r.os+' pronta',fichasDe(r).length>2?'Folha A4 inteira: em cima a via (dobre no meio); embaixo um cartão com QR para cada óculos. Corte nas linhas.':'Sai no terço de cima da folha A4. Corte na linha de baixo e dobre no meio.',ops);return;}
+    folha('Via do cliente '+r.os+' pronta','Em cima a via do pedido (dobre no meio); embaixo um cartão com QR para cada óculos. Corte nas linhas pontilhadas.',ops);return;}
   if(window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
