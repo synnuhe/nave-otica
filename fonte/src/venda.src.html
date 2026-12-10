@@ -2079,9 +2079,6 @@ function imprimirFicha(os,so){
 }
 
 /* ---------- Via do cliente: 1/3 da folha A4 (210 × 99 mm), dobra no meio, cabe na carteira ---------- */
-const C128=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
-function code128(t){t=String(t).replace(/[^\x20-\x7E]/g,'');const v=[104];for(const ch of t)v.push(ch.charCodeAt(0)-32);
-  let ck=104;v.slice(1).forEach((x,i)=>ck+=x*(i+1));v.push(ck%103,106);return v.map(x=>C128[x]).join('');}
 function viaPrevisao(r){const F=fichasDe(r);if(!F.length)return null;let m=0;
   F.forEach(f=>{let d=f.entregaProm||null;if(!d){try{d=entregaSugerida(r.data,f.fab,f.familia,f.produto).data;}catch(_){d=null;}}const t=d?new Date(d).getTime():0;if(t>m)m=t;});return m||null;}
 function viaItens(r){const lim=x=>String(x||'').replace(/<em class="cod">([^<]*)<\/em>/g,' · $1').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
@@ -2103,20 +2100,21 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   c.fillStyle='#111';c.fillRect(mm(L),mm(22),mm(R-L),mm(.5));
   F(6.5,700);T('CLIENTE',L,27,'#666');F(10,700);T(corta(r.cli.nome||'—',R-L),L,31.5);
   F(7);T(corta([r.cli.tel,'Atendido por '+(pessoa(r.dona)||['',''])[1]].filter(Boolean).join(' · '),R-L),L,35.5,'#444');
-  // previsão
-  const prev=viaPrevisao(r);c.fillStyle='#f1f3f7';c.strokeStyle='#111';c.lineWidth=mm(.35);
-  c.beginPath();c.roundRect?c.roundRect(mm(L),mm(39),mm(R-L),mm(17),mm(2)):c.rect(mm(L),mm(39),mm(R-L),mm(17));c.fill();c.stroke();
-  if(prev){F(6.5,700);T('PREVISÃO DE ENTREGA',L+3,44,'#555');F(14,800);
-    const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});T(corta(dt.charAt(0).toUpperCase()+dt.slice(1),R-L-6),L+3,51.5);
-    F(6);T('Avisamos pelo WhatsApp quando estiver pronto.',L+3,54.8,'#555');}
-  else if(saldoDe(r)>0.004){F(6.5,700);T('RETIRADA',L+3,44,'#555');F(12,800);T('Na loja, ao pagar o restante',L+3,51.5);}
-  else{F(6.5,700);T('ENTREGA',L+3,44,'#555');F(13,800);T('Entregue na hora',L+3,51.5);}
-  // código de barras da OS
-  const b=code128(r.os),mods=[...b].reduce((a,x)=>a+ +x,0),bw=Math.min(R-L,mods*0.33),m=bw/mods;let x=L+(R-L-bw)/2;c.fillStyle='#000';
-  [...b].forEach((w,i)=>{if(i%2===0)c.fillRect(mm(x),mm(60),mm(+w*m),mm(11));x+=+w*m;});
-  F(7,600);T(r.os,(L+R)/2,74.5,'#111','center');
-  F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,80,'#111','center');
-  F(6);['Litz Armações · R. Desembargador Westphalen, 295','5º andar, sala 55 · Centro · Curitiba/PR','WhatsApp (41) 99604-1359'].forEach((t,i)=>T(t,(L+R)/2,85+i*3.3,'#555','center'));
+  // retirada: data prevista + aviso do WhatsApp
+  const prev=viaPrevisao(r),sdR=saldoDe(r);c.fillStyle='#f1f3f7';c.strokeStyle='#111';c.lineWidth=mm(.35);
+  c.beginPath();c.roundRect?c.roundRect(mm(L),mm(38.5),mm(R-L),mm(21),mm(2)):c.rect(mm(L),mm(38.5),mm(R-L),mm(21));c.fill();c.stroke();
+  if(prev){F(6.5,700);T('DATA PREVISTA PARA RETIRADA',L+3,43.2,'#555');F(14,800);
+    const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});T(corta(dt.charAt(0).toUpperCase()+dt.slice(1),R-L-6),L+3,50.6);
+    F(7,700);T('Você vai receber um WhatsApp avisando',L+3,54.6,'#111');T('quando o óculos estiver pronto para retirar.',L+3,57.6,'#111');}
+  else if(sdR>0.004){F(6.5,700);T('RETIRADA',L+3,43.2,'#555');F(12.5,800);T('Na loja, ao pagar o restante',L+3,50.6);F(7);T('Traga esta via no dia da retirada.',L+3,55.6,'#333');}
+  else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T('Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
+  // QR Code: o mesmo da ficha do laboratório (NAVE:sub-OS), um por par; venda sem lente usa o da OS
+  const F2=fichasDe(r).slice(0,4),cods=F2.length?F2.map(f=>f.sub):[r.os],q=cods.length===1?21:18,gap=4,tw=cods.length*q+(cods.length-1)*gap;let qx=(L+R)/2-tw/2;
+  cods.forEach((cd,i)=>{const svg=NAVEQR('NAVE:'+cd,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
+    if(vb&&pd){c.save();c.translate(mm(qx),mm(62));c.scale(mm(q)/vb,mm(q)/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
+    F(cods.length>2?5.2:6,700);T(cd,qx+q/2,62+q+2.6,'#111','center');qx+=q+gap;});
+  F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
+  F(5.6);T('Litz Armações · R. Desembargador Westphalen, 295, 5º andar, sala 55',(L+R)/2,92.4,'#555','center');T('Centro · Curitiba/PR · WhatsApp (41) 99604-1359',(L+R)/2,95,'#555','center');
   // ===== lado direito =====
   const L2=110,R2=203;F(6.5,700);T('O QUE VOCÊ COMPROU',L2,9,'#666');
   const it=viaItens(r);const pags=(r.pags||[]);const pago=pagoDe(r),sd=saldoDe(r);
@@ -4002,7 +4000,9 @@ function processaQR(raw){const p=S.leitor;if(!p){lerQR();return;}S.leitorT=Date.
   for(const x of S.regs){const y=(x.fichas||[]).find(z=>(z.sub||'').toUpperCase()===code);if(y){r=x;f=y;break;}}
   const mais=[{html:'<div class="av">📷</div><div><b>Bipar outra ficha</b><small>Continua como '+p[1]+'</small></div>',on:()=>{fechaSheet();lerQR(true);}}];
   if(f&&S.entrega&&S.entrega.os!==r.os)S.entrega=null;
-  if(!f){folha('Ficha não encontrada','O código “'+code+'” não é de nenhuma OS deste aparelho.',mais);return;}
+  if(!f){const ro=S.regs.find(x=>(x.os||'').toUpperCase()===code);
+    if(ro){folha('OS '+ro.os,esc(ro.cli.nome||'')+(saldoDe(ro)>0?' · falta receber '+brl(saldoDe(ro)):' · pago'),[{html:'<div class="av">OS</div><div><b>Abrir a OS '+ro.os+'</b><small>'+esc(ro.cli.nome||'')+'</small></div>',on:()=>{fechaSheet();abrirPasta('os');abrirOS(ro.os,p);}},...mais]);return;}
+    folha('Ficha não encontrada','O código “'+code+'” não é de nenhuma OS deste aparelho.',mais);return;}
   const abre={html:'<div class="av">OS</div><div><b>Abrir a OS '+r.os+'</b><small>'+esc(r.cli.nome||'')+'</small></div>',on:()=>{fechaSheet();abrirPasta('os');abrirOS(r.os,p);}};
   const assOp=assAberta(f)?[]:[{html:'<div class="av ass">🛠</div><div><b>Abrir assistência</b><small>'+f.sub+' · veio com problema ou o cliente voltou</small></div>',on:()=>abrirAssist(r,f,p)}];
   const de=r.dona!==p[0]?' · venda de '+pessoa(r.dona)[1]:'';const lg=t=>{(f.log=f.log||[]).push([Date.now(),t,p[0]]);ev2(r,f.sub+': '+t+' por '+p[1]+de);};
