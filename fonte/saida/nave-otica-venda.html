@@ -2309,10 +2309,16 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   const muitos=fichasDe(r).length>2,F2=muitos?[]:fichasDe(r),cods=F2.length?F2.map(f=>f.sub):[r.os],n=cods.length,q=n===1?21:n===2?20:17;
   /* separação para o celular não ler dois ao mesmo tempo: 1 centralizado; 2 ou mais nas pontas, espaço igual entre eles */
   const qxs=cods.map((_,i)=>n===1?(L+R)/2-q/2:L+i*(R-L-q)/(n-1));
-  cods.forEach((cd,i)=>{const qx=qxs[i];const svg=NAVEQR('NAVE:'+cd,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
+  if(!muitos)cods.forEach((cd,i)=>{const qx=qxs[i];const svg=NAVEQR('NAVE:'+cd,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
     if(vb&&pd){c.save();c.translate(mm(qx),mm(62));c.scale(mm(q)/vb,mm(q)/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
     F(cods.length>2?5.2:6,700);T(cd,qx+q/2,62+q+2.6,'#111','center');});
-  if(muitos){F(6.5,700);T('QR da OS: mostra como está',L+1,67,'#111');T('cada óculos.',L+1,70,'#111');F(6);T('Cada óculos tem o seu',R-1,67,'#555','right');T('cartão com QR abaixo.',R-1,70,'#555','right');}
+  if(muitos){const FS=fichasDe(r),dois=FS.length>4,cw=dois?(R-L)/2:R-L,rows=dois?Math.ceil(FS.length/2):FS.length,lh=Math.min(4.6,20/rows);
+    F(6.5,700);T('SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T('O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
+    c.fillStyle='#111';c.fillRect(mm(L),mm(64.6),mm(R-L),mm(.3));
+    FS.forEach((f,i)=>{const col=dois?Math.floor(i/rows):0,row=dois?i%rows:i,x=L+col*cw,y=68.4+row*lh,pv=prevFicha(r,f);
+      F(dois?6:7,800);T(String(i+1),x,y,'#111');F(dois?6:7,700);T(corta(f.sub,dois?24:30),x+3.5,y,'#111');F(dois?5.6:6.6);
+      const dt=pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—';const wd=c.measureText(dt).width/s;
+      T(dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
   if(n===2){F(6.5,700);T(F2[0]&&F2[1]?'1º par  ←':'',L+q+4,62+q/2-1,'#555');T(F2[1]?'→  2º par':'',R-q-4,62+q/2+3,'#555','right');}
   F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
   F(5.6);T('Litz Armações · R. Desembargador Westphalen, 295, 5º andar, sala 55',(L+R)/2,92.4,'#555','center');T('Centro · Curitiba/PR · WhatsApp (41) 99604-1359',(L+R)/2,95,'#555','center');
