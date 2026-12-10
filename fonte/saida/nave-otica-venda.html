@@ -733,8 +733,8 @@ html,body{overflow-x:hidden;max-width:100%}
 #s-os .etab.assx .ett{font-size:13px;color:#FFC79E;font-weight:700}
 
 /* receitas na ficha do cliente */
-.rxc{display:grid;gap:8px;padding:12px;border-radius:16px;border:1px solid rgba(120,170,255,.16);background:rgba(255,255,255,.03)}
-.rxc+.rxc{margin-top:10px}
+.rxcard{display:grid;gap:8px;padding:12px;border-radius:16px;border:1px solid rgba(120,170,255,.16);background:rgba(255,255,255,.03)}
+.rxcard+.rxcard{margin-top:10px}
 .rxh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .rxh b{font-family:var(--display);font-size:15px;color:var(--cyan2)}
 .rxh span{font-size:12px;color:var(--faint);font-weight:700;letter-spacing:.04em}
@@ -1362,6 +1362,7 @@ function novaVenda(e){
   // venda limpa
   S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.autoP={};S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
+  [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)}); /* armação volta limpa: nenhuma bolinha marcada da venda anterior */
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('on'));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal==='varejo'));
   $('feito').hidden=true;topo();
@@ -1410,7 +1411,7 @@ function armModoUI(i){const m=S.armModo[i];
 }
 function armCodigo(i){
   const c=val('armCod'+i).toUpperCase().replace(/\s+/g,''); const box=$('armInfo'+i);
-  if(!c){box.innerHTML='<p class="note">Digite o código do catálogo: marca, modelo, cor e preço aparecem sozinhos. Catálogo de exemplo: EX1001, EX1002, EX2001, EX2002.</p>';return;}
+  if(!c){box.innerHTML='<p class="note">Tem código do catálogo? Digite aqui e o resto aparece sozinho. Sem código, é só escrever marca, modelo e cor abaixo e o preço.</p>';return;}
   const f=FRAMES.find(x=>x.cod===c);
   if(f){box.innerHTML=`<div class="fcard"><b>${f.marca} · ${f.modelo}</b><span class="pr">${brl(f.preco)}</span><small>Cor: ${f.cor} · código ${f.cod} · (exemplo)</small></div>`;
     $('arm'+i).value=`${f.marca} ${f.modelo} · ${f.cor}`; if(S.autoP[i]!==f.cod){$('armP'+i).value=fmtP(f.preco);S.autoP[i]=f.cod;} return;}
@@ -2347,9 +2348,9 @@ function rxCartoes(c){const out=[];const nm=x=>norm(String(x||'').split(' ')[0])
   for(const r of c.regs){const vis=new Map();
     for(const f of fichasDe(r)){const rx=f.rx||{};const tem=['OD','OE'].some(o=>rx[o]&&(rx[o].esf||rx[o].cil||rx[o].add));if(!tem)continue;
       const chave=JSON.stringify([rx.OD,rx.OE,f.cliente]);if(vis.has(chave)){vis.get(chave).subs.push(f.sub);continue;}vis.set(chave,{f,rx,subs:[f.sub]});}
-    if(!vis.size&&r.rx){out.push(`<div class="rxc"><div class="rxh"><b>${fmtData(r.data)}</b><span>${esc(r.os)}</span></div><p class="rxt">${esc(r.rx)}</p></div>`);continue;}
+    if(!vis.size&&r.rx){out.push(`<div class="rxcard"><div class="rxh"><b>${fmtData(r.data)}</b><span>${esc(r.os)}</span></div><p class="rxt">${esc(r.rx)}</p></div>`);continue;}
     for(const {f,rx,subs} of vis.values()){const outro=f.cliente&&nm(f.cliente)!==nm(c.nome);const d=x=>esc(x)||'—';
-      out.push(`<div class="rxc"><div class="rxh"><b>${fmtData(r.data)}</b><span>${subs.map(esc).join(' · ')}</span>${outro?`<em>${esc(f.cliente)}</em>`:''}</div>
+      out.push(`<div class="rxcard"><div class="rxh"><b>${fmtData(r.data)}</b><span>${subs.map(esc).join(' · ')}</span>${outro?`<em>${esc(f.cliente)}</em>`:''}</div>
         <table class="rxtab"><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${['OD','OE'].map(o=>{const x=rx[o]||{};return `<tr><th>${o}</th><td>${d(x.esf)}</td><td>${d(x.cil)}</td><td>${x.eixo?esc(x.eixo)+'°':'—'}</td><td>${d(x.add)}</td></tr>`}).join('')}</table></div>`);}}
   return out.join('');}
 function renderCli(){
