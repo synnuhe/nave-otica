@@ -694,6 +694,7 @@ html,body{overflow-x:hidden;max-width:100%}
 
 /* assistência / garantia */
 .ev-ass{color:#FF9A52}
+.ev-imp{color:#9FB4FF}
 .asstag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,138,61,.6);background:rgba(255,138,61,.12);color:#FFB27A;font-size:12px;font-weight:700}
 .par .ass{display:grid;gap:4px;padding:8px 10px;border-radius:12px;border:1px dashed rgba(255,138,61,.5);background:rgba(255,138,61,.06);font-size:12.5px;color:#FFC79E}
 .par .ass b{color:#FFB27A}
@@ -2069,16 +2070,17 @@ function imprimirFicha(os,so){
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
   const emA=so?fichasDe(r).filter(f=>f.sub===so):fichasDe(r).filter(f=>assAberta(f)&&f.st===0),lista=emA.length?emA:fichasDe(r);
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado;
-  if(!nuvem){imprimirFichaAqui(os,so);return;}
+  if(!nuvem){registraImpressao(r,'ficha','neste aparelho',lista.map(f=>f.sub));imprimirFichaAqui(os,so);return;}
   folha('Ficha do laboratório '+(lista.length===1?lista[0].sub:r.os),'Onde imprimir?',[
     {html:'<div class="av">🖨</div><div><b>Impressora Brother da loja</b><small>Ficha do laboratório, de qualquer celular</small></div>',on:()=>fichaParaBrother(r,lista)},
-    {html:'<div class="av">↗</div><div><b>Neste aparelho</b><small>Compartilhar, PDF ou outra impressora</small></div>',on:()=>{fechaSheet();imprimirFichaAqui(os,so);}}]);}
+    {html:'<div class="av">↗</div><div><b>Neste aparelho</b><small>Compartilhar, PDF ou outra impressora</small></div>',on:()=>{fechaSheet();registraImpressao(r,'ficha','neste aparelho',lista.map(f=>f.sub));imprimirFichaAqui(os,so);}}]);}
 async function fichaParaBrother(r,lista){const nome=lista.length===1?(assAberta(lista[0])?assCod(lista[0],assAberta(lista[0])):lista[0].sub):r.os;
   folha('Enviando para a Brother…','Ficha do laboratório '+nome,[]);
   let imgs;try{imgs=(await fichaCanvases(lista)).map(cv=>cv.toDataURL('image/jpeg',0.9));}catch(e){console.error(e);folha('Não deu para montar a ficha','Tente de novo.',[]);return;}
+  const reg=registraImpressao(r,'ficha','Brother da loja',lista.map(f=>f.sub));
   let job;try{job=await NaveNuvem.imprimirNaLoja('ficha',{os:r.os,tipo:'ficha-lab',por:(S.pessoa||[])[0]||null,imagem:imgs.length===1?imgs[0]:JSON.stringify(imgs),altura_mm:297});}
   catch(e){console.error(e);folha('Sem internet agora','A ficha não foi enviada. Confira a internet e tente de novo.',[]);return;}
-  acompanhaImpressao(job,'ficha','Ficha '+nome,'saiu na Brother.');}
+  acompanhaImpressao(job,'ficha','Ficha '+nome,'saiu na Brother.',()=>confirmaImpressao(r,reg,'Brother'));}
 function imprimirFichaAqui(os,so){
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
   const emA=so?fichasDe(r).filter(f=>f.sub===so):fichasDe(r).filter(f=>assAberta(f)&&f.st===0);const html=fichaDocHTML(emA.length?emA:fichasDe(r));
@@ -2187,8 +2189,8 @@ function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado,ops=[];
   if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Impressora térmica da loja</b><small>Sai na Bematech do balcão, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(!ios)ops.push({html:'<div class="av">🖨</div><div><b>Térmica ligada neste computador</b><small>Escolha MP-4200 TH · papel Print width 80mm</small></div>',on:async()=>{fechaSheet();try{imprimirTermicaAqui(await viaTermica(r,8),r.os);}catch(e){console.error(e);}}});
-  ops.push({html:'<div class="av">📄</div><div><b>Folha A4</b><small>Via do pedido e cartões com QR</small></div>',on:()=>{fechaSheet();imprimirViaA4(os);}});
+  if(!ios)ops.push({html:'<div class="av">🖨</div><div><b>Térmica ligada neste computador</b><small>Escolha MP-4200 TH · papel Print width 80mm</small></div>',on:async()=>{fechaSheet();registraImpressao(r,'via','térmica deste computador');try{imprimirTermicaAqui(await viaTermica(r,8),r.os);}catch(e){console.error(e);}}});
+  ops.push({html:'<div class="av">📄</div><div><b>Folha A4</b><small>Via do pedido e cartões com QR</small></div>',on:()=>{fechaSheet();registraImpressao(r,'via','folha A4');imprimirViaA4(os);}});
   folha('Via do cliente '+r.os,'Onde imprimir?',ops);}
 async function imprimirViaA4(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
   let cv;try{cv=await viaCanvas(r);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
@@ -2259,16 +2261,25 @@ async function viaTermica(r,pxmm){pxmm=pxmm||8;const W=72,cv=document.createElem
   y+=4;const out=document.createElement('canvas');out.width=cv.width;out.height=Math.round(mm(y));const oc=out.getContext('2d');oc.drawImage(cv,0,0);
   const d=oc.getImageData(0,0,out.width,out.height),px=d.data;for(let i=0;i<px.length;i+=4){const v=(px[i]+px[i+1]+px[i+2])/3<160?0:255;px[i]=px[i+1]=px[i+2]=v;px[i+3]=255;}oc.putImageData(d,0,0);return out;}
 function htmlTermica(url,os){return `<!doctype html><html><head><meta charset="utf-8"><title>Via ${os}</title><style>@page{margin:0}html,body{margin:0;background:#fff}img{display:block;width:72mm;margin:0 4mm}</style></head><body><img src="${url}"></body></html>`;}
+
+/* registro das impressões no histórico da OS (conta 1ª via, 2ª via...) */
+function registraImpressao(r,tipo,onde,subs){const quem=(S.pessoa||[])[1]||'';r.impressoes=r.impressoes||[];
+  const n=r.impressoes.filter(x=>x.tipo===tipo).length+1;const nome=tipo==='ficha'?'Ficha do laboratório'+(subs&&subs.length?' '+subs.join(', '):''):'Via do cliente';
+  const reg={t:Date.now(),tipo,onde,por:(S.pessoa||[])[0]||null,subs:subs||[],via:n,ok:false};r.impressoes.push(reg);
+  ev2(r,`${nome} · ${n}ª via · ${onde}`+(quem?` · pedida por ${quem}`:''));try{sinc(r);grava();}catch(_){}return reg;}
+function confirmaImpressao(r,reg,onde){if(!reg||reg.ok)return;reg.ok=Date.now();ev2(r,`✓ ${reg.tipo==='ficha'?'Ficha do laboratório':'Via do cliente'} (${reg.via}ª via) impressa na ${onde}`);try{sinc(r);grava();}catch(_){}}
 async function viaParaTermica(r){
   folha('Enviando para a impressora…','Via do cliente '+r.os+' · térmica da loja',[]);
   let cv;try{cv=await viaTermica(r,8);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const img=cv.toDataURL('image/png'),alt=Math.round(cv.height/8);
+  const reg=registraImpressao(r,'via','térmica da loja');
   let job;try{job=await NaveNuvem.imprimirTermica({os:r.os,tipo:'via-cliente',por:(S.pessoa||[])[0]||null,imagem:img,altura_mm:alt});}
   catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em Imprimir via do cliente.',[]);return;}
-  acompanhaImpressao(job,'termica','Via do cliente '+r.os,'saiu na térmica do balcão.');}
-function acompanhaImpressao(job,imp,nome,saiu){const t0=Date.now(),ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}],qual=imp==='ficha'?'Brother':'térmica';
+  acompanhaImpressao(job,'termica','Via do cliente '+r.os,'saiu na térmica do balcão.',()=>confirmaImpressao(r,reg,'térmica'));}
+function acompanhaImpressao(job,imp,nome,saiu,aoImprimir){const t0=Date.now(),ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}],qual=imp==='ficha'?'Brother':'térmica';
   const ve=async()=>{let st=null;try{st=await NaveNuvem.situacaoImpressao(job.id);}catch(_){}
-    if(st&&st.status==='impresso'){folha('✓ Impresso',nome+' '+saiu,ok);return;}
+    if(st&&st.status==='impresso'){aoImprimir&&aoImprimir();folha('✓ Impresso',nome+' '+saiu,ok);return;}
+    if(st&&st.status==='erro'){folha('A impressora deu erro',nome+': '+(st.erro||'confira papel e cabo da impressora')+'. Toque de novo em imprimir.',ok);return;}
     if(Date.now()-t0<20000){setTimeout(ve,1500);return;}
     let est=null;try{est=await NaveNuvem.ultimaEstacao(imp);}catch(_){}
     const viva=est&&Date.now()-new Date(est.visto_em).getTime()<120000;
@@ -4166,7 +4177,7 @@ $('qrArq').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!f
   if(v){camStop();$('qrBox').hidden=true;processaQR(v);}else $('qrQuem').textContent='Não achei o QR na foto. Tente de novo ou digite o código.';}catch(_){$('qrQuem').textContent='Não consegui ler. Digite o código da ficha.';}};
 
 /* cores do histórico */
-function corEv(e){e=String(e);return /desfeito|desfeita/i.test(e)?'ev-desf':/assistência/i.test(e)?'ev-ass':/entregue ao cliente|Pedido completo/i.test(e)?'ev-ent':/recebido do laborat/i.test(e)?'ev-volta':/enviado ao laborat/i.test(e)?'ev-lab':/arrumado|WhatsApp/i.test(e)?'ev-arr':'';}
+function corEv(e){e=String(e);return /desfeito|desfeita/i.test(e)?'ev-desf':/assistência/i.test(e)?'ev-ass':/impressa na|· \d+ª via ·/i.test(e)?'ev-imp':/entregue ao cliente|Pedido completo/i.test(e)?'ev-ent':/recebido do laborat/i.test(e)?'ev-volta':/enviado ao laborat/i.test(e)?'ev-lab':/arrumado|WhatsApp/i.test(e)?'ev-arr':'';}
 /* desfazer o último passo de um par (com PIN, fica no histórico) */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-desf]');if(!b)return;const code=b.dataset.desf;let r=null,f=null;
   for(const x of S.regs){const y=(x.fichas||[]).find(z=>z.sub===code);if(y){r=x;f=y;break;}}if(!f||!f.st)return;
