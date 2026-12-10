@@ -1636,8 +1636,8 @@ $('fim').onclick=()=>{const {saldo}=totais();S.feito=true;registraVenda();loga(S
   const pg=S.pags.map(p=>`${p.meio}${p.meio==='Crédito'?' '+p.parc+'x':''} ${brl(p.valor)}`).join(' + ')||'sem entrada';
   $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
     ${faltasOS(r0).length?`<div class="faltabox"><b>⚠ Faltam dados para o laboratório</b>${faltasOS(r0).map(x=>`<div><span>${x.sub}</span><em>${x.itens.join(' · ')}</em></div>`).join('')}<button type="button" class="chip on" id="feitoCompletar">Completar agora</button></div>`:''}
-    <div class="chips" style="margin-top:12px">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}<button class="chip" type="button" id="feitoOS">Abrir a OS</button></div>`;status();
-  const os=S.os;hstUI();$('feitoCompletar')&&($('feitoCompletar').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),80);});$('feitoFicha')&&($('feitoFicha').onclick=()=>imprimirFicha(os));$('feitoOS').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);};};
+    <div class="chips" style="margin-top:12px">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button><button class="chip" type="button" id="feitoOS">Abrir a OS</button></div>`;status();
+  const os=S.os;hstUI();$('feitoCompletar')&&($('feitoCompletar').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),80);});$('feitoFicha')&&($('feitoFicha').onclick=()=>imprimirFicha(os));$('feitoOS').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);};$('feitoVia').onclick=()=>imprimirVia(os);};
 
 function ir(k,auto){
   if(k==='fila'){show('fila');return}
@@ -1869,7 +1869,7 @@ function registraVenda(){setTimeout(grava,0);
   const fichasTodas=lista.flatMap(o=>o.fichas);
   const AV=planoCodigos().av;const avulsos=Object.entries(AV).map(([k,c])=>({cod:c,tipo:{sol:'Óculos de sol',armacoes:'Armação avulsa',acessorios:'Acessórios'}[k]}));
   S.regs.unshift({os:S.os,sub,avulsos,cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf')},dona:S.dona[0],fin:S.pessoa[0],data:Date.now(),
-    itens:(R.L||[]).filter(([k,v,t])=>v!==0||t==='h'||/^Armação/.test(String(k))).map(x=>[...x]),bruto:R.bruto||0,desc:R.desc||0,promo:R.promo||0,total:R.tot||0,pags:S.pags.map(p=>({...p})),
+    itens:(R.L||[]).filter(([k,v,t])=>v!==0||t==='h'||/^Armação/.test(String(k))).map(x=>{const y=[...x],k=String(y[0]),dsc={'Óculos de sol':val('solDesc'),'Armação avulsa':val('arm3'),'Acessórios':val('acDesc')}[k.replace(/<[^>]+>.*$/,'').trim()];if(dsc&&!y[2])y[0]=k.replace(/^([^<]+?)\s*(?=<|$)/,'$1 · '+esc(dsc));return y;}),bruto:R.bruto||0,desc:R.desc||0,promo:R.promo||0,total:R.tot||0,pags:S.pags.map(p=>({...p})),
     v:2,etapa:fichasTodas.length?0:4,fab:(lista[0]||{}).fab||null,dobro:lista.some(o=>o.dobro),grau:fichasTodas.length>0,rx:rxTxt,med,
     lente:S.lens[0].sel?`${S.lens[0].sel.produto} · ${S.lens[0].sel.material} · ${S.lens[0].sel.tratamento}${S.lens[0].sel.cod?' · cód. '+S.lens[0].sel.cod:''}`:'',
     arm:S.armModo[1]==='cli'?'Do cliente':val('arm1'),ex:false,hist:[...S.hist],nf:false,eventos:[[Date.now(),'Venda concluída por '+S.pessoa[1]]],
@@ -1968,6 +1968,9 @@ function abrirOS(os,quemJa){
     <div class="fprevs" id="fprevs">${fichasDe(r).map(f=>`<div class="fprev"><div class="fpi">${fichaCorpo(f)}</div></div>`).join('')}</div>
     <button class="btn alt" type="button" id="fImp">🖨 Imprimir ficha · meia folha A4</button>
     <p class="note">${fichasDe(r).length>1?'As duas fichas (1º e 2º par) saem na mesma folha A4: corte na linha do meio.':'Sai na metade de cima da folha A4: corte na linha pontilhada.'}</p></div>`:''}
+  <div class="sec"><header><h2>Via do cliente</h2><span class="tag t-mute">⅓ da folha A4</span></header>
+    <button class="btn alt" type="button" id="fVia">🧾 Imprimir via do cliente</button>
+    <p class="note">O que comprou, como pagou, o que falta pagar e a previsão de entrega. Corte na linha e dobre no meio.</p></div>
   <div class="sec"><header><h2>Cliente</h2></header>
     <div class="kv"><span>Nome</span><b>${r.cli.nome||'—'}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
   </div>
@@ -1998,6 +2001,7 @@ function abrirOS(os,quemJa){
     S.acVal='';S.acParc=1;grava();abrirOS(os);});
   $('nfOk')&&($('nfOk').onclick=()=>{r.nf=true;ev('Nota fiscal emitida');abrirOS(os);});
   $('fImp')&&($('fImp').onclick=()=>imprimirFicha(os));
+  $('fVia')&&($('fVia').onclick=()=>imprimirVia(os));
   ligaEditor(r);
 }
 
@@ -2073,6 +2077,93 @@ function imprimirFicha(os,so){
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;
 }
+
+/* ---------- Via do cliente: 1/3 da folha A4 (210 × 99 mm), dobra no meio, cabe na carteira ---------- */
+const C128=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+function code128(t){t=String(t).replace(/[^\x20-\x7E]/g,'');const v=[104];for(const ch of t)v.push(ch.charCodeAt(0)-32);
+  let ck=104;v.slice(1).forEach((x,i)=>ck+=x*(i+1));v.push(ck%103,106);return v.map(x=>C128[x]).join('');}
+function viaPrevisao(r){const F=fichasDe(r);if(!F.length)return null;let m=0;
+  F.forEach(f=>{let d=f.entregaProm||null;if(!d){try{d=entregaSugerida(r.data,f.fab,f.familia,f.produto).data;}catch(_){d=null;}}const t=d?new Date(d).getTime():0;if(t>m)m=t;});return m||null;}
+function viaItens(r){const lim=x=>String(x||'').replace(/<em class="cod">([^<]*)<\/em>/g,' · $1').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+  return (r.itens||[]).filter(([,v,t])=>t!=='s'&&t!=='falta'&&!(t===''&&!v&&v!==0)).map(([k,v,t])=>({t:lim(k),v,cab:t==='h'||t==='och',neg:v!=null&&v<0}));}
+function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
+  const F=(pt,w)=>c.font=(w||400)+' '+mm(pt*0.3528)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
+  const T=(t,x,y,cor,al)=>{c.fillStyle=cor||'#111';c.textAlign=al||'left';c.fillText(t,mm(x),mm(y));c.textAlign='left';};
+  const corta=(t,max)=>{t=String(t);if(c.measureText(t).width<=mm(max))return t;while(t.length>1&&c.measureText(t+'…').width>mm(max))t=t.slice(0,-1);return t+'…';};
+  c.fillStyle='#fff';c.fillRect(0,0,W,H);c.textBaseline='alphabetic';
+  // linha de dobra (vertical, no meio) e de corte (embaixo)
+  c.setLineDash([mm(1.2),mm(1)]);c.strokeStyle='#aaa';c.lineWidth=mm(.25);c.beginPath();c.moveTo(mm(105),mm(3));c.lineTo(mm(105),mm(96));c.stroke();
+  c.beginPath();c.moveTo(0,H-mm(.3));c.lineTo(W,H-mm(.3));c.stroke();c.setLineDash([]);
+  c.save();c.translate(mm(105)+mm(2.6),mm(50));c.rotate(-Math.PI/2);F(5);T('dobre aqui',0,0,'#aaa','center');c.restore();
+  // ===== lado esquerdo =====
+  const L=7,R=100;
+  if(logo){const h=13,w=logo.width*h/logo.height;c.drawImage(logo,mm(L),mm(6),mm(w),mm(h));}
+  F(6.5,700);T('VIA DO CLIENTE',R,9,'#666','right');F(14,800);T(r.os,R,15.5,'#111','right');
+  F(6.5);T('Data da compra: '+new Date(r.data).toLocaleDateString('pt-BR'),R,19.5,'#444','right');
+  c.fillStyle='#111';c.fillRect(mm(L),mm(22),mm(R-L),mm(.5));
+  F(6.5,700);T('CLIENTE',L,27,'#666');F(10,700);T(corta(r.cli.nome||'—',R-L),L,31.5);
+  F(7);T(corta([r.cli.tel,'Atendido por '+(pessoa(r.dona)||['',''])[1]].filter(Boolean).join(' · '),R-L),L,35.5,'#444');
+  // previsão
+  const prev=viaPrevisao(r);c.fillStyle='#f1f3f7';c.strokeStyle='#111';c.lineWidth=mm(.35);
+  c.beginPath();c.roundRect?c.roundRect(mm(L),mm(39),mm(R-L),mm(17),mm(2)):c.rect(mm(L),mm(39),mm(R-L),mm(17));c.fill();c.stroke();
+  if(prev){F(6.5,700);T('PREVISÃO DE ENTREGA',L+3,44,'#555');F(14,800);
+    const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});T(corta(dt.charAt(0).toUpperCase()+dt.slice(1),R-L-6),L+3,51.5);
+    F(6);T('Avisamos pelo WhatsApp quando estiver pronto.',L+3,54.8,'#555');}
+  else if(saldoDe(r)>0.004){F(6.5,700);T('RETIRADA',L+3,44,'#555');F(12,800);T('Na loja, ao pagar o restante',L+3,51.5);}
+  else{F(6.5,700);T('ENTREGA',L+3,44,'#555');F(13,800);T('Entregue na hora',L+3,51.5);}
+  // código de barras da OS
+  const b=code128(r.os),mods=[...b].reduce((a,x)=>a+ +x,0),bw=Math.min(R-L,mods*0.33),m=bw/mods;let x=L+(R-L-bw)/2;c.fillStyle='#000';
+  [...b].forEach((w,i)=>{if(i%2===0)c.fillRect(mm(x),mm(60),mm(+w*m),mm(11));x+=+w*m;});
+  F(7,600);T(r.os,(L+R)/2,74.5,'#111','center');
+  F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,80,'#111','center');
+  F(6);['Litz Armações · R. Desembargador Westphalen, 295','5º andar, sala 55 · Centro · Curitiba/PR','WhatsApp (41) 99604-1359'].forEach((t,i)=>T(t,(L+R)/2,85+i*3.3,'#555','center'));
+  // ===== lado direito =====
+  const L2=110,R2=203;F(6.5,700);T('O QUE VOCÊ COMPROU',L2,9,'#666');
+  const it=viaItens(r);const pags=(r.pags||[]);const pago=pagoDe(r),sd=saldoDe(r);
+  // rodapé montado de baixo para cima: garantia 95 · faixa "falta pagar" · pagamentos · Total
+  const nP=Math.max(1,pags.length),yBar=89.5,yPg0=yBar-5.2-(nP-1)*3.4,yPgT=yPg0-3.6,yTot=yPgT-4.6,yLin=yTot-4.2,yMax=yLin-1.6;
+  let lh=3.5;const disp=yMax-13;if(it.length*lh>disp)lh=Math.max(2.6,disp/Math.max(1,it.length));
+  const fs=Math.min(7,lh/0.5),cabe=Math.floor(disp/lh)+1;let y=13;
+  const mostra=it.length>cabe?it.slice(0,cabe-1):it;
+  mostra.forEach(o=>{F(o.cab?fs:fs*0.95,o.cab?700:400);const val=o.v==null||(!o.v&&!o.cab)?'':(o.neg?'− ':'')+brl(Math.abs(o.v));
+    const wv=val?c.measureText(val).width/s+2:0;T(corta(o.cab?o.t:'  '+o.t,R2-L2-wv),L2,y,o.cab?'#111':'#333');if(val)T(val,R2,y,o.neg?'#555':'#111','right');y+=lh;});
+  if(mostra.length<it.length){F(fs*0.95,600);T('… e mais '+(it.length-mostra.length)+' itens (detalhes na loja)',L2,y,'#555');}
+  c.fillStyle='#111';c.fillRect(mm(L2),mm(yLin),mm(R2-L2),mm(.4));
+  F(8.5,800);T('Total',L2,yTot);T(brl(r.total),R2,yTot,'#111','right');
+  F(6.5,700);T('PAGAMENTO',L2,yPgT,'#666');F(7);y=yPg0;
+  if(!pags.length)T('Nada pago ainda',L2,y,'#333');
+  pags.forEach(p=>{T(p.meio+(p.meio==='Crédito'&&p.parc>1?' em '+p.parc+'x de '+brl(p.valor/p.parc):''),L2,y,'#333');T(brl(p.valor),R2,y,'#111','right');y+=3.4;});
+  F(8,800);
+  if(sd>0.004){c.fillStyle='#111';c.fillRect(mm(L2),mm(yBar-3.7),mm(R2-L2),mm(5.2));T('Falta pagar na retirada',L2+1.5,yBar,'#fff');T(brl(sd),R2-1.5,yBar,'#fff','right');}
+  else T('✓ Pago: '+brl(pago),L2,yBar,'#111');
+  F(5.6);T('Garantia de 3 meses a partir da entrega. Não é documento fiscal.',L2,95,'#777');}
+async function viaCanvas(r){const W=2480,H=Math.round(W*99/210);const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  desenhaVia(cv.getContext('2d'),r,W,H,await fichaImg(LOGO));return cv;}
+function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=0;const add=x=>{const u=typeof x==='string'?enc.encode(x):x;partes.push(u);tam+=u.length;};
+  const obj=(id,f)=>{offs[id]=tam;add(id+' 0 obj\n');f();add('\nendobj\n');};const hpt=(841.89*99/297).toFixed(2),cs='q 595.28 0 0 '+hpt+' 0 '+(841.89-hpt).toFixed(2)+' cm /Im0 Do Q';
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');obj(1,()=>add('<</Type/Catalog/Pages 2 0 R>>'));obj(2,()=>add('<</Type/Pages/Count 1/Kids[3 0 R]>>'));
+  obj(3,()=>add('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>'));
+  obj(4,()=>{add('<</Type/XObject/Subtype/Image/Width '+pw+'/Height '+ph+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jp.length+'>>\nstream\n');add(jp);add('\nendstream');});
+  obj(5,()=>add('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream'));
+  const xref=tam;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  add('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');return new Blob(partes,{type:'application/pdf'});}
+async function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
+  let cv;try{cv=await viaCanvas(r);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
+  const url=cv.toDataURL('image/jpeg',0.92);
+  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Via do cliente ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:99mm}</style></head><body><img src="${url}" alt="Via do cliente ${r.os}"></body></html>`;
+  if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  if(ios||window.NAVE_PRINT_SAFARI){let arq=null;try{const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));arq=new File([viaPDF(new Uint8Array(await b.arrayBuffer()),cv.width,cv.height)],'Via do cliente '+r.os+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
+    const pode=arq&&navigator.canShare&&navigator.canShare({files:[arq]});const ops=[];
+    if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a via</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:'Via do cliente '+r.os}).catch(()=>{});}});
+    if(!tela)ops.push({html:'<div class="av">↗</div><div><b>Imprimir por esta página</b><small>Outra forma de imprimir</small></div>',on:()=>{fechaSheet();imprimirNaPagina(html);}});
+    if(arq&&!pode)ops.push({html:'<div class="av">↗</div><div><b>Abrir o PDF</b><small>Depois toque em Compartilhar → Imprimir</small></div>',on:()=>{fechaSheet();window.open(URL.createObjectURL(arq),'_blank');}});
+    folha('Via do cliente '+r.os+' pronta','Sai no terço de cima da folha A4. Corte na linha de baixo e dobre no meio.',ops);return;}
+  if(window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
+  let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
+  fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
+  fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;}
 
 /* ---------- Ficha em PDF (para o app na Tela de Início do iPhone: Compartilhar → Imprimir / WhatsApp / Arquivos) ---------- */
 function fichaImg(src){return new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src;});}
