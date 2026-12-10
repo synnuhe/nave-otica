@@ -31,7 +31,14 @@ $ficha = Escolhe 'a FICHA DO LABORATORIO (Brother DCP-8157DN)' $(if ($imps -matc
 @{ email = 'impressora@navelitz.com.br'; termica = $termica; ficha = $ficha } | ConvertTo-Json | Set-Content (Join-Path $DIR 'config.json') -Encoding UTF8
 
 $KEY = 'sb_publishable_L87sv-fJFhAFZcOyHVybbw_F1L-4A11'
-while ($true) {
+$jaTem = $false
+$sd = Join-Path $DIR 'senha.dat'
+if (Test-Path $sd) { try {
+  $s0 = Get-Content $sd | ConvertTo-SecureString; $p0 = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s0))
+  $b0 = [Text.Encoding]::UTF8.GetBytes((@{ email = 'impressora@navelitz.com.br'; password = $p0 } | ConvertTo-Json -Compress))
+  Invoke-RestMethod -Method Post -Uri 'https://ypysfxtfwxjsnwfktivj.supabase.co/auth/v1/token?grant_type=password' -Headers @{ apikey = $KEY } -ContentType 'application/json' -Body $b0 | Out-Null
+  $jaTem = $true; $p0 = $null; Write-Host ''; Write-Host '  Senha da impressora ja guardada neste computador.' -ForegroundColor Green } catch {} }
+while (-not $jaTem) {
   Write-Host ''
   $sec = Read-Host '  Senha da impressora (impressora@navelitz.com.br)' -AsSecureString
   $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))

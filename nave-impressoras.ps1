@@ -7,7 +7,7 @@ Add-Type -AssemblyName System.Drawing
 $DIR = Join-Path $env:LOCALAPPDATA 'NaveImpressoras'
 $URL = 'https://ypysfxtfwxjsnwfktivj.supabase.co'
 $KEY = 'sb_publishable_L87sv-fJFhAFZcOyHVybbw_F1L-4A11'
-$VERSAO = '1'
+$VERSAO = '2'
 $cfg = Get-Content (Join-Path $DIR 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $sec = Get-Content (Join-Path $DIR 'senha.dat') | ConvertTo-SecureString
 $SENHA = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
@@ -66,10 +66,16 @@ function Imprimir($impressora, $imgs, $tipo) {
   }
   $pd.add_PrintPage({
     param($s, $e)
-    $hx = $e.PageSettings.HardMarginX; $hy = $e.PageSettings.HardMarginY
+    $hx = $e.PageSettings.HardMarginX; $hy = $e.PageSettings.HardMarginY; $pa = $e.PageSettings.PrintableArea
+    $script:pDiag = ('pa=' + [int]$pa.X + ',' + [int]$pa.Y + ',' + [int]$pa.Width + 'x' + [int]$pa.Height + ' hm=' + [int]$hx + ',' + [int]$hy + ' papel=' + $e.PageSettings.PaperSize.PaperName + ' ' + $e.PageSettings.PaperSize.Width + 'x' + $e.PageSettings.PaperSize.Height)
     $e.Graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     if ($script:pTipo -eq 'termica') {
-      $e.Graphics.DrawImage($script:pImgs[0], [single](4 / 25.4 * 100 - $hx), [single](0 - $hy), [single](72 / 25.4 * 100), [single]$script:pH)
+      $larg = [Math]::Min([double]$pa.Width, 72 / 25.4 * 100); if ($larg -le 0) { $larg = 72 / 25.4 * 100 }
+      $w = [double]$cfg.largura_mm / 25.4 * 100; if (-not $cfg.largura_mm) { $w = 66 / 25.4 * 100 }
+      if ($w -gt $larg) { $w = $larg }
+      $x = ($larg - $w) / 2 + [double]$(if ($cfg.desloca_mm) { $cfg.desloca_mm / 25.4 * 100 } else { 0 })
+      $h = $w * $script:pImgs[0].Height / $script:pImgs[0].Width
+      $e.Graphics.DrawImage($script:pImgs[0], [single]$x, [single]0, [single]$w, [single]$h)
       $e.HasMorePages = $false
     } else {
       $e.Graphics.DrawImage($script:pImgs[$script:pI], [single](0 - $hx), [single](0 - $hy), [single]827, [single]1169)
@@ -105,8 +111,24 @@ $mx = New-Object Threading.Mutex($false, 'Local\NaveImpressoras')
 if (-not $mx.WaitOne(0)) { exit }
 Log "iniciado (versao $VERSAO) termica='$($cfg.termica)' ficha='$($cfg.ficha)'"
 
-$ultBatida = [datetime]::MinValue
+$ultBatida = [datetime]::MinValue; $ultVersao = [datetime]::MinValue
+function Atualiza {
+  try {
+    $novo = (Invoke-WebRequest -UseBasicParsing -Uri ('https://app.navelitz.com.br/nave-impressoras.ps1?x=' + [guid]::NewGuid())).Content
+    if ($novo -is [byte[]]) { $novo = [Text.Encoding]::UTF8.GetString($novo) }
+    $m = [regex]::Match($novo, "\`$VERSAO = '([^']+)'")
+    if ($m.Success -and $m.Groups[1].Value -ne $VERSAO -and $novo.Length -gt 2000) {
+      $arq = Join-Path $DIR 'nave-impressoras.ps1'
+      [IO.File]::WriteAllText($arq, $novo.TrimStart([char]0xFEFF), (New-Object Text.UTF8Encoding $true))
+      Log "atualizando para a versao $($m.Groups[1].Value)"
+      $mx.ReleaseMutex(); $mx.Dispose()
+      Start-Process (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $arq + '"') -WindowStyle Hidden
+      exit
+    }
+  } catch { Log ('sem atualizacao: ' + $_.Exception.Message) }
+}
 while ($true) {
+  if (((Get-Date) - $ultVersao).TotalMinutes -ge 10) { $ultVersao = Get-Date; Atualiza }
   try {
     if (((Get-Date) - $ultBatida).TotalSeconds -ge 30) {
       foreach ($t in @('termica', 'ficha')) { if ($cfg.$t) { Api 'POST' 'estacoes_impressao?on_conflict=impressora' @{ impressora = $t; visto_em = (Get-Date).ToUniversalTime().ToString('o'); computador = $env:COMPUTERNAME; versao = "programa $VERSAO" } 'resolution=merge-duplicates,return=minimal' | Out-Null } }
@@ -122,7 +144,7 @@ while ($true) {
       if (-not $peg -or -not $peg[0]) { continue }
       try {
         Imprimir $nome @(Imagens $peg[0].imagem) $j.impressora
-        Api 'PATCH' "impressoes?id=eq.$($j.id)" @{ status = 'impresso'; impresso_em = (Get-Date).ToUniversalTime().ToString('o') } $null | Out-Null
+        Api 'PATCH' "impressoes?id=eq.$($j.id)" @{ status = 'impresso'; impresso_em = (Get-Date).ToUniversalTime().ToString('o'); diag = "v$VERSAO $nome $script:pDiag" } $null | Out-Null
         Log "impresso #$($j.id) $($j.os) em $nome"
       } catch {
         $msg = $_.Exception.Message
