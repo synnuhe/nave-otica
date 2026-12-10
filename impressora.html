@@ -22,7 +22,7 @@ body.a4 .tag{background:#3a2a6a}
 <div class="box">
   <h1 id="tit">🧾 Térmica · via do cliente</h1><p class="sub" id="sub">Imprime sozinha a via do cliente pedida pelos celulares.</p>
   <div class="st" id="st"><div class="dot"></div><div><b id="stT">Conectando…</b><small id="stS"></small></div></div>
-  <form id="login" hidden><p class="sub" style="margin:16px 0 0">Entre com o login da loja (o mesmo do app):</p><input id="em" type="email" placeholder="e-mail" autocomplete="username"><input id="se" type="password" placeholder="senha" autocomplete="current-password"><button>Entrar</button></form>
+  <form id="login" hidden><p class="sub" style="margin:16px 0 0">Digite a <b>senha da impressora</b> (não é a senha do app):</p><input id="em" type="email" value="impressora@navelitz.com.br" autocomplete="username"><input id="se" type="password" placeholder="senha da impressora" autocomplete="current-password"><button>Entrar</button></form>
   <ul id="lista"></ul>
   <button type="button" id="teste">Imprimir teste</button>
   <p class="dica">Deixe esta janela aberta (pode ficar atrás das outras). Se o computador reiniciar, abra pelo atalho <b id="atalho">“NAVE Térmica”</b> na área de trabalho.</p>
@@ -56,7 +56,7 @@ body.a4 .tag{background:#3a2a6a}
         feitos.unshift({os:j.os,txt:IMP==='ficha'?'ficha impressa':'via impressa',t:Date.now()});lista();
       }
       st('ok','Pronta para imprimir','Ligada · última verificação '+hora(Date.now()));
-    }catch(e){console.error(e);if(/sem login/.test(e.message)){st('err','Precisa entrar','Use o login da loja');$('login').hidden=false;}else st('err','Sem conexão','Tentando de novo…');}
+    }catch(e){console.error(e);if(/sem login/.test(e.message)){st('err','Precisa entrar','Digite a senha da impressora');$('login').hidden=false;}else st('err','Sem conexão','Tentando de novo…');}
     ocupado=false;}
   async function batida(){try{await N.api('POST','estacoes_impressao?on_conflict=impressora',{impressora:IMP,visto_em:new Date().toISOString(),computador:comp,versao:VERSAO},{Prefer:'resolution=merge-duplicates,return=minimal'});}catch(_){}}
   // aviso instantâneo pelo canal em tempo real (com a consulta a cada 4 s de reserva)
@@ -74,7 +74,7 @@ body.a4 .tag{background:#3a2a6a}
   let ligado=false;
   function iniciar(){if(ligado)return;ligado=true;pega();batida();tempoReal();setInterval(pega,4000);setInterval(batida,30000);}
   if(!N){st('err','Erro ao carregar','Recarregue a página');return;}
-  if(!N.status().logado){st('err','Precisa entrar','Use o login da loja');$('login').hidden=false;}else iniciar();
+  if(!N.status().logado){st('err','Precisa entrar','Digite a senha da impressora');$('login').hidden=false;}else iniciar();
 })();
 </script>
 </body></html>
