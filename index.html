@@ -1186,17 +1186,18 @@ html,body{overflow-x:hidden;max-width:100%}
   }
 
   /* ---------- Impressora térmica da loja: fila no banco, o computador da loja imprime ---------- */
-  async function imprimirTermica(dados) {
-    var linha = await rest('POST', 'impressoes', { impressora: 'termica', tipo: dados.tipo || 'via-cliente', os: dados.os || null, por: dados.por || null,
+  async function imprimirTermica(dados) { return imprimirNaLoja('termica', dados); }
+  async function imprimirNaLoja(impressora, dados) {
+    var linha = await rest('POST', 'impressoes', { impressora: impressora, tipo: dados.tipo || 'via-cliente', os: dados.os || null, por: dados.por || null,
       aparelho: aparelho, imagem: dados.imagem, altura_mm: dados.altura_mm || null }, { Prefer: 'return=representation' });
     return linha && linha[0];
   }
   async function situacaoImpressao(id) { var l = await rest('GET', 'impressoes?select=id,status,impresso_em,erro&id=eq.' + id); return l && l[0]; }
-  async function ultimaEstacao() { var l = await rest('GET', 'estacoes_impressao?select=visto_em,computador&impressora=eq.termica'); return l && l[0]; }
+  async function ultimaEstacao(impressora) { var l = await rest('GET', 'estacoes_impressao?select=visto_em,computador&impressora=eq.' + (impressora || 'termica')); return l && l[0]; }
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
 })();
 
 </script>
@@ -2282,6 +2283,20 @@ function fichaDocHTML(fichas){
 ${FICHA_CSS}</style></head><body>${pags.join('')}</body></html>`;}
 function imprimirFicha(os,so){
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
+  const emA=so?fichasDe(r).filter(f=>f.sub===so):fichasDe(r).filter(f=>assAberta(f)&&f.st===0),lista=emA.length?emA:fichasDe(r);
+  const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado;
+  if(!nuvem){imprimirFichaAqui(os,so);return;}
+  folha('Ficha do laboratório '+(lista.length===1?lista[0].sub:r.os),'Onde imprimir?',[
+    {html:'<div class="av">🖨</div><div><b>Impressora Brother da loja</b><small>Ficha do laboratório, de qualquer celular</small></div>',on:()=>fichaParaBrother(r,lista)},
+    {html:'<div class="av">↗</div><div><b>Neste aparelho</b><small>Compartilhar, PDF ou outra impressora</small></div>',on:()=>{fechaSheet();imprimirFichaAqui(os,so);}}]);}
+async function fichaParaBrother(r,lista){const nome=lista.length===1?(assAberta(lista[0])?assCod(lista[0],assAberta(lista[0])):lista[0].sub):r.os;
+  folha('Enviando para a Brother…','Ficha do laboratório '+nome,[]);
+  let imgs;try{imgs=(await fichaCanvases(lista)).map(cv=>cv.toDataURL('image/jpeg',0.9));}catch(e){console.error(e);folha('Não deu para montar a ficha','Tente de novo.',[]);return;}
+  let job;try{job=await NaveNuvem.imprimirNaLoja('ficha',{os:r.os,tipo:'ficha-lab',por:(S.pessoa||[])[0]||null,imagem:imgs.length===1?imgs[0]:JSON.stringify(imgs),altura_mm:297});}
+  catch(e){console.error(e);folha('Sem internet agora','A ficha não foi enviada. Confira a internet e tente de novo.',[]);return;}
+  acompanhaImpressao(job,'ficha','Ficha '+nome,'saiu na Brother.');}
+function imprimirFichaAqui(os,so){
+  const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
   const emA=so?fichasDe(r).filter(f=>f.sub===so):fichasDe(r).filter(f=>assAberta(f)&&f.st===0);const html=fichaDocHTML(emA.length?emA:fichasDe(r));
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -2466,13 +2481,14 @@ async function viaParaTermica(r){
   const img=cv.toDataURL('image/png'),alt=Math.round(cv.height/8);
   let job;try{job=await NaveNuvem.imprimirTermica({os:r.os,tipo:'via-cliente',por:(S.pessoa||[])[0]||null,imagem:img,altura_mm:alt});}
   catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em Imprimir via do cliente.',[]);return;}
-  const t0=Date.now();const ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}];
+  acompanhaImpressao(job,'termica','Via do cliente '+r.os,'saiu na térmica do balcão.');}
+function acompanhaImpressao(job,imp,nome,saiu){const t0=Date.now(),ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}],qual=imp==='ficha'?'Brother':'térmica';
   const ve=async()=>{let st=null;try{st=await NaveNuvem.situacaoImpressao(job.id);}catch(_){}
-    if(st&&st.status==='impresso'){folha('✓ Via impressa','Via do cliente '+r.os+' saiu na impressora do balcão.',ok);return;}
+    if(st&&st.status==='impresso'){folha('✓ Impresso',nome+' '+saiu,ok);return;}
     if(Date.now()-t0<20000){setTimeout(ve,1500);return;}
-    let est=null;try{est=await NaveNuvem.ultimaEstacao();}catch(_){}
+    let est=null;try{est=await NaveNuvem.ultimaEstacao(imp);}catch(_){}
     const viva=est&&Date.now()-new Date(est.visto_em).getTime()<120000;
-    folha(viva?'Na fila da impressora':'Impressora da loja desligada',viva?'A via '+r.os+' está na fila e sai em instantes.':'O computador da loja não está com a página da impressora aberta. A via '+r.os+' ficou na fila e sai sozinha assim que abrir (vale por 2 horas).',ok);};
+    folha(viva?'Na fila da '+qual:'Impressora '+qual+' desligada',viva?nome+' está na fila e sai em instantes.':'O computador da loja não está com a página da '+qual+' aberta. '+nome+' ficou na fila e sai sozinha assim que abrir (vale por 2 horas).',ok);};
   setTimeout(ve,1200);}
 function imprimirTermicaAqui(cv,os){const html=htmlTermica(cv.toDataURL('image/png'),os);
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
@@ -2512,14 +2528,18 @@ function desenhaFicha(c,f,X,Y,W,logo){
   let yo=yt+ht+8;if(aa){c.fillStyle='#f3f3f3';c.fillRect(X,Y+yo*k,W,30*k);c.strokeStyle='#111';c.lineWidth=2*k;c.strokeRect(X,Y+yo*k,W,30*k);c.lineWidth=k;
     F(10.5,700);T('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA',8,yo+19);const w0=c.measureText('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA').width/k;F(10.5);T('  Motivo: '+aa.motivo+(aa.det?' ('+aa.det+')':'')+(aa.obs?' · '+aa.obs:''),8+w0,yo+19);yo+=38;}
   c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);}
-async function fichaPDF(fichas){
-  const PW=1240,PH=1754,M=47,HALF=803,logo=await fichaImg(LABLOGO),paginas=[];
+async function fichaCanvases(fichas){
+  const PW=1240,PH=1754,M=47,HALF=803,logo=await fichaImg(LABLOGO),cvs=[];
   for(let i=0;i<fichas.length;i+=2){const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
     desenhaFicha(c,fichas[i],M+20,M+10,PW-2*M-40,logo);
     const yc=M+HALF+8;c.setLineDash([8,6]);c.strokeStyle='#888';c.lineWidth=2;c.beginPath();c.moveTo(M,yc);c.lineTo(PW-M,yc);c.stroke();c.setLineDash([]);
     c.fillStyle='#888';c.font='18px Arial';c.textAlign='center';c.fillText('✂ corte aqui',PW/2,yc+22);c.textAlign='left';
     if(fichas[i+1])desenhaFicha(c,fichas[i+1],M+20,yc+40,PW-2*M-40,logo);
-    const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));paginas.push(new Uint8Array(await b.arrayBuffer()));}
+    cvs.push(cv);}
+  return cvs;}
+async function fichaPDF(fichas){
+  const PW=1240,PH=1754,paginas=[];
+  for(const cv of await fichaCanvases(fichas)){const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));paginas.push(new Uint8Array(await b.arrayBuffer()));}
   // PDF simples: uma imagem JPEG por página A4
   const enc=new TextEncoder(),partes=[],offs=[];let tam=0;const add=x=>{const u=typeof x==='string'?enc.encode(x):x;partes.push(u);tam+=u.length;};
   const n=paginas.length,obj=(id,corpo)=>{offs[id]=tam;add(id+' 0 obj\n');corpo();add('\nendobj\n');};

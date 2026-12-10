@@ -191,15 +191,16 @@
   }
 
   /* ---------- Impressora térmica da loja: fila no banco, o computador da loja imprime ---------- */
-  async function imprimirTermica(dados) {
-    var linha = await rest('POST', 'impressoes', { impressora: 'termica', tipo: dados.tipo || 'via-cliente', os: dados.os || null, por: dados.por || null,
+  async function imprimirTermica(dados) { return imprimirNaLoja('termica', dados); }
+  async function imprimirNaLoja(impressora, dados) {
+    var linha = await rest('POST', 'impressoes', { impressora: impressora, tipo: dados.tipo || 'via-cliente', os: dados.os || null, por: dados.por || null,
       aparelho: aparelho, imagem: dados.imagem, altura_mm: dados.altura_mm || null }, { Prefer: 'return=representation' });
     return linha && linha[0];
   }
   async function situacaoImpressao(id) { var l = await rest('GET', 'impressoes?select=id,status,impresso_em,erro&id=eq.' + id); return l && l[0]; }
-  async function ultimaEstacao() { var l = await rest('GET', 'estacoes_impressao?select=visto_em,computador&impressora=eq.termica'); return l && l[0]; }
+  async function ultimaEstacao(impressora) { var l = await rest('GET', 'estacoes_impressao?select=visto_em,computador&impressora=eq.' + (impressora || 'termica')); return l && l[0]; }
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
 })();

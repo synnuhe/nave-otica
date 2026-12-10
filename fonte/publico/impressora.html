@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NAVE · Impressora da loja</title>
+<title>NAVE · Impressora</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#0b1020;color:#e8eefc;min-height:100vh;display:grid;place-items:center}
@@ -15,43 +15,50 @@ button{font:inherit;font-weight:700;border-radius:12px;border:1px solid #2f8cff;
 input{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid #24345f;background:#0e1530;color:#fff;margin-top:8px}
 .dica{margin-top:18px;font-size:13px;color:#8ea3cf;line-height:1.5}
 #pa{display:none}
-@media print{@page{margin:0}body{background:#fff;display:block;min-height:0}.box{display:none}#pa{display:block}#pa img{display:block;width:72mm;margin:0 4mm}}
+@media print{@page{margin:0}body{background:#fff;display:block;min-height:0}.box{display:none}#pa{display:block}#pa img{display:block;width:72mm;margin:0 4mm}
+  body.a4 #pa img{width:210mm;height:296mm;margin:0;page-break-after:always;break-after:page}body.a4 #pa img:last-child{page-break-after:auto;break-after:auto}}
+body.a4 .tag{background:#3a2a6a}
 </style></head><body>
 <div class="box">
-  <h1>🧾 Impressora da loja</h1><p class="sub">Imprime sozinha a via do cliente pedida pelos celulares.</p>
+  <h1 id="tit">🧾 Térmica · via do cliente</h1><p class="sub" id="sub">Imprime sozinha a via do cliente pedida pelos celulares.</p>
   <div class="st" id="st"><div class="dot"></div><div><b id="stT">Conectando…</b><small id="stS"></small></div></div>
   <form id="login" hidden><p class="sub" style="margin:16px 0 0">Entre com o login da loja (o mesmo do app):</p><input id="em" type="email" placeholder="e-mail" autocomplete="username"><input id="se" type="password" placeholder="senha" autocomplete="current-password"><button>Entrar</button></form>
   <ul id="lista"></ul>
   <button type="button" id="teste">Imprimir teste</button>
-  <p class="dica">Deixe esta janela aberta (pode ficar atrás das outras). Se o computador reiniciar, abra pelo atalho <b>“NAVE Impressora”</b> na área de trabalho.</p>
+  <p class="dica">Deixe esta janela aberta (pode ficar atrás das outras). Se o computador reiniciar, abra pelo atalho <b id="atalho">“NAVE Térmica”</b> na área de trabalho.</p>
 </div>
 <div id="pa"></div>
 <script src="nave-nuvem.js"></script>
 <script>
 (function(){
-  const N=window.NaveNuvem,$=id=>document.getElementById(id),VERSAO='1';
-  const comp=(()=>{try{let c=localStorage.getItem('nave-estacao');if(!c){c='pc-'+Math.random().toString(36).slice(2,7);localStorage.setItem('nave-estacao',c);}return c;}catch(_){return 'pc';}})();
+  const N=window.NaveNuvem,$=id=>document.getElementById(id),VERSAO='2';
+  const IMP=(new URLSearchParams(location.search).get('i')||'termica')==='ficha'?'ficha':'termica';
+  if(IMP==='ficha'){document.body.classList.add('a4');$('tit').textContent='🖨 Brother · ficha do laboratório';$('sub').textContent='Imprime sozinha a ficha do laboratório pedida pelos celulares.';$('atalho').textContent='“NAVE Brother”';document.title='NAVE · Brother';}
+  else document.title='NAVE · Térmica';
+  const comp=(()=>{try{let c=localStorage.getItem('nave-estacao-'+IMP);if(!c){c='pc-'+Math.random().toString(36).slice(2,7);localStorage.setItem('nave-estacao-'+IMP,c);}return c;}catch(_){return 'pc';}})();
   let ocupado=false,feitos=[];
   const st=(cls,t,s)=>{$('st').className='st '+cls;$('stT').textContent=t;$('stS').textContent=s||'';};
   const hora=d=>new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   const lista=()=>{$('lista').innerHTML=feitos.slice(0,12).map(j=>`<li><b>${j.os||'teste'}</b><span>${j.txt} · ${hora(j.t)}</span></li>`).join('');};
-  function imprimirImagem(url){return new Promise(ok=>{const pa=$('pa');pa.innerHTML='';const im=new Image();im.onload=()=>{setTimeout(()=>{window.print();setTimeout(ok,300);},120);};im.onerror=()=>ok();im.src=url;pa.appendChild(im);});}
+  function imprimirImagem(dado){return new Promise(ok=>{const pa=$('pa');pa.innerHTML='';let urls=[dado];if(String(dado).charAt(0)==='['){try{urls=JSON.parse(dado);}catch(_){}}
+    let falta=urls.length;const pronto=()=>{if(--falta>0)return;setTimeout(()=>{window.print();setTimeout(ok,300);},150);};
+    urls.forEach(u=>{const im=new Image();im.onload=pronto;im.onerror=pronto;im.src=u;pa.appendChild(im);});});}
   async function pega(){
     if(ocupado)return;ocupado=true;
     try{
-      const L=await N.api('GET','impressoes?select=id,os,criado_em&impressora=eq.termica&status=eq.pendente&order=id.asc&limit=5');
+      const L=await N.api('GET','impressoes?select=id,os,criado_em&impressora=eq.'+IMP+'&status=eq.pendente&order=id.asc&limit=5');
       for(const j of (L||[])){
         if(Date.now()-new Date(j.criado_em).getTime()>2*3600e3){await N.api('PATCH','impressoes?id=eq.'+j.id,{status:'expirado'});continue;}
         const ped=await N.api('PATCH','impressoes?id=eq.'+j.id+'&status=eq.pendente',{status:'imprimindo'},{Prefer:'return=representation'});
         if(!ped||!ped.length)continue;
         await imprimirImagem(ped[0].imagem);
         await N.api('PATCH','impressoes?id=eq.'+j.id,{status:'impresso',impresso_em:new Date().toISOString()});
-        feitos.unshift({os:j.os,txt:'impressa',t:Date.now()});lista();
+        feitos.unshift({os:j.os,txt:IMP==='ficha'?'ficha impressa':'via impressa',t:Date.now()});lista();
       }
       st('ok','Pronta para imprimir','Ligada · última verificação '+hora(Date.now()));
     }catch(e){console.error(e);if(/sem login/.test(e.message)){st('err','Precisa entrar','Use o login da loja');$('login').hidden=false;}else st('err','Sem conexão','Tentando de novo…');}
     ocupado=false;}
-  async function batida(){try{await N.api('POST','estacoes_impressao?on_conflict=impressora',{impressora:'termica',visto_em:new Date().toISOString(),computador:comp,versao:VERSAO},{Prefer:'resolution=merge-duplicates,return=minimal'});}catch(_){}}
+  async function batida(){try{await N.api('POST','estacoes_impressao?on_conflict=impressora',{impressora:IMP,visto_em:new Date().toISOString(),computador:comp,versao:VERSAO},{Prefer:'resolution=merge-duplicates,return=minimal'});}catch(_){}}
   // aviso instantâneo pelo canal em tempo real (com a consulta a cada 4 s de reserva)
   let ws=null,ref=0;
   async function tempoReal(){try{const k=N.chaveApi(),tk=await N.token();ws=new WebSocket(k.url.replace('https','wss')+'/realtime/v1/websocket?apikey='+k.chave+'&vsn=1.0.0');
@@ -60,7 +67,9 @@ input{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid #
       ws.onclose=()=>setTimeout(tempoReal,5000);}catch(_){setTimeout(tempoReal,10000);}}
   setInterval(()=>{try{ws&&ws.readyState===1&&ws.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++ref)}));}catch(_){}},25000);
   $('login').onsubmit=async ev=>{ev.preventDefault();try{await N.entrar($('em').value.trim(),$('se').value);$('login').hidden=true;$('se').value='';iniciar();}catch(e){st('err','Login não aceito',e.message);}};
-  $('teste').onclick=()=>{const c=document.createElement('canvas');c.width=576;c.height=260;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,576,260);x.fillStyle='#000';x.font='bold 44px Arial';x.textAlign='center';x.fillText('NAVE · TESTE',288,90);x.font='26px Arial';x.fillText('Impressora da loja funcionando',288,150);x.fillText(new Date().toLocaleString('pt-BR'),288,200);
+  $('teste').onclick=()=>{if(IMP==='ficha'){const c=document.createElement('canvas');c.width=1240;c.height=1754;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1240,1754);x.fillStyle='#000';x.font='bold 64px Arial';x.textAlign='center';x.fillText('NAVE · TESTE DA BROTHER',620,200);x.font='36px Arial';x.fillText('Ficha do laboratório: folha A4',620,280);x.fillText(new Date().toLocaleString('pt-BR'),620,340);x.setLineDash([16,12]);x.strokeStyle='#888';x.lineWidth=3;x.beginPath();x.moveTo(47,858);x.lineTo(1193,858);x.stroke();
+      imprimirImagem(c.toDataURL('image/jpeg',.9)).then(()=>{feitos.unshift({os:null,txt:'teste',t:Date.now()});lista();});return;}
+    const c=document.createElement('canvas');c.width=576;c.height=260;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,576,260);x.fillStyle='#000';x.font='bold 44px Arial';x.textAlign='center';x.fillText('NAVE · TESTE',288,90);x.font='26px Arial';x.fillText('Impressora da loja funcionando',288,150);x.fillText(new Date().toLocaleString('pt-BR'),288,200);
     imprimirImagem(c.toDataURL('image/png')).then(()=>{feitos.unshift({os:null,txt:'teste',t:Date.now()});lista();});};
   let ligado=false;
   function iniciar(){if(ligado)return;ligado=true;pega();batida();tempoReal();setInterval(pega,4000);setInterval(batida,30000);}
