@@ -1850,6 +1850,7 @@ $('pgAdd').onclick=()=>{const {saldo}=totais();const v=Math.round(Math.min(pv('p
 $('pgLista').onclick=e=>{const b=e.target.closest('[data-rmpg]');if(!b)return;S.pags.splice(+b.dataset.rmpg,1);status();};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-arm]');if(!b||b.dataset.cod)return;const i=b.dataset.arm;
   if(b.dataset.amodo){S.armModo[i]=b.dataset.amodo;if(b.dataset.amodo!=='loja')S.dot[i]=null;armModoUI(i);status();return}
+  if(b.dataset.dot&&S.dot[i]===b.dataset.dot){S.dot[i]=null;$('arm'+i).value='';$('armP'+i).value='';armModoUI(i);status();return;} /* tocar de novo na mesma: desmarca */
   if(b.dataset.dot){S.dot[i]=b.dataset.dot;const d=DOTS[b.dataset.dot];
     if(d){$('armP'+i).value=fmtP(d.preco);$('arm'+i).value='Loja sem marca · '+d.nome.toLowerCase();}else{$('armP'+i).value='';$('arm'+i).value='Loja sem marca · outra bolinha';$('armP'+i).focus();}
     armModoUI(i);status();}});
