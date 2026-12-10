@@ -215,6 +215,10 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 @media (min-width:700px){.dgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .dchip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 9px;border-radius:14px;border:1px solid rgba(120,170,255,.18);background:rgba(255,255,255,.03);color:var(--ink);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dchip b{font-size:13.5px;font-weight:700;line-height:1.1}.dchip small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dchip{position:relative}
+.dchip .dq{position:absolute;top:6px;right:7px;font-style:normal;font-size:12px;font-weight:800;color:#06121c;background:var(--cyan,#22E5FF);border-radius:999px;padding:1px 7px;display:none}
+.dchip .dmin{position:absolute;top:4px;left:5px;width:24px;height:24px;border-radius:50%;display:none;align-items:center;justify-content:center;font-size:18px;font-weight:800;line-height:1;color:var(--ink);background:rgba(255,255,255,.12)}
+.dchip.on .dq{display:block}.dchip.on .dmin{display:flex}
 .dchip.on{border-color:var(--cyan2,#3ee0ff);background:rgba(62,224,255,.10);box-shadow:0 0 0 1px rgba(62,224,255,.35),0 0 18px rgba(62,224,255,.18)}.dchip.on b{color:var(--cyan2,#3ee0ff)}
 .dot.v{background:#E2263C;box-shadow:0 0 10px #E2263C}.dot.am{background:#F5C518;box-shadow:0 0 10px #F5C518}.dot.vd{background:#22B45A;box-shadow:0 0 10px #22B45A}.dot.pr{background:#C9CED6;box-shadow:0 0 10px #C9CED6}.dot.la{background:#FF8A1F;box-shadow:0 0 10px #FF8A1F}.dot.ma{background:#7A4A2A;box-shadow:0 0 10px #A0683F}.dot.clip{border-radius:4px;background:linear-gradient(135deg,#1b1f2a 50%,#5b6b85 50%);box-shadow:0 0 10px rgba(120,150,200,.5)}.dot.p{background:#05070C;box-shadow:0 0 10px rgba(255,255,255,.35)}
 .pgl{display:grid;gap:8px}
@@ -1327,10 +1331,10 @@ $('pinBack').onclick=()=>show('fila');
 // snapshot de toda a venda (campos + estado) para salvar e retomar exatamente onde parou
 function snap(){const inputs={};document.querySelectorAll('#s-venda input').forEach(i=>{if(i.id)inputs[i.id]={v:i.value,d:i.disabled}});
   return {inputs,os:S.os,dona:S.dona,canal:S.canal,cats:[...S.cats],promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,desc:L.desc??null})),
-    armModo:{...S.armModo},dot:{...S.dot},autoP:{...S.autoP},pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
+    armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},autoP:{...S.autoP},pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
 function restore(x,operador){
   S.os=x.os;S.dona=x.dona;S.pessoa=operador;S.canal=x.canal;S.cats=new Set(x.cats);S.promo=x.promo;
-  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.autoP=x.autoP;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
+  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.autoP=x.autoP;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{const v=x.inputs[i.id];i.value=v?v.v:'';i.disabled=v?v.d:false});
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.toggle('on',S.cats.has(b.dataset.cat)));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal===S.canal));
@@ -1398,7 +1402,7 @@ function novaVenda(e){
   {const nr=window.NaveNuvem?NaveNuvem.proximaOSReservada(e[3]):null; /* número único vindo do banco; sem reserva usa a sequência do aparelho */
    S.seq[e[0]]=nr?Math.max(nr,S.seq[e[0]]||0):(S.seq[e[0]]||0)+1;S.os='OS'+e[3]+String(nr||S.seq[e[0]]).padStart(4,'0');}
   // venda limpa
-  S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.autoP={};S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
+  S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
   [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)}); /* armação volta limpa: nenhuma bolinha marcada da venda anterior */
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('on'));
@@ -1435,7 +1439,7 @@ function armHTML(i,title,secId,tagId,cli){
       <div class="f"><label for="armCod${i}">Código da armação</label><input class="in code" id="armCod${i}" autocomplete="off" spellcheck="false" placeholder="Ex.: EX1001"></div>
       <div class="frameinfo" id="armInfo${i}"></div>
     </div>
-    <div id="amLoja${i}" hidden><div class="dgrid">${Object.entries(DOTS).map(([k,d])=>`<button class="dchip" type="button" data-arm="${i}" data-dot="${k}"><span class="dot ${d.cls}"></span><b>${(n=>n.charAt(0).toUpperCase()+n.slice(1))(d.nome.replace(/^Bolinha /,'').replace(' promoção',' promo'))}</b><small>${brl(d.preco)}</small></button>`).join('')}<button class="dchip" type="button" data-arm="${i}" data-dot="outra"><span class="dot"></span><b>Outra</b><small>preço manual</small></button></div></div>
+    <div id="amLoja${i}" hidden><div class="dgrid">${Object.entries(DOTS).map(([k,d])=>`<button class="dchip" type="button" data-arm="${i}" data-dot="${k}">${i===3?`<i class="dq" id="dq3-${k}"></i><span class="dmin" data-dmenos="${k}" aria-label="Tirar uma">−</span>`:''}<span class="dot ${d.cls}"></span><b>${(n=>n.charAt(0).toUpperCase()+n.slice(1))(d.nome.replace(/^Bolinha /,'').replace(' promoção',' promo'))}</b><small>${brl(d.preco)}</small></button>`).join('')}<button class="dchip" type="button" data-arm="${i}" data-dot="outra"><span class="dot"></span><b>Outra</b><small>preço manual</small></button></div></div>
     <div class="f"><label for="arm${i}" id="armLbl${i}">Marca, modelo e cor</label><input class="in" id="arm${i}" autocomplete="off" placeholder="Preenchido pelo código ou digite aqui"></div>
     <div class="g2" id="amPreco${i}">
       <div class="f"><label for="armP${i}">Preço</label><input class="in" id="armP${i}" inputmode="numeric" data-money="1" placeholder="0,00"></div>
@@ -1449,7 +1453,16 @@ function armModoUI(i){const m=S.armModo[i];
   $('amCat'+i).hidden=m!=='cat';$('amLoja'+i).hidden=m!=='loja';$('amPreco'+i).hidden=m==='cli';
   $('armLbl'+i).textContent=m==='cli'?'Descrição da armação do cliente (para a ficha)':m==='loja'?'Descrição':'Marca, modelo e cor';
   document.querySelectorAll(`[data-arm="${i}"][data-dot]`).forEach(b=>b.classList.toggle('on',b.dataset.dot===S.dot[i]));
+  if(i===3||i==='3')carrinhoUI();
 }
+/* armação avulsa: várias cores e quantidades, como num site de compras */
+function carrinhoUI(){const Q=S.qtd3||{};
+  document.querySelectorAll('[data-arm="3"][data-dot]').forEach(b=>{const k=b.dataset.dot,q=Q[k]||0;if(k==='outra')return;b.classList.toggle('on',q>0);const t=$('dq3-'+k);if(t)t.textContent=q+'×';});}
+function carrinho3(){const Q=S.qtd3||{},L=Object.entries(Q).filter(([k,q])=>q>0&&DOTS[k]);
+  if(L.length){const tot=L.reduce((s,[k,q])=>s+q*DOTS[k].preco,0);
+    $('arm3').value='Loja sem marca · '+L.map(([k,q])=>q+'× '+DOTS[k].nome.toLowerCase()).join(' + ');$('armP3').value=fmtP(Math.round(tot*100)/100);}
+  else{$('arm3').value='';$('armP3').value='';}
+  carrinhoUI();status();}
 function armCodigo(i){
   const c=val('armCod'+i).toUpperCase().replace(/\s+/g,''); const box=$('armInfo'+i);
   if(!c){box.innerHTML='<p class="note">Tem código do catálogo? Digite aqui e o resto aparece sozinho. Sem código, é só escrever marca, modelo e cor abaixo e o preço.</p>';return;}
@@ -1849,7 +1862,11 @@ $('pgAdd').onclick=()=>{const {saldo}=totais();const v=Math.round(Math.min(pv('p
   S.pags.push({meio:S.pgMeio,valor:v,parc:S.pgMeio==='Crédito'?S.parc:1});$('pgValor').value='';S.parc=1;status();};
 $('pgLista').onclick=e=>{const b=e.target.closest('[data-rmpg]');if(!b)return;S.pags.splice(+b.dataset.rmpg,1);status();};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-arm]');if(!b||b.dataset.cod)return;const i=b.dataset.arm;
-  if(b.dataset.amodo){S.armModo[i]=b.dataset.amodo;if(b.dataset.amodo!=='loja')S.dot[i]=null;armModoUI(i);status();return}
+  if(b.dataset.amodo){S.armModo[i]=b.dataset.amodo;if(b.dataset.amodo!=='loja'){S.dot[i]=null;if(i==='3'&&Object.values(S.qtd3||{}).some(q=>q>0)){S.qtd3={};$('arm3').value='';$('armP3').value='';}}armModoUI(i);status();return}
+  if(i==='3'&&b.dataset.dot&&b.dataset.dot!=='outra'){S.qtd3=S.qtd3||{};const k=b.dataset.dot;
+    if(e.target.closest('[data-dmenos]'))S.qtd3[k]=Math.max(0,(S.qtd3[k]||0)-1);else S.qtd3[k]=(S.qtd3[k]||0)+1;
+    S.dot[3]=null;document.querySelector('[data-arm="3"][data-dot="outra"]')?.classList.remove('on');carrinho3();return;}
+  if(i==='3'&&b.dataset.dot==='outra'){S.qtd3={};carrinhoUI();}
   if(b.dataset.dot&&S.dot[i]===b.dataset.dot){S.dot[i]=null;$('arm'+i).value='';$('armP'+i).value='';armModoUI(i);status();return;} /* tocar de novo na mesma: desmarca */
   if(b.dataset.dot){S.dot[i]=b.dataset.dot;const d=DOTS[b.dataset.dot];
     if(d){$('armP'+i).value=fmtP(d.preco);$('arm'+i).value='Loja sem marca · '+d.nome.toLowerCase();}else{$('armP'+i).value='';$('arm'+i).value='Loja sem marca · outra bolinha';$('armP'+i).focus();}
@@ -2856,7 +2873,7 @@ document.querySelectorAll('[data-maiscat]').forEach(b=>b.onclick=()=>{const c=b.
 
 /* ✕ para tirar óculos de sol / armação avulsa / acessórios da venda */
 function tiraCat(c){S.cats.delete(c);const sec=$('sec-'+c);if(sec)sec.querySelectorAll('input').forEach(i=>{i.value='';i.dataset.ant='';});
-  if(c==='armacoes'){S.armModo[3]='cat';S.dot[3]=null;armModoUI&&armModoUI(3);}
+  if(c==='armacoes'){S.armModo[3]='cat';S.dot[3]=null;S.qtd3={};armModoUI&&armModoUI(3);}
   document.querySelectorAll(`[data-cat="${c}"]`).forEach(b=>b.classList.remove('on'));render();status();}
 ['sol','armacoes','acessorios'].forEach(c=>{const h=document.querySelector(`#sec-${c} > header`);if(!h||h.querySelector('.secx'))return;
   const b=document.createElement('button');b.type='button';b.className='secx';b.textContent='✕';b.setAttribute('aria-label','Tirar da venda');b.onclick=()=>tiraCat(c);h.appendChild(b);});
