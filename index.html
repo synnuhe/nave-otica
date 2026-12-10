@@ -707,6 +707,7 @@ html,body{overflow-x:hidden;max-width:100%}
 .par .ass b{color:#FFB27A}
 .par .gar{font-size:12px;color:var(--muted)}.par .gar.fora{color:var(--amber)}
 .assbt{justify-self:start;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,138,61,.55);background:rgba(255,138,61,.08);color:#FFB27A;font-weight:700;font-size:13px}
+.assbts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .assbt.cn{border-color:rgba(255,255,255,.2);background:transparent;color:var(--muted);font-weight:600}
 .assobs{width:100%;min-height:64px;margin:0 0 10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(120,170,255,.25);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:15px;box-sizing:border-box}
 </style>
@@ -2204,13 +2205,13 @@ function fichaDocHTML(fichas){
 .half{height:136mm;padding:4mm 6mm;overflow:hidden}
 .cut{border-top:1px dashed #888;text-align:center;font:9px Arial,sans-serif;color:#888;height:5mm;line-height:5mm;margin:0}
 ${FICHA_CSS}</style></head><body>${pags.join('')}</body></html>`;}
-function imprimirFicha(os){
+function imprimirFicha(os,so){
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
-  const emA=fichasDe(r).filter(f=>assAberta(f)&&f.st===0);const html=fichaDocHTML(emA.length?emA:fichasDe(r));
+  const emA=so?fichasDe(r).filter(f=>f.sub===so):fichasDe(r).filter(f=>assAberta(f)&&f.st===0);const html=fichaDocHTML(emA.length?emA:fichasDe(r));
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
-  if((ios&&tela)||window.NAVE_PRINT_SAFARI){fichaParaCompartilhar(r,html);return;}
+  if((ios&&tela)||window.NAVE_PRINT_SAFARI){fichaParaCompartilhar(r,html,emA.length?emA:fichasDe(r));return;}
   if(ios||window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
@@ -2225,7 +2226,7 @@ function desenhaFicha(c,f,X,Y,W,logo){
   c.textBaseline='alphabetic';c.textAlign='left';
   // cabeçalho
   if(logo){const h=34,w=logo.width*h/logo.height;c.drawImage(logo,X,Y+8*k,w*k,h*k);}
-  F(9,700);T('FICHA DE LABORATÓRIO'+(f.par?' · '+String(f.par).toUpperCase():''),150,18,'#555');F(22,700);T(d(f.sub),150,44);
+  const aa=assAberta(f);F(9,700);T((aa?'ASSISTÊNCIA / GARANTIA':'FICHA DE LABORATÓRIO')+(f.par?' · '+String(f.par).toUpperCase():''),150,18,'#555');F(22,700);T(aa?assCod(f,aa):d(f.sub),150,44);
   // QR
   const svg=f.sub?NAVEQR('NAVE:'+f.sub,62):'';const vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
   if(vb&&pd){const q=62*k,qx=X+W-q,qy=Y+2*k;c.save();c.fillStyle='#fff';c.fillRect(qx,qy,q,q);c.translate(qx,qy);c.scale(q/vb,q/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
@@ -2247,7 +2248,9 @@ function desenhaFicha(c,f,X,Y,W,logo){
   const yt=yb+hb+8;const rx=f.rx||{OD:{},OE:{}};
   const ht=tabela(0,yt,366,['','Esférico','Cilíndrico','Eixo','Adição'],['OD','OE'].map(e=>[e,d((rx[e]||{}).esf),d((rx[e]||{}).cil),d((rx[e]||{}).eixo),d((rx[e]||{}).add)]));
   tabela(374,yt,366,multi?['','DNP longe','DNP perto','Altura']:['','DNP','Altura'],['Od','Oe'].map(e=>multi?[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['perto'+e]),d(f.md['alt'+e])]:[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['alt'+e])]));
-  const yo=yt+ht+8;c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);}
+  let yo=yt+ht+8;if(aa){c.fillStyle='#f3f3f3';c.fillRect(X,Y+yo*k,W,30*k);c.strokeStyle='#111';c.lineWidth=2*k;c.strokeRect(X,Y+yo*k,W,30*k);c.lineWidth=k;
+    F(10.5,700);T('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA',8,yo+19);const w0=c.measureText('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA').width/k;F(10.5);T('  Motivo: '+aa.motivo+(aa.det?' ('+aa.det+')':'')+(aa.obs?' · '+aa.obs:''),8+w0,yo+19);yo+=38;}
+  c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);}
 async function fichaPDF(fichas){
   const PW=1240,PH=1754,M=47,HALF=803,logo=await fichaImg(LABLOGO),paginas=[];
   for(let i=0;i<fichas.length;i+=2){const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
@@ -2269,13 +2272,13 @@ async function fichaPDF(fichas){
   const total=3+n*3,xref=tam;add('xref\n0 '+total+'\n0000000000 65535 f \n');for(let i=1;i<total;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
   add('trailer\n<</Size '+total+'/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');
   return new Blob(partes,{type:'application/pdf'});}
-async function fichaParaCompartilhar(r,html){
-  let arq=null;try{arq=new File([await fichaPDF(fichasDe(r))],'Ficha '+r.os+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
+async function fichaParaCompartilhar(r,html,lista){lista=lista||fichasDe(r);const nome=lista.length===1&&assAberta(lista[0])?assCod(lista[0],assAberta(lista[0])):r.os;
+  let arq=null;try{arq=new File([await fichaPDF(lista)],'Ficha '+nome+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
   const pode=arq&&navigator.canShare&&navigator.canShare({files:[arq]});
   const ops=[];
   if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a ficha</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:'Ficha '+r.os}).catch(()=>{});}});
   ops.push({html:'<div class="av">↗</div><div><b>Abrir a ficha no Safari</b><small>Outra forma de imprimir</small></div>',on:()=>{fechaSheet();imprimirPeloSafari(html);}});
-  folha('Ficha '+r.os+' pronta',pode?'Toque em “Imprimir ou enviar” e escolha Imprimir (ou WhatsApp).':'Este aparelho não abriu o Compartilhar. Use a opção do Safari.',ops);}
+  folha('Ficha '+nome+' pronta',pode?'Toque em “Imprimir ou enviar” e escolha Imprimir (ou WhatsApp).':'Este aparelho não abriu o Compartilhar. Use a opção do Safari.',ops);}
 /* App na Tela de Início do iPhone não deixa imprimir: abre a ficha numa página do Safari, que imprime */
 async function imprimirPeloSafari(html){
   const leve=html.split(LABLOGO).join('lablogo.png');let cod;
@@ -3966,6 +3969,7 @@ function abrirAssist(r,f,p,depois){
       {html:'<div class="av ass">★</div><div><b>Abrir como cortesia de garantia (loja)</b><small>Exceção feita pela loja</small></div>',on:passo1},
       {html:'<div class="av">✕</div><div><b>Não abrir</b></div>',on:fechaSheet}]);return;}
   passo1();}
+document.addEventListener('click',e=>{const pi=e.target.closest('[data-assimp]');if(pi){const r=S.regs.find(x=>(x.fichas||[]).some(z=>z.sub===pi.dataset.assimp));if(r)imprimirFicha(r.os,pi.dataset.assimp);return;}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-assab],[data-asscn]');if(!b)return;const code=b.dataset.assab||b.dataset.asscn;let r=null,f=null;
   for(const x of S.regs){const y=(x.fichas||[]).find(z=>z.sub===code);if(y){r=x;f=y;break;}}if(!f)return;
   if(b.dataset.assab){quem('Quem está abrindo a assistência?',p=>abrirAssist(r,f,p));return;}
@@ -3984,7 +3988,7 @@ function parHTML(r,f){const L=f.log||[],ult=L[L.length-1],fl=faltasFicha(f);
     :`Entregue por ${(pessoa(f.porEnt)||['','—'])[1]} · ${new Date(f.tEnt).toLocaleDateString('pt-BR')}`;
   const aa=assAberta(f),g=f.st===3?garantiaTxt(f):null,AL=f.ass||[];
   const passou=aa&&(f.log||[]).length&&!/^assistência /.test((f.log[f.log.length-1]||[])[1]||'');
-  const assH=aa?`<div class="ass"><span><b>🛠 Assistência ${esc(assCod(f,aa))}</b> · ${esc(aa.motivo)}${aa.det?' ('+esc(aa.det)+')':''}</span><span>Erro: ${ASS_ERRO[aa.erro]||'—'}${aa.cortesia?' · cortesia de garantia':''} · aberta por ${(pessoa(aa.por)||['','—'])[1]} em ${fmtDia(aa.t)}${aa.obs?' · '+esc(aa.obs):''}</span>${passou?'':`<button class="assbt cn" type="button" data-asscn="${esc(f.sub)}">↩ Cancelar esta assistência</button>`}</div>`
+  const assH=aa?`<div class="ass"><span><b>🛠 Assistência ${esc(assCod(f,aa))}</b> · ${esc(aa.motivo)}${aa.det?' ('+esc(aa.det)+')':''}</span><span>Erro: ${ASS_ERRO[aa.erro]||'—'}${aa.cortesia?' · cortesia de garantia':''} · aberta por ${(pessoa(aa.por)||['','—'])[1]} em ${fmtDia(aa.t)}${aa.obs?' · '+esc(aa.obs):''}</span><span class="assbts"><button class="assbt" type="button" data-assimp="${esc(f.sub)}">🖨 Imprimir ficha ${esc(assCod(f,aa))}</button>${passou?'':`<button class="assbt cn" type="button" data-asscn="${esc(f.sub)}">↩ Cancelar esta assistência</button>`}</span></div>`
     :(AL.length?`<small>Assistências anteriores: ${AL.map(a=>esc(f.sub+'-A'+a.n)+' ('+esc(a.motivo)+')').join(', ')}</small>`:'');
   const garH=g?`<span class="gar${g.ok?'':' fora'}">${g.ok?'🛡 ':'⚠ '}${g.t}</span>`:'';
   const btnA=!aa&&f.st>=2?`<button class="assbt" type="button" data-assab="${esc(f.sub)}">🛠 Abrir assistência</button>`:'';
