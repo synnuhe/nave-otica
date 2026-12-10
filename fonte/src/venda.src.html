@@ -934,7 +934,7 @@ const LOGO = "data:image/png;base64,__LOGO__";
 
 /* ---------- fabricantes (todos com promoção em dobro opcional; Prime também em dobro família) ---------- */
 const FAB = {
-  HO:{nome:'Hoya',tabela:true}, ZE:{nome:'Zeiss',tabela:false}, HA:{nome:'Haytek',tabela:false},
+  HO:{nome:'Hoya',tabela:true}, ZE:{nome:'Zeiss',tabela:true}, HA:{nome:'Haytek',tabela:false},
   PR:{nome:'Prime',tabela:true,familia:true}, ES:{nome:'Essilor',tabela:false}, RO:{nome:'Rodenstock',tabela:false},
   LI:{nome:'Litz by Prime',tabela:true},
 };
@@ -1198,7 +1198,7 @@ function buscaProd(){
     L=itensProd().filter(i=>(S.pt==='todos'||i.tipo===S.pt)&&ns.every(t=>i.hay.includes(t))).concat(L);
   }
   const vazio=!q&&S.pt!=='armacao'&&S.pt!=='solar';
-  $('pcount').textContent=vazio?'Digite o nome ou o código. Para lentes, pode começar pelo fabricante: HO, PR, LI…':`${L.length} ${L.length===1?'resultado':'resultados'}${L.length>80?' · mostrando 80':''}`;
+  $('pcount').textContent=vazio?'Digite o nome ou o código. Para lentes, pode começar pelo fabricante: HO, PR, LI, ZE…':`${L.length} ${L.length===1?'resultado':'resultados'}${L.length>80?' · mostrando 80':''}`;
   $('pres').innerHTML=L.slice(0,80).map(i=>`<div class="pitem"><span class="k ${i.tipo==='armacao'?'f':i.tipo==='solar'?'s':''}">${i.tipo==='lente'?i.k:i.tipo==='solar'?'SOL':'ARM'}</span><b>${i.titulo}</b><span class="pr">${brl(i.preco)}${i.em?`<em>${i.em}</em>`:''}</span><small>${i.det}</small></div>`).join('')||(vazio?'':'<p class="note">Nada encontrado. Confira o código ou apague uma palavra.</p>');
 }
 $('pq').addEventListener('input',buscaProd);
@@ -1297,10 +1297,10 @@ function lensUI(n){
   } else if(!fab){
     corpo=`<div class="chips">${Object.entries(FAB).filter(([k,v])=>!soPrime||v.familia).map(([k,v])=>`<button class="chip" type="button" data-fab="${k}"><span class="code">${k}</span>${v.nome}</button>`).join('')}</div><p class="note">Digite o código ou o nome do fabricante e continue escrevendo: produto, índice, tratamento. Ex.: <b>HO lifestyle 4i 167 blue</b>, <b>PR evo 167 iron</b> ou <b>LI pro id ai 160 iron</b></p>`;
   } else if(!f.tabela){
-    corpo=`<p class="note warn">A tabela da ${f.nome} ainda não foi carregada. Neste teste estão disponíveis Hoya, Prime e Litz by Prime.</p>`;
+    corpo=`<p class="note warn">A tabela da ${f.nome} ainda não foi carregada. Já estão disponíveis: ${Object.values(FAB).filter(v=>v.tabela).map(v=>v.nome).join(', ')}.</p>`;
   } else {
     let fac='';
-    for(const [k,nome] of FACETAS){const vs=[...new Set(lista.map(o=>o[k]))]; if(vs.length>1&&!L.chips[k]){fac=`<div class="lbl">${nome}</div><div class="chips">${vs.slice(0,14).map(v=>`<button class="chip" type="button" data-fk="${k}" data-fv="${v}">${v}</button>`).join('')}</div>`;break;}}
+    for(const [k,nome] of FACETAS){const vs=[...new Set(lista.map(o=>o[k]))]; if(vs.length>1&&!L.chips[k]){fac=`<div class="lbl">${nome}</div><div class="chips">${vs.slice(0,24).map(v=>`<button class="chip" type="button" data-fk="${k}" data-fv="${v}">${v}</button>`).join('')}</div>`;break;}}
     const ativos=Object.entries(L.chips).map(([k,v])=>`<button class="chip on" type="button" data-rm="${k}" aria-label="Remover ${v}">${v} ✕</button>`).join('');
     corpo=`${ativos?`<div class="chips">${ativos}</div>`:''}${fac}
       <div class="count">${lista.length} ${lista.length===1?'opção':'opções'} · do menor para o maior preço${teto!==null?' · só até '+brl(teto)+' (valor da 1ª lente)':''}</div>
