@@ -731,6 +731,21 @@ html,body{overflow-x:hidden;max-width:100%}
 .assfx span{margin-left:auto;font-size:12px;color:#FFB27A;font-weight:700}
 #s-os .etab.assx{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;padding:9px 12px}
 #s-os .etab.assx .ett{font-size:13px;color:#FFC79E;font-weight:700}
+
+/* receitas na ficha do cliente */
+.rxc{display:grid;gap:8px;padding:12px;border-radius:16px;border:1px solid rgba(120,170,255,.16);background:rgba(255,255,255,.03)}
+.rxc+.rxc{margin-top:10px}
+.rxh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rxh b{font-family:var(--display);font-size:15px;color:var(--cyan2)}
+.rxh span{font-size:12px;color:var(--faint);font-weight:700;letter-spacing:.04em}
+.rxh em{margin-left:auto;font-style:normal;font-size:12px;color:#C9B8FF;font-weight:600}
+.rxtab{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.rxtab th,.rxtab td{padding:7px 4px;text-align:center;border-bottom:1px solid rgba(120,170,255,.1)}
+.rxtab tr:last-child th,.rxtab tr:last-child td{border-bottom:0}
+.rxtab tr:first-child th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:700}
+.rxtab th:first-child{width:40px;text-align:left;font-size:12px;color:var(--cyan2);font-weight:800;letter-spacing:.06em}
+.rxtab td{font-size:15px;font-weight:700;color:var(--ink)}
+.rxt{margin:0;font-size:14px;color:var(--ink)}
 </style>
 
 <div class="wrap" id="app">
@@ -2130,6 +2145,16 @@ function clientes(){
   S.regs.forEach(r=>{if(!r.cli.nome)return;const k=norm(r.cli.nome)+'|'+(r.cli.tel||'');const c=m.get(k)||{k,nome:r.cli.nome,tel:r.cli.tel,cpf:r.cli.cpf,regs:[],ex:r.ex};c.regs.push(r);m.set(k,c);});
   return [...m.values()];
 }
+/* receitas do cliente: um cartão por receita, em tabela OD / OE */
+function rxCartoes(c){const out=[];const nm=x=>norm(String(x||'').split(' ')[0]);
+  for(const r of c.regs){const vis=new Map();
+    for(const f of fichasDe(r)){const rx=f.rx||{};const tem=['OD','OE'].some(o=>rx[o]&&(rx[o].esf||rx[o].cil||rx[o].add));if(!tem)continue;
+      const chave=JSON.stringify([rx.OD,rx.OE,f.cliente]);if(vis.has(chave)){vis.get(chave).subs.push(f.sub);continue;}vis.set(chave,{f,rx,subs:[f.sub]});}
+    if(!vis.size&&r.rx){out.push(`<div class="rxc"><div class="rxh"><b>${fmtData(r.data)}</b><span>${esc(r.os)}</span></div><p class="rxt">${esc(r.rx)}</p></div>`);continue;}
+    for(const {f,rx,subs} of vis.values()){const outro=f.cliente&&nm(f.cliente)!==nm(c.nome);const d=x=>esc(x)||'—';
+      out.push(`<div class="rxc"><div class="rxh"><b>${fmtData(r.data)}</b><span>${subs.map(esc).join(' · ')}</span>${outro?`<em>${esc(f.cliente)}</em>`:''}</div>
+        <table class="rxtab"><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${['OD','OE'].map(o=>{const x=rx[o]||{};return `<tr><th>${o}</th><td>${d(x.esf)}</td><td>${d(x.cil)}</td><td>${x.eixo?esc(x.eixo)+'°':'—'}</td><td>${d(x.add)}</td></tr>`}).join('')}</table></div>`);}}
+  return out.join('');}
 function renderCli(){
   const q=norm(val('cliq')),qd=val('cliq').replace(/\D/g,'');
   const L=clientes().filter(c=>!q||norm(c.nome).includes(q)||(qd&&((c.tel||'').replace(/\D/g,'').includes(qd)||(c.cpf||'').replace(/\D/g,'').includes(qd))))
@@ -2146,7 +2171,7 @@ function fichaCli(k){
    <div class="sec"><header><h2>${c.nome}</h2>${sd>0?`<span class="tag t-amber">deve ${brl(sd)}</span>`:'<span class="tag t-green">sem saldo</span>'}</header>
     <div class="kv"><span>Telefone</span><b>${c.tel||'—'}</b><span>CPF</span><b>${c.cpf||'—'}</b><span>Compras</span><b>${c.regs.length}</b></div>
     <button class="btn" type="button" id="cliVenda">Nova venda para este cliente</button></div>
-   <div class="sec"><header><h2>Receitas</h2></header>${c.regs.filter(r=>r.rx).map(r=>`<div class="kv"><span>${fmtData(r.data)}</span><b>${r.rx}</b></div>`).join('')||'<p class="note">Nenhuma receita registrada.</p>'}</div>
+   <div class="sec"><header><h2>Receitas</h2></header>${rxCartoes(c)||'<p class="note">Nenhuma receita registrada.</p>'}</div>
    <div class="sec"><header><h2>Compras e OS</h2></header><div class="lista">${c.regs.map(r=>`<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}"><div><b>${r.os}</b><small>${fmtData(r.data)} · ${ETAPAS[r.etapa]}</small></div><span class="r">${brl(r.total)}</span></button>`).join('')}</div></div>`;
   $('cliBack').onclick=renderCli;
   $('clid').querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>abrirOS(b.dataset.os));
