@@ -2288,15 +2288,15 @@ function imprimirFicha(os,so){
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado;
   if(!nuvem){registraImpressao(r,'ficha','neste aparelho',lista.map(f=>f.sub));imprimirFichaAqui(os,so);return;}
   folha('Ficha do laboratório '+(lista.length===1?lista[0].sub:r.os),'Onde imprimir?',[
-    {html:'<div class="av">🖨</div><div><b>Impressora Brother da loja</b><small>Ficha do laboratório, de qualquer celular</small></div>',on:()=>fichaParaBrother(r,lista)},
+    {html:'<div class="av">🖨</div><div><b>Brother DCP-8157DN</b><small>Ficha do laboratório, de qualquer celular</small></div>',on:()=>fichaParaBrother(r,lista)},
     {html:'<div class="av">↗</div><div><b>Neste aparelho</b><small>Compartilhar, PDF ou outra impressora</small></div>',on:()=>{fechaSheet();registraImpressao(r,'ficha','neste aparelho',lista.map(f=>f.sub));imprimirFichaAqui(os,so);}}]);}
 async function fichaParaBrother(r,lista){const nome=lista.length===1?(assAberta(lista[0])?assCod(lista[0],assAberta(lista[0])):lista[0].sub):r.os;
   folha('Enviando para a Brother…','Ficha do laboratório '+nome,[]);
   let imgs;try{imgs=(await fichaCanvases(lista)).map(cv=>cv.toDataURL('image/jpeg',0.9));}catch(e){console.error(e);folha('Não deu para montar a ficha','Tente de novo.',[]);return;}
-  const reg=registraImpressao(r,'ficha','Brother da loja',lista.map(f=>f.sub));
+  const reg=registraImpressao(r,'ficha','Brother DCP-8157DN',lista.map(f=>f.sub));
   let job;try{job=await NaveNuvem.imprimirNaLoja('ficha',{os:r.os,tipo:'ficha-lab',por:(S.pessoa||[])[0]||null,imagem:imgs.length===1?imgs[0]:JSON.stringify(imgs),altura_mm:297});}
   catch(e){console.error(e);folha('Sem internet agora','A ficha não foi enviada. Confira a internet e tente de novo.',[]);return;}
-  acompanhaImpressao(job,'ficha','Ficha '+nome,'saiu na Brother.',()=>confirmaImpressao(r,reg,'Brother'));}
+  acompanhaImpressao(job,'ficha','Ficha '+nome,'saiu na Brother DCP-8157DN.',()=>confirmaImpressao(r,reg,'Brother DCP-8157DN'));}
 function imprimirFichaAqui(os,so){
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
   const emA=so?fichasDe(r).filter(f=>f.sub===so):fichasDe(r).filter(f=>assAberta(f)&&f.st===0);const html=fichaDocHTML(emA.length?emA:fichasDe(r));
@@ -2403,7 +2403,7 @@ function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=
   add('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');return new Blob(partes,{type:'application/pdf'});}
 function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado,ops=[];
-  if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Impressora térmica da loja</b><small>Sai na Bematech do balcão, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
+  if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Bematech MP-4200 TH</b><small>Via do cliente, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(!ios)ops.push({html:'<div class="av">🖨</div><div><b>Térmica ligada neste computador</b><small>Escolha MP-4200 TH · papel Print width 80mm</small></div>',on:async()=>{fechaSheet();registraImpressao(r,'via','térmica deste computador');try{imprimirTermicaAqui(await viaTermica(r,8),r.os);}catch(e){console.error(e);}}});
   ops.push({html:'<div class="av">📄</div><div><b>Folha A4</b><small>Via do pedido e cartões com QR</small></div>',on:()=>{fechaSheet();registraImpressao(r,'via','folha A4');imprimirViaA4(os);}});
@@ -2485,21 +2485,21 @@ function registraImpressao(r,tipo,onde,subs){const quem=(S.pessoa||[])[1]||'';r.
   ev2(r,`${nome} · ${n}ª via · ${onde}`+(quem?` · pedida por ${quem}`:''));try{sinc(r);grava();}catch(_){}return reg;}
 function confirmaImpressao(r,reg,onde){if(!reg||reg.ok)return;reg.ok=Date.now();ev2(r,`✓ ${reg.tipo==='ficha'?'Ficha do laboratório':'Via do cliente'} (${reg.via}ª via) impressa na ${onde}`);try{sinc(r);grava();}catch(_){}}
 async function viaParaTermica(r){
-  folha('Enviando para a impressora…','Via do cliente '+r.os+' · térmica da loja',[]);
+  folha('Enviando para a impressora…','Via do cliente '+r.os+' · Bematech MP-4200 TH',[]);
   let cv;try{cv=await viaTermica(r,8);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const img=cv.toDataURL('image/png'),alt=Math.round(cv.height/8);
-  const reg=registraImpressao(r,'via','térmica da loja');
+  const reg=registraImpressao(r,'via','Bematech MP-4200 TH');
   let job;try{job=await NaveNuvem.imprimirTermica({os:r.os,tipo:'via-cliente',por:(S.pessoa||[])[0]||null,imagem:img,altura_mm:alt});}
   catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em Imprimir via do cliente.',[]);return;}
-  acompanhaImpressao(job,'termica','Via do cliente '+r.os,'saiu na térmica do balcão.',()=>confirmaImpressao(r,reg,'térmica'));}
-function acompanhaImpressao(job,imp,nome,saiu,aoImprimir){const t0=Date.now(),ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}],qual=imp==='ficha'?'Brother':'térmica';
+  acompanhaImpressao(job,'termica','Via do cliente '+r.os,'saiu na Bematech MP-4200 TH.',()=>confirmaImpressao(r,reg,'Bematech MP-4200 TH'));}
+function acompanhaImpressao(job,imp,nome,saiu,aoImprimir){const t0=Date.now(),ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}],qual=imp==='ficha'?'Brother DCP-8157DN':'Bematech MP-4200 TH';
   const ve=async()=>{let st=null;try{st=await NaveNuvem.situacaoImpressao(job.id);}catch(_){}
     if(st&&st.status==='impresso'){aoImprimir&&aoImprimir();folha('✓ Impresso',nome+' '+saiu,ok);return;}
     if(st&&st.status==='erro'){folha('A impressora deu erro',nome+': '+(st.erro||'confira papel e cabo da impressora')+'. Toque de novo em imprimir.',ok);return;}
     if(Date.now()-t0<20000){setTimeout(ve,1500);return;}
     let est=null;try{est=await NaveNuvem.ultimaEstacao(imp);}catch(_){}
     const viva=est&&Date.now()-new Date(est.visto_em).getTime()<120000;
-    folha(viva?'Na fila da '+qual:'Impressora '+qual+' desligada',viva?nome+' está na fila e sai em instantes.':'O computador da loja não está com a página da '+qual+' aberta. '+nome+' ficou na fila e sai sozinha assim que abrir (vale por 2 horas).',ok);};
+    folha(viva?'Na fila da '+qual:qual+' sem sinal',viva?nome+' está na fila e sai em instantes.':'O computador da loja está desligado ou sem internet. '+nome+' ficou na fila e sai sozinha quando ele voltar (vale por 2 horas).',ok);};
   setTimeout(ve,1200);}
 function imprimirTermicaAqui(cv,os){const html=htmlTermica(cv.toDataURL('image/png'),os);
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
