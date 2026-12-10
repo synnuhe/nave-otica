@@ -2306,10 +2306,13 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   else if(sdR>0.004){F(6.5,700);T('RETIRADA',L+3,43.2,'#555');F(12.5,800);T('Na loja, ao pagar o restante',L+3,50.6);F(7);T('Traga esta via no dia da retirada.',L+3,55.6,'#333');}
   else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T('Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
   // QR Code: o mesmo da ficha do laboratório (NAVE:sub-OS), um por par; venda sem lente usa o da OS
-  const F2=fichasDe(r).slice(0,4),cods=F2.length?F2.map(f=>f.sub):[r.os],q=cods.length===1?21:18,gap=4,tw=cods.length*q+(cods.length-1)*gap;let qx=(L+R)/2-tw/2;
-  cods.forEach((cd,i)=>{const svg=NAVEQR('NAVE:'+cd,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
+  const F2=fichasDe(r).slice(0,4),cods=F2.length?F2.map(f=>f.sub):[r.os],n=cods.length,q=n===1?21:n===2?20:17;
+  /* separação para o celular não ler dois ao mesmo tempo: 1 centralizado; 2 ou mais nas pontas, espaço igual entre eles */
+  const qxs=cods.map((_,i)=>n===1?(L+R)/2-q/2:L+i*(R-L-q)/(n-1));
+  cods.forEach((cd,i)=>{const qx=qxs[i];const svg=NAVEQR('NAVE:'+cd,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
     if(vb&&pd){c.save();c.translate(mm(qx),mm(62));c.scale(mm(q)/vb,mm(q)/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
-    F(cods.length>2?5.2:6,700);T(cd,qx+q/2,62+q+2.6,'#111','center');qx+=q+gap;});
+    F(cods.length>2?5.2:6,700);T(cd,qx+q/2,62+q+2.6,'#111','center');});
+  if(n===2){F(6.5,700);T(F2[0]&&F2[1]?'1º par  ←':'',L+q+4,62+q/2-1,'#555');T(F2[1]?'→  2º par':'',R-q-4,62+q/2+3,'#555','right');}
   F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
   F(5.6);T('Litz Armações · R. Desembargador Westphalen, 295, 5º andar, sala 55',(L+R)/2,92.4,'#555','center');T('Centro · Curitiba/PR · WhatsApp (41) 99604-1359',(L+R)/2,95,'#555','center');
   // ===== lado direito =====
