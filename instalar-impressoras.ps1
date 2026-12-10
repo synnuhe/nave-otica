@@ -27,7 +27,7 @@ function Escolhe($titulo, $padrao) {
 }
 Write-Host ''
 $termica = Escolhe 'a VIA DO CLIENTE (termica Bematech)' 'MP-4200|Bematech|4200'
-$ficha = Escolhe 'a FICHA DO LABORATORIO (Brother)' 'Brother'
+$ficha = Escolhe 'a FICHA DO LABORATORIO (Brother DCP-8157DN)' $(if ($imps -match '8157') { '8157' } else { 'Brother' })
 @{ email = 'impressora@navelitz.com.br'; termica = $termica; ficha = $ficha } | ConvertTo-Json | Set-Content (Join-Path $DIR 'config.json') -Encoding UTF8
 
 $KEY = 'sb_publishable_L87sv-fJFhAFZcOyHVybbw_F1L-4A11'
