@@ -1177,8 +1177,18 @@ html,body{overflow-x:hidden;max-width:100%}
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 
+  /* ---------- Impressora térmica da loja: fila no banco, o computador da loja imprime ---------- */
+  async function imprimirTermica(dados) {
+    var linha = await rest('POST', 'impressoes', { impressora: 'termica', tipo: dados.tipo || 'via-cliente', os: dados.os || null, por: dados.por || null,
+      aparelho: aparelho, imagem: dados.imagem, altura_mm: dados.altura_mm || null }, { Prefer: 'return=representation' });
+    return linha && linha[0];
+  }
+  async function situacaoImpressao(id) { var l = await rest('GET', 'impressoes?select=id,status,impresso_em,erro&id=eq.' + id); return l && l[0]; }
+  async function ultimaEstacao() { var l = await rest('GET', 'estacoes_impressao?select=visto_em,computador&impressora=eq.termica'); return l && l[0]; }
+  function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
+
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
 })();
 
 </script>
@@ -2366,7 +2376,14 @@ function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=
   obj(5,()=>add('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream'));
   const xref=tam;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
   add('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');return new Blob(partes,{type:'application/pdf'});}
-async function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
+function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
+  const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado,ops=[];
+  if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Impressora térmica da loja</b><small>Sai na Bematech do balcão, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!ios)ops.push({html:'<div class="av">🖨</div><div><b>Térmica ligada neste computador</b><small>Escolha MP-4200 TH · papel Print width 80mm</small></div>',on:async()=>{fechaSheet();try{imprimirTermicaAqui(await viaTermica(r,8),r.os);}catch(e){console.error(e);}}});
+  ops.push({html:'<div class="av">📄</div><div><b>Folha A4</b><small>Via do pedido e cartões com QR</small></div>',on:()=>{fechaSheet();imprimirViaA4(os);}});
+  folha('Via do cliente '+r.os,'Onde imprimir?',ops);}
+async function imprimirViaA4(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
   let cv;try{cv=await viaCanvas(r);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const url=cv.toDataURL('image/jpeg',0.92);
   const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Via do cliente ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${(cv.height/cv.width*210).toFixed(1)}mm}</style></head><body><img src="${url}" alt="Via do cliente ${r.os}"></body></html>`;
@@ -2380,6 +2397,76 @@ async function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
     if(arq&&!pode)ops.push({html:'<div class="av">↗</div><div><b>Abrir o PDF</b><small>Depois toque em Compartilhar → Imprimir</small></div>',on:()=>{fechaSheet();window.open(URL.createObjectURL(arq),'_blank');}});
     folha('Via do cliente '+r.os+' pronta','Em cima a via do pedido (dobre no meio); embaixo um cartão com QR para cada óculos. Corte nas linhas pontilhadas.',ops);return;}
   if(window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
+  let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
+  fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
+  fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;}
+
+/* ---------- Via do cliente na térmica 80 mm (Bematech MP-4200 TH): tira contínua, 72 mm úteis, 8 pontos/mm ---------- */
+/* Via do cliente para térmica 80 mm (área útil 72 mm). Só preto e branco. Altura variável. */
+async function viaTermica(r,pxmm){pxmm=pxmm||8;const W=72,cv=document.createElement('canvas');cv.width=Math.round(W*pxmm);cv.height=Math.round(900*pxmm);
+  const c=cv.getContext('2d'),mm=x=>x*pxmm;c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.textBaseline='alphabetic';
+  const F=(pt,w)=>c.font=(w||400)+' '+mm(pt*0.3528)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
+  const T=(t,x,yy,cor,al)=>{c.fillStyle=cor||'#000';c.textAlign=al||'left';c.fillText(t,mm(x),mm(yy));c.textAlign='left';};
+  const quebra=(t,max)=>{const ws=String(t||'').split(' '),L=[];let l='';ws.forEach(w=>{const n=l?l+' '+w:w;if(c.measureText(n).width>mm(max)&&l){L.push(l);l=w;}else l=n;});if(l)L.push(l);return L;};
+  const linha=(yy,g)=>{c.fillStyle='#000';c.fillRect(0,mm(yy),cv.width,mm(g||.35));};
+  const tracej=(yy,txt)=>{c.fillStyle='#000';for(let x=0;x<W;x+=2.4)c.fillRect(mm(x),mm(yy),mm(1.3),mm(.3));if(txt){F(7,700);const w=c.measureText(txt).width/pxmm+4;c.fillStyle='#fff';c.fillRect(mm(W/2-w/2),mm(yy-2.5),mm(w),mm(5));T(txt,W/2,yy+1.2,'#000','center');}};
+  let y=2;
+  // logo em preto
+  const lg=await fichaImg(LOGO);if(lg){const h=13,w=lg.width*h/lg.height,tc=document.createElement('canvas');tc.width=Math.round(mm(w));tc.height=Math.round(mm(h));const t=tc.getContext('2d');t.drawImage(lg,0,0,tc.width,tc.height);
+    const d=t.getImageData(0,0,tc.width,tc.height),p=d.data;for(let i=0;i<p.length;i+=4){const a=p[i+3],lum=.3*p[i]+.59*p[i+1]+.11*p[i+2];const preto=a>110&&lum<235;p[i]=p[i+1]=p[i+2]=preto?0:255;p[i+3]=255;}t.putImageData(d,0,0);c.drawImage(tc,mm(W/2-w/2),mm(y));y+=h+3.5;}
+  F(7.5,700);T('Litz Armações · (41) 99604-1359',W/2,y,'#000','center');y+=3.6;F(6.8);T('R. Des. Westphalen, 295, 5º andar, sala 55',W/2,y,'#000','center');y+=3.2;T('Centro · Curitiba/PR',W/2,y,'#000','center');y+=3;
+  linha(y,.5);y+=5;
+  F(7.5,800);T('VIA DO CLIENTE',W/2,y,'#000','center');y+=7;F(20,900);T(r.os,W/2,y,'#000','center');y+=4.6;
+  F(7.5);T(new Date(r.data).toLocaleDateString('pt-BR')+' · Atendido por '+(pessoa(r.dona)||['',''])[1],W/2,y,'#000','center');y+=3;linha(y);y+=4.6;
+  F(7,700);T('CLIENTE',0,y);y+=4.6;F(11,800);quebra(r.cli.nome||'—',W).forEach(l=>{T(l,0,y);y+=4.6;});if(r.cli.tel){F(8);T(r.cli.tel,0,y);y+=3.8;}y+=1.4;
+  // retirada (caixa preta)
+  const FS=fichasDe(r);let prev=0;FS.forEach(f=>{const t=prevFicha(r,f);if(t>prev)prev=t;});const sd=saldoDe(r);
+  const bh=prev?17:14;c.fillStyle='#000';c.fillRect(0,mm(y),cv.width,mm(bh));
+  if(prev){F(7,800);T('DATA PREVISTA PARA RETIRADA',W/2,y+4.6,'#fff','center');const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});F(12.5,900);T(dt.charAt(0).toUpperCase()+dt.slice(1),W/2,y+11.6,'#fff','center');}
+  else{F(7,800);T(sd>0.004?'RETIRADA':'ENTREGA',W/2,y+4.6,'#fff','center');F(12.5,900);T(sd>0.004?'Na loja, ao pagar o restante':'Entregue na hora',W/2,y+11,'#fff','center');}
+  y+=bh+4.2;if(prev){F(8,800);T('Você vai receber um WhatsApp',W/2,y,'#000','center');y+=3.6;T('quando o óculos estiver pronto.',W/2,y,'#000','center');y+=3;}
+  linha(y);y+=4.6;
+  // o que comprou
+  F(7,800);T('O QUE VOCÊ COMPROU',0,y);y+=4.4;
+  viaItens(r).forEach(o=>{const val=o.v==null||(!o.v&&!o.cab)?'':(o.neg?'− ':'')+brl(Math.abs(o.v));F(o.cab?8:7.8,o.cab?800:400);const wv=val?c.measureText(val).width/pxmm+2:0;
+    const L=quebra(o.cab?o.t:o.t,W-wv-(o.cab?0:2));L.forEach((l,k)=>{T(l,o.cab?0:2,y);if(k===0&&val){F(7.8,o.cab?800:600);T(val,W,y,'#000','right');F(o.cab?8:7.8,o.cab?800:400);}y+=3.5;});if(o.cab)y+=.3;});
+  y+=.8;linha(y,.5);y+=5.4;F(11,900);T('TOTAL',0,y);T(brl(r.total),W,y,'#000','right');y+=5;
+  F(7,800);T('PAGAMENTO',0,y);y+=4;F(8);
+  if(!(r.pags||[]).length){T('Nada pago ainda',0,y);y+=3.8;}
+  (r.pags||[]).forEach(p=>{T(p.meio+(p.meio==='Crédito'&&p.parc>1?' em '+p.parc+'x de '+brl(p.valor/p.parc):''),0,y);T(brl(p.valor),W,y,'#000','right');y+=3.8;});
+  y+=1;if(sd>0.004){c.fillStyle='#000';c.fillRect(0,mm(y),cv.width,mm(7.5));F(9.5,900);T('FALTA PAGAR NA RETIRADA',1.5,y+5.1,'#fff');T(brl(sd),W-1.5,y+5.1,'#fff','right');y+=11;}
+  else{F(10,900);T('✓ PAGO: '+brl(pagoDe(r)),0,y+3.5);y+=7.5;}
+  F(6.8);T('Garantia de 3 meses a partir da entrega.',W/2,y,'#000','center');y+=3.1;T('Não é documento fiscal.',W/2,y,'#000','center');y+=6;
+  // um bloco por óculos, com o QR dele (separados por linha de corte)
+  const CS=FS.length?FS:[{sub:r.os,cliente:r.cli.nome,semLente:true}];
+  CS.forEach((f,i)=>{tracej(y,f.semLente?'✂  PEDIDO  ✂':CS.length>1?'✂  ÓCULOS '+(i+1)+' DE '+CS.length+'  ✂':'✂  SEU ÓCULOS  ✂');
+    y+=6;F(7,800);T(f.semLente?'CARTÃO DO PEDIDO':'CARTÃO DE RETIRADA',W/2,y,'#000','center');y+=3;
+    const q=30,svg=NAVEQR('NAVE:'+f.sub,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
+    if(vb&&pd){c.save();c.translate(mm(W/2-q/2),mm(y));c.scale(mm(q)/vb,mm(q)/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}y+=q+4.6;
+    F(12,900);T(f.sub,W/2,y,'#000','center');y+=4.8;
+    F(9,800);T((f.cliente||'').split(' ').slice(0,3).join(' ')+(f.par?' · '+String(f.par).split(' · ')[0]:''),W/2,y,'#000','center');y+=4.4;
+    if(!f.semLente){const pv=prevFicha(r,f);F(8.5,800);T('Previsão: '+(pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—'),W/2,y,'#000','center');y+=4;
+      const lente=f.produto&&f.fab&&norm(f.produto).startsWith(norm(f.fab))?f.produto:[f.fab,f.produto].filter(Boolean).join(' ');F(7.5);
+      quebra('Lente: '+lente,W).forEach(l=>{T(l,W/2,y,'#000','center');y+=3.3;});quebra('Armação: '+(f.arm||'—'),W).forEach(l=>{T(l,W/2,y,'#000','center');y+=3.3;});}
+    y+=1.2;F(7.5,800);T('Apresente este cartão para retirar.',W/2,y,'#000','center');y+=6;});
+  y+=4;const out=document.createElement('canvas');out.width=cv.width;out.height=Math.round(mm(y));const oc=out.getContext('2d');oc.drawImage(cv,0,0);
+  const d=oc.getImageData(0,0,out.width,out.height),px=d.data;for(let i=0;i<px.length;i+=4){const v=(px[i]+px[i+1]+px[i+2])/3<160?0:255;px[i]=px[i+1]=px[i+2]=v;px[i+3]=255;}oc.putImageData(d,0,0);return out;}
+function htmlTermica(url,os){return `<!doctype html><html><head><meta charset="utf-8"><title>Via ${os}</title><style>@page{margin:0}html,body{margin:0;background:#fff}img{display:block;width:72mm;margin:0 4mm}</style></head><body><img src="${url}"></body></html>`;}
+async function viaParaTermica(r){
+  folha('Enviando para a impressora…','Via do cliente '+r.os+' · térmica da loja',[]);
+  let cv;try{cv=await viaTermica(r,8);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
+  const img=cv.toDataURL('image/png'),alt=Math.round(cv.height/8);
+  let job;try{job=await NaveNuvem.imprimirTermica({os:r.os,tipo:'via-cliente',por:(S.pessoa||[])[0]||null,imagem:img,altura_mm:alt});}
+  catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em Imprimir via do cliente.',[]);return;}
+  const t0=Date.now();const ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}];
+  const ve=async()=>{let st=null;try{st=await NaveNuvem.situacaoImpressao(job.id);}catch(_){}
+    if(st&&st.status==='impresso'){folha('✓ Via impressa','Via do cliente '+r.os+' saiu na impressora do balcão.',ok);return;}
+    if(Date.now()-t0<20000){setTimeout(ve,1500);return;}
+    let est=null;try{est=await NaveNuvem.ultimaEstacao();}catch(_){}
+    const viva=est&&Date.now()-new Date(est.visto_em).getTime()<120000;
+    folha(viva?'Na fila da impressora':'Impressora da loja desligada',viva?'A via '+r.os+' está na fila e sai em instantes.':'O computador da loja não está com a página da impressora aberta. A via '+r.os+' ficou na fila e sai sozinha assim que abrir (vale por 2 horas).',ok);};
+  setTimeout(ve,1200);}
+function imprimirTermicaAqui(cv,os){const html=htmlTermica(cv.toDataURL('image/png'),os);
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;}

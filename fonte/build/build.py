@@ -19,6 +19,7 @@ pagina=('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
   + cab + '</head><body>' + html + '</body></html>')
 open(os.path.join(site,'index.html'),'w',encoding='utf8').write(pagina)
 for f in os.listdir(os.path.join(R,'publico')): shutil.copy(os.path.join(R,'publico',f),site)
+open(os.path.join(site,'nave-nuvem.js'),'w',encoding='utf8').write(nuvem)  # usado pela página da impressora (impressora.html)
 sw=open(os.path.join(site,'sw.js'),encoding='utf8').read().replace('__VERSAO__',hashlib.md5(html.encode()).hexdigest()[:8])
 open(os.path.join(site,'sw.js'),'w',encoding='utf8').write(sw)
 print('ok', versao, len(html)//1024, 'KB')
