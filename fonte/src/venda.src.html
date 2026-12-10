@@ -203,7 +203,12 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .fcard{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px;border-radius:16px;border:1.5px solid rgba(61,255,154,.7);background:rgba(61,255,154,.07)}
 .fcard b{font-family:var(--display);font-size:18px}.fcard small{color:var(--muted)}.fcard .pr{grid-row:1/span 2;grid-column:2;align-self:center;font-family:var(--display);font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid rgba(255,255,255,.5)}
-.dot.v{background:#E2263C;box-shadow:0 0 10px #E2263C}.dot.p{background:#05070C;box-shadow:0 0 10px rgba(255,255,255,.35)}
+.dgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 6px}
+@media (min-width:700px){.dgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.dchip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 9px;border-radius:14px;border:1px solid rgba(120,170,255,.18);background:rgba(255,255,255,.03);color:var(--ink);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dchip b{font-size:13.5px;font-weight:700;line-height:1.1}.dchip small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dchip.on{border-color:var(--cyan2,#3ee0ff);background:rgba(62,224,255,.10);box-shadow:0 0 0 1px rgba(62,224,255,.35),0 0 18px rgba(62,224,255,.18)}.dchip.on b{color:var(--cyan2,#3ee0ff)}
+.dot.v{background:#E2263C;box-shadow:0 0 10px #E2263C}.dot.am{background:#F5C518;box-shadow:0 0 10px #F5C518}.dot.vd{background:#22B45A;box-shadow:0 0 10px #22B45A}.dot.pr{background:#C9CED6;box-shadow:0 0 10px #C9CED6}.dot.la{background:#FF8A1F;box-shadow:0 0 10px #FF8A1F}.dot.ma{background:#7A4A2A;box-shadow:0 0 10px #A0683F}.dot.clip{border-radius:4px;background:linear-gradient(135deg,#1b1f2a 50%,#5b6b85 50%);box-shadow:0 0 10px rgba(120,150,200,.5)}.dot.p{background:#05070C;box-shadow:0 0 10px rgba(255,255,255,.35)}
 .pgl{display:grid;gap:8px}
 .pgi{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;border:1px solid rgba(61,255,154,.45);background:rgba(61,255,154,.06);font-variant-numeric:tabular-nums}
 .pgi b{margin-left:auto;font-family:var(--display)}.pgi button{background:none;border:0;color:var(--muted);font-size:18px;padding:4px 6px}
@@ -1189,7 +1194,10 @@ function novaVenda(e){
 
 /* ---------- conjunto óptico (par 1 e par 2) ---------- */
 /* armação: catálogo por código, loja sem marca (bolinhas) ou do cliente */
-const DOTS={vermelha:{nome:'Bolinha vermelha',preco:89.90,cls:'v'},preta:{nome:'Bolinha preta',preco:159.90,cls:'p'}};
+const DOTS={amarela:{nome:'Bolinha amarela',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',preco:89.90,cls:'v'},
+  verde:{nome:'Bolinha verde',preco:99.00,cls:'vd'},prata:{nome:'Bolinha prata',preco:99.00,cls:'pr'},laranja:{nome:'Bolinha laranja',preco:99.00,cls:'la'},
+  preta:{nome:'Bolinha preta',preco:159.90,cls:'p'},marrom:{nome:'Bolinha marrom',preco:189.90,cls:'ma'},
+  clipon:{nome:'Clip-on',preco:280.00,cls:'clip'},clippromo:{nome:'Clip-on promoção',preco:180.00,cls:'clip'}};
 // Catálogo de EXEMPLO: troque pela planilha real (código, marca, modelo, cor, preço).
 const FRAMES=[
   {cod:'EX1001',marca:'Marca Exemplo A',modelo:'Modelo 1001',cor:'Preto fosco',preco:389.90},
@@ -1211,7 +1219,7 @@ function armHTML(i,title,secId,tagId,cli){
       <div class="f"><label for="armCod${i}">Código da armação</label><input class="in code" id="armCod${i}" autocomplete="off" spellcheck="false" placeholder="Ex.: EX1001"></div>
       <div class="frameinfo" id="armInfo${i}"></div>
     </div>
-    <div id="amLoja${i}" hidden><div class="chips">${Object.entries(DOTS).map(([k,d])=>`<button class="chip" type="button" data-arm="${i}" data-dot="${k}"><span class="dot ${d.cls}"></span>${d.nome} · ${brl(d.preco)}</button>`).join('')}<button class="chip" type="button" data-arm="${i}" data-dot="outra">Outra bolinha · preço manual</button></div></div>
+    <div id="amLoja${i}" hidden><div class="dgrid">${Object.entries(DOTS).map(([k,d])=>`<button class="dchip" type="button" data-arm="${i}" data-dot="${k}"><span class="dot ${d.cls}"></span><b>${(n=>n.charAt(0).toUpperCase()+n.slice(1))(d.nome.replace(/^Bolinha /,'').replace(' promoção',' promo'))}</b><small>${brl(d.preco)}</small></button>`).join('')}<button class="dchip" type="button" data-arm="${i}" data-dot="outra"><span class="dot"></span><b>Outra</b><small>preço manual</small></button></div></div>
     <div class="f"><label for="arm${i}" id="armLbl${i}">Marca, modelo e cor</label><input class="in" id="arm${i}" autocomplete="off" placeholder="Preenchido pelo código ou digite aqui"></div>
     <div class="g2" id="amPreco${i}">
       <div class="f"><label for="armP${i}">Preço</label><input class="in" id="armP${i}" inputmode="numeric" data-money="1" placeholder="0,00"></div>
@@ -2481,7 +2489,7 @@ function renderMais(){
   $('cfgs').innerHTML=[
     ['Promoção em dobro','Todas as marcas · lente do 2º par grátis · mesmo fabricante · valor igual ou menor que a do 1º par'],
     ['Em dobro família (Prime)','Familiar com o mesmo sobrenome do cliente'],
-    ['Armações da loja sem marca','Bolinha vermelha '+brl(DOTS.vermelha.preco)+' · bolinha preta '+brl(DOTS.preta.preco)],
+    ['Armações da loja sem marca',Object.values(DOTS).map(d=>d.nome+' '+brl(d.preco)).join(' · ')],
     ['Formas de pagamento','Pix · crédito 1x a 12x · débito · dinheiro']]
     .map(([t,d])=>`<div class="osrow" style="--ec:var(--blue)"><div><b>${t}</b><small>${d}</small></div></div>`).join('')
     +`<div class="osrow" style="--ec:var(--red)"><div><b>Base de teste</b><small>${S.regs.length} OS · Zerar limpa só este aparelho e baixa de novo do banco</small></div><span class="r"><button class="chip" type="button" id="zera">Zerar</button> <button class="chip" type="button" id="exemplo">Carregar exemplos</button></span></div>`;
