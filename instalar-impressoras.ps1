@@ -1,5 +1,6 @@
 ﻿# Instalador do NAVE Impressoras (roda uma vez no computador da loja)
 $ErrorActionPreference = 'Stop'
+try {
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.Drawing
 $Host.UI.RawUI.WindowTitle = 'Instalar NAVE Impressoras'
@@ -9,7 +10,7 @@ Write-Host ''
 Write-Host '  NAVE Impressoras - instalacao' -ForegroundColor Cyan
 Write-Host '  ------------------------------'
 # para a versao antiga, se estiver rodando
-Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*nave-impressoras.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*\NaveImpressoras\nave-impressoras.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Invoke-WebRequest -UseBasicParsing -Uri ('https://app.navelitz.com.br/nave-impressoras.ps1?x=' + [guid]::NewGuid()) -OutFile (Join-Path $DIR 'nave-impressoras.ps1')
 
 $imps = @([Drawing.Printing.PrinterSettings]::InstalledPrinters)
@@ -62,3 +63,9 @@ $t = Read-Host '  Imprimir uma folha de teste nas duas impressoras agora? (S/N)'
 if ($t -match '^[sS]') { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $DIR 'nave-impressoras.ps1') -Teste }
 Write-Host ''
 Read-Host '  Aperte Enter para fechar'
+} catch {
+  Write-Host ''
+  Write-Host ('  ERRO: ' + $_.Exception.Message) -ForegroundColor Red
+  Write-Host '  Tire uma foto desta tela e mande para o Claude.'
+  Read-Host '  Aperte Enter para fechar'
+}
