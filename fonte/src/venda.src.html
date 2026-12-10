@@ -723,6 +723,14 @@ html,body{overflow-x:hidden;max-width:100%}
 #s-os .etab.on{border-color:var(--ec);background:color-mix(in srgb,var(--ec) 14%,rgba(10,16,34,.9));box-shadow:0 0 16px color-mix(in srgb,var(--ec) 35%,transparent)}
 #s-os .etab.on .ett{color:var(--ink)}
 @media (min-width:700px){#s-os .etabs{grid-template-columns:repeat(6,minmax(0,1fr))}#s-os .donas{justify-content:flex-start;gap:14px}}
+
+/* assistência: aviso na tela inicial e bloco nas OS */
+.assfx{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:9px 14px;border-radius:14px;border:1px solid rgba(255,138,61,.65);background:rgba(255,138,61,.1);color:#FFC79E;font:600 13.5px/1.2 var(--body);text-align:left;box-shadow:0 0 14px rgba(255,138,61,.18);animation:brilho 2.2s ease-in-out infinite;--ec:#FF8A3D}
+.assfx i{width:8px;height:8px;border-radius:50%;background:#FF8A3D;box-shadow:0 0 9px #FF8A3D;animation:pisca 1.2s ease-in-out infinite}
+.assfx b{font-family:var(--display);font-size:16px;color:#FFD2B0}
+.assfx span{margin-left:auto;font-size:12px;color:#FFB27A;font-weight:700}
+#s-os .etab.assx{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;padding:9px 12px}
+#s-os .etab.assx .ett{font-size:13px;color:#FFC79E;font-weight:700}
 </style>
 
 <div class="wrap" id="app">
@@ -1854,9 +1862,11 @@ function renderOS(){
   const P=pendencias(base);
   const abas=[...ETAPAS.map((e,i)=>({i,t:e,c:base.filter(r=>r.etapa===i).length,cor:ETCOR[i],pulsa:(i===0&&P.enviar)||(i===2&&P.arrumar)})),
     {i:7,t:'Nota fiscal pendente',c:P.nf,cor:'var(--amber)',pulsa:P.nf>0}];
-  $('etabs').innerHTML=abas.map(a=>`<button class="etab${a.i===S.osEtapa?' on':''}${a.pulsa?' pulsa':''}" type="button" role="tab" aria-selected="${a.i===S.osEtapa}" data-et="${a.i}" style="--ec:${a.cor}"><span class="etn"><i></i><b>${a.c}</b></span><span class="ett">${a.t}</span></button>`).join('');
+  if(S.osEtapa===8&&!P.ass)S.osEtapa=0;
+  if(P.ass)abas.push({i:8,t:'🛠 Em assistência',c:P.ass,cor:'#FF8A3D',pulsa:true,cls:' assx'});
+  $('etabs').innerHTML=abas.map(a=>`<button class="etab${a.i===S.osEtapa?' on':''}${a.pulsa?' pulsa':''}${a.cls||''}" type="button" role="tab" aria-selected="${a.i===S.osEtapa}" data-et="${a.i}" style="--ec:${a.cor}"><span class="etn"><i></i><b>${a.c}</b></span><span class="ett">${a.t}</span></button>`).join('');
   $('etabs').querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{S.osEtapa=+b.dataset.et;renderOS();});
-  const L=base.filter(r=>S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
+  const L=base.filter(r=>S.osEtapa===8?temAss(r):S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
   $('oslist').innerHTML=L.slice(0,80).map(r=>{const sd=saldoDe(r),ac=acaoDe(r);return `<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}">
     <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${r.cli.nome||'Sem nome'} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
     ${ac.length?`<span class="acs">${ac.map(a=>`<span class="ac"><i></i>${a}</span>`).join('')}</span>`:''}</div>
@@ -1873,7 +1883,8 @@ function acaoDe(r){const a=[];
   if(r.etapa===3&&saldoDe(r)>0)a.push('Receber saldo');
   if(!r.nf)a.push('Emitir nota');
   return a;}
-function pendencias(R=S.regs){return {enviar:R.filter(r=>r.etapa===0).length,lab:R.filter(r=>r.etapa===1).length,arrumar:R.filter(r=>r.etapa===2).length,
+function temAss(r){return (r.fichas||[]).some(f=>{const A=f.ass||[],a=A[A.length-1];return a&&!a.tEnt;});}
+function pendencias(R=S.regs){return {ass:R.filter(temAss).length,enviar:R.filter(r=>r.etapa===0).length,lab:R.filter(r=>r.etapa===1).length,arrumar:R.filter(r=>r.etapa===2).length,
   retirada:R.filter(r=>r.etapa===3).length,avisar:R.filter(r=>r.etapa===3&&!r.avisado).length,nf:R.filter(r=>!r.nf).length};}
 function atualizaPend(){
   const P=pendencias(),n=P.enviar+P.arrumar;
@@ -1882,7 +1893,7 @@ function atualizaPend(){
   bd.textContent=n>99?'99+':n;bd.hidden=!n;
   const box=$('pendBox');if(!box)return;
   const it=[['enviar',0,'para enviar ao laboratório','var(--amber)','enviar'],['lab',1,'no laboratório','var(--magenta)','no lab'],['arrumar',2,'voltaram: arrumar','var(--cyan)','arrumar'],['retirada',3,'aguardando retirada','var(--green)','retirada']];
-  box.innerHTML=`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>`;
+  box.innerHTML=`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>${P.ass?`<button class="assfx" type="button" data-pe="8"><i></i>🛠 <b>${P.ass}</b> ${P.ass===1?'OS em assistência':'OS em assistência'}<span>ver</span></button>`:''}`;
   box.querySelectorAll('[data-pe]').forEach(x=>x.onclick=()=>{S.osEtapa=+x.dataset.pe;S.osDona=null;abrirPasta('os');});
 }
 $('osq').addEventListener('input',renderOS);
