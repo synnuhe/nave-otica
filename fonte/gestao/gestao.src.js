@@ -1,0 +1,113 @@
+/* NAVE Gestão · dados reais e entrada (login da loja + PIN da gerência).
+   Lê o banco só para consulta. Não usa a sincronização do app das vendas (para não misturar o aparelho). */
+(function () {
+  'use strict';
+  var EQ = [['juliana', 'Juliana', 'JU'], ['glaucia', 'Glaucia', 'GL'], ['sandi', 'Sandi', 'SA'], ['nicole', 'Nicole', 'NI'], ['gabriele', 'Gabriele', 'GA']];
+  var GERS = { pai: ['pai', 'Synnuhê', 'SY'], mae: ['mae', 'Rúbia', 'RU'] };
+  var hoje = new Date();
+  var G = window.GES = { ano: hoje.getFullYear(), mesN: hoje.getMonth() + 1, mes: null, hoje: null, sede: null, quem: null, erroMes: '' };
+  function emit() { if (window.__naveRender) window.__naveRender(); }
+  G.ehMesAtual = function () { var d = new Date(); return G.ano === d.getFullYear() && G.mesN === d.getMonth() + 1; };
+  G.trocaMes = function (k) { var m = G.mesN + k, a = G.ano; if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; } var d = new Date(); if (a > d.getFullYear() || (a === d.getFullYear() && m > d.getMonth() + 1)) return; G.ano = a; G.mesN = m; G.mes = null; emit(); carregaMes(); };
+  var api = function (m, c, b) { return window.NaveNuvem.api(m, c, b); };
+  var cacheMes = {};
+  async function carregaMes() {
+    var k = G.ano + '-' + G.mesN; if (cacheMes[k] && !G.ehMesAtual()) { G.mes = cacheMes[k]; emit(); return; }
+    try { G.erroMes = ''; var r = await api('POST', 'rpc/ges_mes', { p_ano: G.ano, p_mes: G.mesN }); if (G.ano + '-' + G.mesN !== k) return; cacheMes[k] = r; G.mes = r; }
+    catch (e) { G.erroMes = 'Sem conexão com o banco. Tente de novo.'; }
+    emit();
+  }
+  function hhmm(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function nomeDe(id) { var e = EQ.find(function (x) { return x[0] === id; }) || GERS[id]; return e ? e[1] : (id || '—'); }
+  function iniDe(id) { var e = EQ.find(function (x) { return x[0] === id; }) || GERS[id]; return e ? e[2] : '··'; }
+  async function carregaHoje() {
+    try {
+      var est = await api('GET', 'estado?chave=eq.loja&select=dados');
+      var regs = await api('GET', 'registros?select=os,dados&order=atualizado_em.desc&limit=500');
+      var sede = await api('POST', 'rpc/ges_sede', {});
+      var cfg = await api('GET', 'nave_config?chave=eq.inicio_oficial&select=valor');
+      var oficial = cfg && cfg[0] && cfg[0].valor ? +new Date(cfg[0].valor) : null;
+      var L = (est && est[0] && est[0].dados) || {};
+      var ini = new Date(); ini.setHours(0, 0, 0, 0); var t0 = +ini;
+      var R = (regs || []).map(function (x) { return x.dados || {}; }).filter(function (r) { return !oficial || (+r.data || 0) >= oficial; });
+      var deHoje = R.filter(function (r) { return (+r.data || 0) >= t0; });
+      var log = (L.log || []).filter(function (x) { return +x[0] >= t0; });
+      var st = L.st || {}; var fila = L.fila || EQ.map(function (e) { return e[0]; });
+      var sit = function (id) { var v = st[id]; return v === 'pausa' ? 'pausa' : v === 'ocupada' ? 'atend' : v === 'pega' ? 'livre' : 'livre'; };
+      var vez = fila.find(function (id) { return sit(id) === 'livre' && st[id] !== 'pega'; }) || fila.find(function (id) { return st[id] === 'pega'; }) || null;
+      var ult = function (id) { var x = log.find(function (l) { return l[1] === id; }); return x ? x : null; };
+      var people = fila.map(function (id) {
+        var e = EQ.find(function (x) { return x[0] === id; }); if (!e) return null;
+        var s0 = sit(id), u = ult(id), at = log.filter(function (l) { return l[1] === id && /assumiu/.test(l[2]); }).length;
+        var vd = deHoje.filter(function (r) { return r.dona === id; }).length;
+        return { i: e[2], name: e[1], role: 'Consultora de vendas', st: s0, note: u ? u[2].charAt(0).toUpperCase() + u[2].slice(1) + ' (' + hhmm(u[0]) + ')' : (s0 === 'livre' ? (id === vez ? 'É a vez dela' : 'Livre no balcão') : 'Sem registro hoje'), tag: id === vez ? 'na vez' : (st[id] === 'pega' ? 'pega +1' : '—'), at: at, vd: vd, meta: '—' };
+      }).filter(Boolean);
+      var vendido = deHoje.reduce(function (a, r) { return a + (+r.total || 0); }, 0);
+      var recebido = deHoje.reduce(function (a, r) { return a + (r.pags || []).reduce(function (b, p) { return b + (+p.valor || 0); }, 0); }, 0);
+      var lab = [], atras = 0, prontas = 0, valorParado = 0, agora = Date.now();
+      R.forEach(function (r) { (r.fichas || []).forEach(function (f) {
+        var dias = Math.floor((agora - (+r.data || agora)) / 864e5);
+        if (f.st === 1 && dias > 10) { atras++; lab.push({ os: f.sub || r.os, cliente: (r.cli && r.cli.nome) || '', lente: f.produto || f.lente || 'Laboratório', vend: 'No laboratório · ' + nomeDe(r.dona), prazo: 'venda em ' + new Date(+r.data).toLocaleDateString('pt-BR'), status: 'Há ' + dias + ' dias', k: 'alerta' }); }
+        else if (f.st === 2) { prontas++; lab.push({ os: f.sub || r.os, cliente: (r.cli && r.cli.nome) || '', lente: f.produto || 'Pronta na loja', vend: 'Pronta · ' + nomeDe(r.dona), prazo: '—', status: 'Pronta, aguardando retirada', k: 'pausa' }); }
+      }); });
+      (sede && sede.ss_a_entregar || []).slice(0, 12).forEach(function (o) { lab.push({ os: 'SS-OS ' + o.numero, cliente: o.cliente || '', lente: o.laboratorio || 'Histórico SS Ótica', vend: 'A entregar · ' + (o.funcionaria || ''), prazo: o.previsao || '—', status: 'A entregar (SS Ótica)', k: 'pausa' }); });
+      var ocup = people.filter(function (p) { return p.st === 'atend'; });
+      var filaAo = ocup.map(function (p) { var u = ult(EQ.find(function (e) { return e[1] === p.name; })[0]); var m = u && /cliente (.+)$/.exec(u[2]); return { cliente: m ? m[1] : 'Cliente', produto: u ? u[2] : 'Em atendimento', vendedora: p.name, tempo: u ? hhmm(u[0]) : '—', status: 'Em atendimento', k: 'atend' }; });
+      G.hoje = { people: people, vez: vez ? nomeDe(vez) : '—', vendido: vendido, recebido: recebido, nVendas: deHoje.length, atendimentos: log.filter(function (l) { return /assumiu/.test(l[2]); }).length,
+        atras: atras, prontas: prontas, lab: lab, fila: filaAo, clientesAgora: ocup.length, teste: !oficial,
+        timeline: log.slice(0, 14).map(function (l) { return { h: hhmm(l[0]), t: nomeDe(l[1]) + ' ' + l[2] }; }),
+        ssDia: sede ? +sede.ss_mesmo_dia_semana || 0 : 0 };
+      G.sede = sede || null;
+    } catch (e) { G.erroHoje = 'Sem conexão com o banco.'; }
+    emit();
+  }
+  /* valores que todas as telas usam (selo, usuário) */
+  var REAIS = { 'Mes.dc.html': 'Dados reais · histórico SS Ótica', 'Main.dc.html': 'Ao vivo · NAVE', 'Sede.dc.html': 'Dados reais' };
+  window.__gesGlobais = function (tela) { var q = G.quem || GERS.pai; return { __badge: REAIS[tela] || 'Dados de exemplo (tela em construção)', __ini: q[2], __nome: q[1] }; };
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.trim() === 'Sair') { e.preventDefault(); sairGer(); } }, true);
+  function sairGer() { try { sessionStorage.removeItem('ges-quem'); } catch (_) {} location.reload(); }
+
+  /* ---------- entrada: login da loja (se precisar) + PIN da gerência ---------- */
+  function sha256(m){var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var b=Array.from(new TextEncoder().encode(m)),l=b.length*8;b.push(0x80);while(b.length%64!==56)b.push(0);for(var i=7;i>=0;i--)b.push(i>3?0:(l>>>(i*8))&255);
+    var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];var r=function(x,n){return (x>>>n)|(x<<(32-n));};
+    for(var o=0;o<b.length;o+=64){var w=new Array(64);for(i=0;i<16;i++)w[i]=(b[o+i*4]<<24)|(b[o+i*4+1]<<16)|(b[o+i*4+2]<<8)|b[o+i*4+3];
+      for(i=16;i<64;i++){var s0=r(w[i-15],7)^r(w[i-15],18)^(w[i-15]>>>3),s1=r(w[i-2],17)^r(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)|0;}
+      var a=H[0],bb=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];for(i=0;i<64;i++){var S1=r(e,6)^r(e,11)^r(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[i]+w[i])|0,S0=r(a,2)^r(a,13)^r(a,22),mj=(a&bb)^(a&c)^(bb&c),t2=(S0+mj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=bb;bb=a;a=(t1+t2)|0;}
+      var v=[a,bb,c,d,e,f,g,h];H=H.map(function(x,i){return (x+v[i])|0;});}
+    return H.map(function(x){return (x>>>0).toString(16).padStart(8,'0');}).join('');}
+  var CSS = '#gesGate{position:fixed;inset:0;z-index:9999;background:#ECEEF2;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;color:#101418}' +
+    '#gesGate .cx{background:#fff;border:1px solid #E1E6EA;border-radius:28px;padding:32px;width:min(420px,92vw);box-shadow:0 20px 60px rgba(16,20,24,.08)}' +
+    '#gesGate h1{margin:0;font-size:30px;font-weight:900;letter-spacing:-1px}#gesGate h1 b{color:#00A3DE}#gesGate p{color:#4A5560;margin:8px 0 20px;font-size:15px}' +
+    '#gesGate button{min-height:48px;border-radius:14px;border:1px solid #D5DCE2;background:#fff;font:700 16px Inter,sans-serif;cursor:pointer;padding:0 16px}#gesGate .on{background:#101418;color:#fff;border-color:#101418}' +
+    '#gesGate input{width:100%;box-sizing:border-box;min-height:48px;border-radius:14px;border:1px solid #D5DCE2;padding:0 14px;font:16px Inter,sans-serif;margin:6px 0 12px}' +
+    '#gesGate .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}#gesGate .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}#gesGate .dots{font:900 30px monospace;letter-spacing:12px;text-align:center;min-height:40px}#gesGate .err{color:#8E1F1F;font-weight:700;min-height:20px;font-size:14px}';
+  function gate(html) { var g = document.getElementById('gesGate'); if (!g) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); g = document.createElement('div'); g.id = 'gesGate'; document.body.appendChild(g); } g.innerHTML = '<div class="cx"><h1>NAVE <b>GESTÃO</b></h1>' + html + '</div>'; return g; }
+  function telaLogin(msg) {
+    gate('<p>Entre com o login da loja (o mesmo do app). Só na primeira vez neste computador.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username"><input id="gS" type="password" placeholder="Senha" autocomplete="current-password"><div class="err" id="gErr">' + (msg || '') + '</div><button class="on" id="gOk" style="width:100%">Entrar</button>');
+    document.getElementById('gOk').onclick = async function () { try { await window.NaveNuvem.entrar(document.getElementById('gE').value.trim(), document.getElementById('gS').value); comecar(); } catch (e) { document.getElementById('gErr').textContent = 'E-mail ou senha não conferem.'; } };
+  }
+  var PINH = null;
+  async function telaPin() {
+    try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae)'); PINH = {}; (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
+    catch (e) { if (/401|login/.test(String(e && e.message))) { telaLogin(); return; } gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; }
+    var quem = 'pai', pin = '';
+    var desenha = function (err) {
+      gate('<p>Quem está entrando? A gestão é só da gerência.</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rúbia</button></div>' +
+        '<div class="dots">' + '●'.repeat(pin.length) + '○'.repeat(4 - pin.length) + '</div><div class="err">' + (err || '') + '</div><div class="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (k) { return k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>');
+      document.getElementById('gPai').onclick = function () { quem = 'pai'; pin = ''; desenha(); };
+      document.getElementById('gMae').onclick = function () { quem = 'mae'; pin = ''; desenha(); };
+      [].forEach.call(document.querySelectorAll('#gesGate [data-k]'), function (b) { b.onclick = function () { tecla(b.dataset.k); }; });
+    };
+    var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { G.quem = GERS[quem]; try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
+    document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
+    desenha();
+  }
+  function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); if (window.__naveStart) window.__naveStart(); carregaMes(); carregaHoje(); setInterval(function () { if (document.visibilityState !== 'hidden') { carregaHoje(); if (G.ehMesAtual()) carregaMes(); } }, 20000); }
+  function comecar() {
+    if (!window.NaveNuvem || !window.NaveNuvem.status().logado) { telaLogin(); return; }
+    var q = null; try { q = sessionStorage.getItem('ges-quem'); } catch (_) {}
+    if (q && GERS[q]) { G.quem = GERS[q]; abrir(); } else telaPin();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', comecar); else comecar();
+})();

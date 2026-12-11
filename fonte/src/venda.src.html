@@ -2871,6 +2871,7 @@ function renderMais(){
   $('gerLock').hidden=!!S.ger;$('ger').hidden=!S.ger;$('gerTag').className='tag '+(S.ger?'t-green':'t-mute');$('gerTag').textContent=S.ger?S.ger[1]:'Bloqueado';
   if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
     <div id="gerCorpo">${S.gerAba==='vivo'?aoVivo():S.gerAba==='mes'?dashboard():S.gerAba==='prazos'?telaPrazos():osAtrasadas()}</div>
+    <a class="btn alt" href="gestao/" target="_blank" rel="noopener" style="margin-top:14px;display:flex;align-items:center;justify-content:center;text-decoration:none">🏢 Abrir a NAVE Gestão (melhor no computador)</a>
     <button class="btn" type="button" id="gerVenda" style="margin-top:14px">Nova venda da gerência</button><p class="note">Venda feita só por ${S.ger[1].replace(/ \(.*\)/,'')}: fica no nome da gerência e não gera comissão.</p>
     <button class="link" type="button" id="gerSair">Sair da gerência</button>`;
     $('ger').querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>{S.gerAba=b.dataset.ga;renderMais();});
