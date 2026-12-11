@@ -810,11 +810,12 @@ html,body{overflow-x:hidden;max-width:100%}
   <section class="screen" id="s-prod" hidden>
     <h1>Consulta de produtos</h1>
     <p class="sub">Busque pelo nome, pelo código ou bipe o código de barras: lentes, armações e óculos de sol.</p>
+    <button class="btn" type="button" id="orcFazer" style="margin-top:14px">📝 Fazer orçamento</button>
+    <div id="orcLista" style="margin-top:12px"></div>
     <div style="display:grid;gap:12px;margin-top:16px">
       <div style="display:flex;gap:10px;align-items:center">
         <input class="in" id="pq" autocomplete="off" spellcheck="false" placeholder="Ex.: lifestyle 167, evoke bomber, código de barras" style="font-family:var(--display);font-size:19px;flex:1">
-        <label class="chip qrbt" for="pBarFoto" style="white-space:nowrap;cursor:pointer">📷 Código de barras</label>
-        <input type="file" id="pBarFoto" accept="image/*" capture="environment" hidden>
+        <button class="chip qrbt" type="button" data-barras="pq" style="white-space:nowrap">📷 Código de barras</button>
       </div>
       <div class="chips" role="group" aria-label="Tipo de produto" id="ptipo">
         <button class="chip on" type="button" data-pt="todos">Todos</button>
@@ -828,6 +829,30 @@ html,body{overflow-x:hidden;max-width:100%}
     </div>
   </section>
 
+  <!-- ORÇAMENTO -->
+  <section class="screen" id="s-orc" hidden>
+    <button class="link" type="button" id="orcSair" style="padding-left:0">‹ Voltar aos produtos</button>
+    <div id="orcCab"></div>
+    <div class="sec" style="margin-top:14px"><header><h2>Cliente</h2><span class="tag t-mute">opcional</span></header>
+      <div class="g2"><div class="f"><label for="orcCli">Nome</label><input class="in" id="orcCli" autocomplete="off" placeholder="Nome do cliente"></div>
+      <div class="f"><label for="orcTel">WhatsApp</label><input class="in" id="orcTel" inputmode="tel" autocomplete="off" placeholder="(00) 00000-0000"></div></div></div>
+    <div class="sec"><header><h2>Pôr produtos</h2></header>
+      <div style="display:flex;gap:8px"><input class="in" id="orcQ" autocomplete="off" spellcheck="false" placeholder="Ex.: PR evo 167, evoke, AEV1M00014" style="flex:1;min-width:0"><button class="chip qrbt" type="button" data-barras="orc" aria-label="Ler o código de barras com a câmera" style="flex:none">📷 Ler</button></div>
+      <div class="res full" id="orcRes" style="margin-top:10px"></div></div>
+    <div class="sec"><header><h2>Itens do orçamento</h2></header>
+      <div class="lista" id="orcItens"></div>
+      <div class="g2" style="margin-top:12px"><div class="f"><label for="orcDesc">Desconto (R$)</label><input class="in" id="orcDesc" inputmode="decimal" placeholder="0,00"></div><div></div></div>
+      <div class="f"><label for="orcObs">Observação para o cliente</label><input class="in" id="orcObs" autocomplete="off" placeholder="Ex.: prazo de 7 dias úteis para a lente"></div>
+      <div id="orcTot" style="margin-top:12px"></div></div>
+    <div style="display:grid;gap:10px;margin:6px 0 24px">
+      <button class="btn" type="button" id="orcZap">Enviar no WhatsApp</button>
+      <button class="btn alt" type="button" id="orcImp">Imprimir ou salvar PDF</button>
+      <button class="btn alt" type="button" id="orcVenda">Começar a venda com este orçamento</button>
+      <button class="link" type="button" id="orcNovo">Fazer outro orçamento</button>
+    </div>
+  </section>
+
+  <input type="file" id="barrasFoto" accept="image/*" capture="environment" hidden>
   <!-- OS -->
   <section class="screen" id="s-os" hidden>
     <h1>Ordens de serviço</h1>
@@ -916,7 +941,7 @@ html,body{overflow-x:hidden;max-width:100%}
     <section class="sec avulsa" id="sec-sol" hidden>
       <header><h2>Óculos de sol</h2><span class="tag" id="st-sol"></span></header>
       <div class="g3p">
-        <div class="f"><label for="solDesc">Marca e modelo</label><input class="in" id="solDesc" autocomplete="off" placeholder="Código ou modelo (ex.: bomber)"></div>
+        <div class="f"><label for="solDesc">Marca e modelo</label><div style="display:flex;gap:8px"><input class="in" id="solDesc" autocomplete="off" placeholder="Código ou modelo (ex.: bomber)" style="flex:1;min-width:0"><button class="chip qrbt" type="button" data-barras="sol" aria-label="Ler o código de barras com a câmera" style="flex:none">📷</button></div></div>
         <div class="f"><label for="solPreco">Preço</label><input class="in" id="solPreco" inputmode="numeric" data-money="1" placeholder="0,00"></div>
         <div class="f"><label for="solDescP">Preço com desconto</label><div class="dpc"><input data-money="1" class="in" id="solDescP" inputmode="numeric" placeholder="opcional"><span class="ou">ou</span><input class="in pc" id="pc-solDescP" inputmode="numeric" placeholder="%" data-pct-de="solPreco" data-pct-para="solDescP" aria-label="Desconto em porcentagem"></div><span class="note" id="solPct"></span></div>
       </div>
@@ -1062,7 +1087,7 @@ const val=id=>($(id)?.value||'').trim();
 const num=s=>{const v=parseFloat(String(s).replace(/\./g,'').replace(',','.'));return isFinite(v)?v:0};
 
 /* ---------- telas ---------- */
-function show(t){if(t==='fila'||t==='pin'||t==='venda')S.opOS=null;S.tela=t;for(const s of ['fila','pin','venda','outra','prod','os','osd','cli','mais']) $('s-'+s).hidden=s!==t;
+function show(t){if(t==='fila'||t==='pin'||t==='venda')S.opOS=null;S.tela=t;for(const s of ['fila','pin','venda','outra','prod','orc','os','osd','cli','mais']) $('s-'+s).hidden=s!==t;
   if(S.regs){atualizaPend();grava();}
   document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.classList.toggle('on',(t==='fila'||t==='pin'||t==='venda')?b.dataset.tab==='inicio':b.dataset.tab===S.aba));
   window.scrollTo({top:0});}
@@ -1253,7 +1278,7 @@ function armHTML(i,title,secId,tagId,cli){
       ${cli?`<button class="chip" type="button" data-arm="${i}" data-amodo="cli">Do cliente</button>`:''}
     </div>
     <div id="amCat${i}" style="display:grid;gap:10px">
-      <div class="f"><label for="armCod${i}">Código da armação</label><input class="in code" id="armCod${i}" autocomplete="off" spellcheck="false" placeholder="Ex.: EX1001"></div>
+      <div class="f"><label for="armCod${i}">Código da armação</label><div style="display:flex;gap:8px"><input class="in code" id="armCod${i}" autocomplete="off" spellcheck="false" placeholder="Código, modelo ou código de barras" style="flex:1;min-width:0"><button class="chip qrbt" type="button" data-barras="${i}" aria-label="Ler o código de barras com a câmera" style="flex:none">📷 Ler</button></div></div>
       <div class="frameinfo" id="armInfo${i}"></div>
     </div>
     <div id="amLoja${i}" hidden><div class="dgrid">${Object.entries(DOTS).map(([k,d])=>`<button class="dchip" type="button" data-arm="${i}" data-dot="${k}"><span class="dot ${d.cls}"></span><b>${(n=>n.charAt(0).toUpperCase()+n.slice(1))(d.nome.replace(/^Bolinha /,'').replace(' promoção',' promo'))}</b><small>${brl(d.preco)}</small>${i===3?`<span class="dst"><span class="sb" data-dmenos="${k}" aria-label="Tirar uma">−</span><i class="dq" id="dq3-${k}">0</i><span class="sb" data-dmais="${k}" aria-label="Pôr mais uma">+</span></span>`:''}</button>`).join('')}<button class="dchip" type="button" data-arm="${i}" data-dot="outra"><span class="dot"></span><b>Outra</b><small>preço manual</small></button></div></div>
@@ -1368,6 +1393,101 @@ function armNome(x){let d=String(x.descricao||'').replace(/\s*-\s*\.?\s*$/,'').r
 function armSSCard(i,x){const box=$('armInfo'+i);
   box.innerHTML=`<div class="fcard"><b>${esc(armNome(x))}</b><span class="pr">${x.preco>0?brl(+x.preco):''}</span><small>código ${esc(x.ref)}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`;
   $('arm'+i).value=armNome(x)+' · '+x.ref; if(S.autoP[i]!==x.ref){if(x.preco>0)$('armP'+i).value=fmtP(+x.preco);S.autoP[i]=x.ref;}}
+const escA=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+/* ================= ORÇAMENTO =================
+   A funcionária entra com o PIN, busca lentes e armações (pode bipar a etiqueta), monta a lista e envia ao cliente.
+   Não vira venda nem OS. Fica guardado neste aparelho e na nuvem (estado "orc:<id>"), com o nome de quem fez. */
+const ORC_K='nave-orcamentos-v1',ORC_VALIDADE=7;
+S.orcs=(()=>{try{return JSON.parse(localStorage.getItem(ORC_K)||'{}')||{};}catch(e){return {};}})();
+S.orc=null;
+function orcGrava(nuvem){const L=Object.values(S.orcs).sort((a,b)=>b.em-a.em),guarda={};L.slice(0,300).forEach(o=>guarda[o.id]=o);S.orcs=guarda;
+  try{localStorage.setItem(ORC_K,JSON.stringify(guarda));}catch(e){}
+  if(nuvem&&S.orc&&window.NaveNuvem)NaveNuvem.salvarEstado('orc:'+S.orc.id,S.orc,S.orc.por);}
+const orcTotal=o=>Math.max(0,o.itens.reduce((s,i)=>s+i.p*i.q,0)-(+o.desc||0));
+const orcSub=o=>o.itens.reduce((s,i)=>s+i.p*i.q,0);
+const dataCurta=t=>new Date(t).toLocaleDateString('pt-BR');
+function novoOrc(p){const d=new Date(),z=n=>String(n).padStart(2,'0');
+  return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),num:`ORC-${p[3]}-${z(d.getDate())}${z(d.getMonth()+1)}-${z(d.getHours())}${z(d.getMinutes())}`,
+    por:p[1],porId:p[0],em:Date.now(),validade:Date.now()+ORC_VALIDADE*864e5,cli:'',tel:'',obs:'',desc:0,itens:[]};}
+function fazerOrcamento(){quem('Quem vai fazer o orçamento?',p=>{S.orc=novoOrc(p);abrirOrc();});}
+function abrirOrcSalvo(id){const o=S.orcs[id];if(!o)return;quem('Quem vai abrir o orçamento?',p=>{S.orc=JSON.parse(JSON.stringify(o));S.orcQuem=p;abrirOrc();},true);}
+/* lista dos orçamentos guardados (na tela Produtos) */
+function renderOrcs(){const box=$('orcLista');if(!box)return;const L=Object.values(S.orcs).sort((a,b)=>b.em-a.em).slice(0,20);
+  box.innerHTML=L.length?`<div class="lbl" style="margin-top:4px">Orçamentos recentes</div><div class="lista">${L.map(o=>{const venc=Date.now()>o.validade;
+    return `<button class="osrow" type="button" data-orc="${escA(o.id)}" style="--ec:${venc?'var(--faint)':'var(--cyan)'}"><div><b>${escA(o.cli||'Cliente sem nome')}</b><small>${escA(o.num)} · ${dataCurta(o.em)} · ${escA(o.por)} · ${o.itens.length} ${o.itens.length===1?'item':'itens'}${venc?' · vencido':''}</small></div><span class="r">${brl(orcTotal(o))}</span></button>`;}).join('')}</div>`:'';
+  box.querySelectorAll('[data-orc]').forEach(b=>b.onclick=()=>abrirOrcSalvo(b.dataset.orc));}
+/* busca de produtos para o orçamento: mesma busca da Consulta de produtos */
+function orcBusca(q){q=String(q||'').trim();if(!q)return [];
+  const parts=q.split(/\s+/),fab=fabDoTexto(parts[0]||''),toks=tokens(fab?parts.slice(1).join(' '):q);let L=[];
+  let ls=LENTES;if(fab)ls=ls.filter(o=>o.fab===fab);
+  if(toks.length||fab){ls=ls.filter(o=>toks.every(t=>o.hay.includes(t)));
+    L=ls.slice().sort((a,b)=>a.preco-b.preco).slice(0,60).map(o=>({t:'lente',k:o.fab,d:`${FAB[o.fab].nome} · ${o.produto}`,det:`${o.material} · ${o.linha} · ${o.tratamento}${o.cod?' · cód. '+o.cod:''}`,p:o.preco,info:`${o.material} · ${o.linha} · ${o.tratamento}`,em:o.fab==='LI'&&o.produto.includes('pronta')?'por par':''}));}
+  if(!fab){const ns=norm(q).split(/\s+/).filter(Boolean);
+    L=Object.values(DOTS).filter(d=>ns.every(t=>norm('loja sem marca bolinha armacao '+d.nome).includes(t))).map(d=>({t:'armacao',k:'ARM',d:'Loja sem marca · '+d.nome,det:'Preço fixo da loja',p:d.preco})).concat(L);}
+  return L;}
+async function orcBuscaCat(q){if(!window.NaveNuvem||fabDoTexto((q.split(/\s+/)[0])||'')||q.length<2)return [];
+  const R=await ssRpc('ss_busca_produtos',{q,p_tipo:'todos'});
+  return (R||[]).map(x=>({t:x.tipo==='solar'?'solar':x.tipo==='armacao'?'armacao':'outro',k:x.tipo==='solar'?'SOL':x.tipo==='armacao'?'ARM':'ACE',d:armNome({descricao:x.descricao,grife:x.marca,ref:x.ref}),det:'código '+x.ref,p:+x.preco||0,cod:x.ref,info:'código '+x.ref}));}
+function abrirOrc(){const o=S.orc;show('orc');
+  $('orcCab').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1 style="margin:0">Orçamento</h1><span class="tag t-mute">${escA(o.num)}</span></div>
+    <p class="sub">Feito por ${escA(o.por)} em ${dataCurta(o.em)} · válido até ${dataCurta(o.validade)}. Não vira venda nem OS.</p>`;
+  $('orcCli').value=o.cli||'';$('orcTel').value=o.tel||'';$('orcObs').value=o.obs||'';$('orcDesc').value=o.desc?fmtP(+o.desc):'';$('orcQ').value='';
+  $('orcRes').innerHTML='';renderOrcItens();setTimeout(()=>$('orcQ').focus(),60);}
+function renderOrcItens(){const o=S.orc;if(!o)return;
+  $('orcItens').innerHTML=o.itens.length?o.itens.map((i,n)=>`<div class="osrow" style="--ec:${i.t==='lente'?'#8B5CFF':i.t==='solar'?'var(--amber)':'var(--cyan)'};display:grid;grid-template-columns:1fr auto;gap:6px 10px">
+      <div><b>${escA(i.d)}</b><small>${escA(i.det||'')}${i.em?' · '+escA(i.em):''}</small></div>
+      <div style="text-align:right"><b>${brl(i.p*i.q)}</b>${i.q>1?`<small>${i.q} × ${brl(i.p)}</small>`:''}</div>
+      <div class="chips" style="grid-column:1/-1;gap:6px"><button class="chip" type="button" data-oq="${n}" data-d="-1" aria-label="Menos um">−</button><span class="tag t-mute" style="padding:6px 12px">${i.q}</span><button class="chip" type="button" data-oq="${n}" data-d="1" aria-label="Mais um">+</button><button class="chip" type="button" data-orm="${n}">Tirar</button></div></div>`).join('')
+    :'<p class="note">Busque acima e toque em “+ Pôr no orçamento”. Pode bipar a etiqueta da armação.</p>';
+  const sub=orcSub(o),tot=orcTotal(o);
+  $('orcTot').innerHTML=`<div class="kv"><span>Soma dos itens</span><b>${brl(sub)}</b>${+o.desc?`<span>Desconto</span><b>− ${brl(+o.desc)}</b>`:''}<span>Total</span><b style="font-size:22px;font-family:var(--display)">${brl(tot)}</b></div>`;
+  $('orcItens').querySelectorAll('[data-oq]').forEach(b=>b.onclick=()=>{const i=o.itens[+b.dataset.oq];i.q=Math.max(1,i.q+(+b.dataset.d));orcMudou();});
+  $('orcItens').querySelectorAll('[data-orm]').forEach(b=>b.onclick=()=>{o.itens.splice(+b.dataset.orm,1);orcMudou();});
+  const vazio=!o.itens.length;['orcZap','orcImp','orcVenda'].forEach(id=>$(id).disabled=vazio);}
+function orcMudou(){const o=S.orc;if(!o)return;o.alterado=Date.now();if(o.itens.length){S.orcs[o.id]=o;orcGrava(true);}renderOrcItens();if(S.tela==='prod')renderOrcs();}
+function orcBuscaUI(){const q=val('orcQ').trim();let L=orcBusca(q);const pinta=()=>{
+  $('orcRes').innerHTML=!q?'':L.length?L.slice(0,40).map((x,n)=>`<div class="pitem"><span class="k ${x.t==='armacao'?'f':x.t==='solar'?'s':''}">${escA(x.k)}</span><b>${escA(x.d)}</b><span class="pr">${brl(x.p)}${x.em?`<em>${escA(x.em)}</em>`:''}</span><small>${escA(x.det)}</small><button class="chip" type="button" data-oadd="${n}" style="grid-column:1/-1;justify-self:start;margin-top:6px">+ Pôr no orçamento</button></div>`).join('')
+    :'<p class="note">Procurando…</p>';
+  $('orcRes').querySelectorAll('[data-oadd]').forEach(b=>b.onclick=()=>{const x=L[+b.dataset.oadd];S.orc.itens.push({t:x.t,d:x.d,det:x.det,info:x.info||'',p:x.p,q:1,cod:x.cod||'',em:x.em||''});
+    $('orcQ').value='';$('orcRes').innerHTML='';orcMudou();$('orcQ').focus();});};
+  pinta();clearTimeout(SS.orcT);if(!q)return;
+  SS.orcT=setTimeout(async()=>{const C=await orcBuscaCat(q);if(val('orcQ').trim()!==q)return;L=L.concat(C);if(!L.length){$('orcRes').innerHTML='<p class="note">Nada encontrado. Confira o código ou apague uma palavra.</p>';return;}pinta();},220);}
+/* texto e página para o cliente */
+function orcTexto(o){const L=[`*Litz Armações · Orçamento ${o.num}*`];if(o.cli)L.push('Cliente: '+o.cli);L.push('');
+  o.itens.forEach(i=>L.push(`• ${i.d}${i.t==='lente'&&i.info?' · '+i.info:i.cod?' ('+i.cod+')':''}${i.q>1?' · '+i.q+' un.':''}: ${brl(i.p*i.q)}`));
+  L.push('');if(+o.desc)L.push(`Soma: ${brl(orcSub(o))}\nDesconto: − ${brl(+o.desc)}`);L.push(`*Total: ${brl(orcTotal(o))}*`);
+  if(o.obs)L.push('',o.obs);L.push('',`Válido até ${dataCurta(o.validade)}. Atendimento: ${o.por}.`);return L.join('\n');}
+function orcDocHTML(o){const e=escA;return `<!doctype html><html><head><meta charset="utf-8"><title>${e(o.num)}</title><style>body{font:14px -apple-system,Inter,Arial,sans-serif;color:#111;margin:28px}
+  h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:18px 0}td,th{padding:8px 6px;border-bottom:1px solid #ddd;text-align:left}td.v,th.v{text-align:right;white-space:nowrap}
+  .tot td{font-weight:700;font-size:17px;border:0}.top{display:flex;justify-content:space-between;align-items:center}.top img{height:44px}small{color:#666}</style></head><body>
+  <div class="top"><div><h1>Orçamento ${e(o.num)}</h1><small>${dataCurta(o.em)} · válido até ${dataCurta(o.validade)} · atendimento: ${e(o.por)}</small></div><img src="${LOGO}" alt="Litz"></div>
+  ${o.cli||o.tel?`<p><b>Cliente:</b> ${e(o.cli||'')}${o.tel?' · '+e(o.tel):''}</p>`:''}
+  <table><tr><th>Item</th><th class="v">Qtd.</th><th class="v">Valor</th></tr>${o.itens.map(i=>`<tr><td>${e(i.d)}${i.info?`<br><small>${e(i.info)}</small>`:''}</td><td class="v">${i.q}</td><td class="v">${brl(i.p*i.q)}</td></tr>`).join('')}
+  ${+o.desc?`<tr><td>Desconto</td><td></td><td class="v">− ${brl(+o.desc)}</td></tr>`:''}<tr class="tot"><td>Total</td><td></td><td class="v">${brl(orcTotal(o))}</td></tr></table>
+  ${o.obs?`<p>${e(o.obs)}</p>`:''}<p><small>Orçamento sem compromisso. Preços válidos até ${dataCurta(o.validade)}.</small></p></body></html>`;}
+function imprimeHTML(html){if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
+  let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
+  fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
+  fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;}
+function abreLink(url){if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'abrir',url}));return;}
+  const w=window.open(url,'_blank');if(!w)location.href=url;}
+function orcEnviaZap(){const o=S.orc;let d=String(o.tel||'').replace(/\D/g,'');if(d&&d.length<=11)d='55'+d;
+  if(window.NaveNuvem)NaveNuvem.evento('orcamento enviado',null,{num:o.num,total:orcTotal(o)},o.por);
+  abreLink(`https://wa.me/${d}?text=${encodeURIComponent(orcTexto(o))}`);}
+function orcVirarVenda(){const o=S.orc;const e=EQUIPE.find(x=>x[0]===o.porId)||null;
+  const vai=p=>{novaVenda(p);$('nome').value=o.cli||'';$('tel').value=o.tel||'';
+    const arm=o.itens.find(i=>i.cod&&i.t==='armacao');if(arm&&$('armCod1')){$('armCod1').value=arm.cod;armCodigo(1);}
+    status();};
+  escolher('Quem vai fazer a venda?','Escolha e digite o PIN. Cliente e armação do orçamento entram na venda; a lente você escolhe na venda.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',vai));}
+$('orcFazer').onclick=fazerOrcamento;
+$('orcQ').addEventListener('input',orcBuscaUI);
+['orcCli','orcTel','orcObs'].forEach(id=>$(id).addEventListener('input',()=>{if(!S.orc)return;S.orc[{orcCli:'cli',orcTel:'tel',orcObs:'obs'}[id]]=$(id).value;clearTimeout(S.orcT);S.orcT=setTimeout(orcMudou,500);}));
+$('orcDesc').addEventListener('input',()=>{if(!S.orc)return;S.orc.desc=num($('orcDesc').value);clearTimeout(S.orcT);S.orcT=setTimeout(orcMudou,400);});
+$('orcZap').onclick=orcEnviaZap;
+$('orcImp').onclick=()=>imprimeHTML(orcDocHTML(S.orc));
+$('orcVenda').onclick=orcVirarVenda;
+$('orcNovo').onclick=fazerOrcamento;
+$('orcSair').onclick=()=>{S.orc=null;abrirPasta('produtos');};
 /* ---------- consulta de produtos (nome ou código) ---------- */
 S.pt='todos';
 function itensProd(){
@@ -1437,12 +1557,44 @@ async function lerBarras(file){
       for(let i=0;i<w;i++){const o=(y*w+i)*4;px[i]=(img[o]*3+img[o+1]*6+img[o+2])/10;}
       const R=eanRuns(px);let r=eanDeRuns(R);if(!r)r=eanDeRuns(R.slice().reverse());if(r)return r;}}
   return null;}
-$('pBarFoto').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
-  $('pcount').textContent='Lendo o código de barras…';
-  let code=null;try{code=await lerBarras(f);}catch(_){}
-  if(!code){$('pcount').textContent='Não consegui ler. Tire a foto mais de perto, com o código reto e com luz, ou digite os números.';return;}
-  try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}
-  $('pq').value=code;buscaProd();prodSS(true);});
+function zxCarrega(){if(window.ZXing)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src='zxing.min.js';s.onload=()=>ok(!!window.ZXing);s.onerror=()=>ok(false);document.head.appendChild(s);});}
+/* ---------- LEITOR DE CÓDIGO DE BARRAS (etiqueta da armação) ----------
+   App Expo: câmera nativa do iPhone/iPad. Site (Safari): câmera ao vivo com o leitor ZXing embutido (precisa de https);
+   sem https, tira uma foto da etiqueta e lê a foto. Também funciona com leitor bluetooth (ele "digita" o código). */
+const BARRAS={alvo:null,leitor:null};
+const FORMATOS_BARRAS=()=>{const F=ZXing.BarcodeFormat;return [F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.CODE_93,F.ITF,F.CODABAR];};
+function leitorZX(){if(!window.ZXing)return null;if(!BARRAS.leitor){const h=new Map();h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,FORMATOS_BARRAS());h.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  BARRAS.leitor=new ZXing.BrowserMultiFormatReader(h,250);}return BARRAS.leitor;}
+window.naveBarras=function(txt){const t=String(txt||'').trim();fechaBarras();if(!t)return;const a=BARRAS.alvo;
+  try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}
+  if(a==='pq'){$('pq').value=t;buscaProd();prodSS(true);return;}
+  if(a==='sol'){$('solDesc').value=t;SS.solOk='';solBusca();return;}
+  if(a==='orc'){$('orcQ').value=t;orcBuscaUI();return;}
+  if(a&&$('armCod'+a)){if(S.armModo[a]!=='cat'){S.armModo[a]='cat';armModoUI(+a);}$('armCod'+a).value=t;armCodigo(+a);status();}};
+function fechaBarras(){const b=$('barrasBox');if(b)b.remove();try{BARRAS.leitor&&BARRAS.leitor.reset();}catch(e){}}
+async function lerBarrasCam(alvo){BARRAS.alvo=alvo;await zxCarrega();
+  if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'lerbarras'}));return;}
+  const aoVivo=window.isSecureContext&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&leitorZX();
+  const d=document.createElement('div');d.id='barrasBox';
+  d.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(0,4,14,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px';
+  d.innerHTML=(aoVivo?`<div style="position:relative;width:min(92vw,520px);aspect-ratio:4/3;border-radius:18px;overflow:hidden;border:1.5px solid rgba(80,160,255,.6);background:#000"><video id="barrasVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><i style="position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff4d6a;box-shadow:0 0 12px #ff4d6a"></i></div>
+      <p style="margin:0;color:#dff;font-size:17px;text-align:center">Aponte para o código de barras da etiqueta.<br><small style="opacity:.7">Deixe a linha vermelha atravessar as barras.</small></p>`
+     :`<p style="margin:0;color:#dff;font-size:17px;text-align:center;max-width:420px">Tire uma foto bem de perto do código de barras da etiqueta, com boa luz.</p>`)
+    +`<div class="chips" style="justify-content:center">${aoVivo?'':'<button class="chip on" type="button" id="barrasTira">📷 Tirar foto</button>'}<button class="chip" type="button" id="barrasSai">Cancelar</button></div><p class="note" id="barrasMsg" style="min-height:18px;text-align:center"></p>`;
+  document.body.appendChild(d);
+  $('barrasSai').onclick=fechaBarras;if($('barrasTira'))$('barrasTira').onclick=()=>$('barrasFoto').click();
+  if(aoVivo){leitorZX().decodeFromConstraints({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}},'barrasVid',(r)=>{if(r&&$('barrasBox'))naveBarras(r.getText());})
+    .catch(e=>{const m=$('barrasMsg');if(m)m.textContent='Não deu para abrir a câmera ao vivo. Tire uma foto da etiqueta ou digite o código.';
+      const sai=$('barrasSai');if(sai&&!$('barrasTira')){sai.insertAdjacentHTML('beforebegin','<button class="chip on" type="button" id="barrasTira">📷 Tirar foto</button>');$('barrasTira').onclick=()=>$('barrasFoto').click();}});}
+  else $('barrasFoto').click();
+}
+$('barrasFoto').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const m=$('barrasMsg');if(m)m.textContent='Lendo a foto…';
+  const url=URL.createObjectURL(f);
+  try{let t=null;const L=leitorZX();if(L){try{t=(await L.decodeFromImageUrl(url)).getText();}catch(_){}}if(!t)t=await lerBarras(f);if(!t)throw new Error('nada');naveBarras(t);}
+  catch(err){if(m)m.textContent='Não consegui ler o código nesta foto. Tente de novo mais perto e com luz, ou digite o código.';}
+  finally{URL.revokeObjectURL(url);}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-barras]');if(b)lerBarrasCam(b.dataset.barras);});
+
 document.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{S.pt=b.dataset.pt;document.querySelectorAll('[data-pt]').forEach(x=>x.classList.toggle('on',x===b));buscaProd();prodSS(true);});
 
 function conjHTML(n){
@@ -1983,6 +2135,7 @@ function nuvemRecebe(tipo,k,d){if(!d)return;S.nvAplicando=true;try{
     if(d.fila&&d.fila.length===EQUIPE.length)S.fila=d.fila;S.st=d.st||{};
     const vis=new Set(),log=[];for(const x of [...(d.log||[]),...S.log]){const c=x[0]+'|'+x[1]+'|'+x[2];if(!vis.has(c)){vis.add(c);log.push(x);}}
     S.log=log.sort((a,b)=>b[0]-a[0]).slice(0,400);NV.loja=JSON.stringify(nvLoja());if(S.tela==='fila')renderFila();}
+  else if(tipo==='estado'&&String(k).startsWith('orc:')){const id=String(k).slice(4);if(!(S.orc&&S.orc.id===id)){S.orcs[id]=d;orcGrava(false);if(S.tela==='prod')renderOrcs();}}
   else if(tipo==='estado'&&k==='prazos'){S.prazo=d;try{localStorage.setItem('nave-prazos-v1',JSON.stringify(d));}catch(_){}}
   grava();}catch(e){console.error('nuvem',e);}finally{S.nvAplicando=false;}}
 function avisoGrava(){let b=$('gravaErro');if(!b){b=document.createElement('div');b.id='gravaErro';b.className='grava-erro';document.body.appendChild(b);}
@@ -2748,7 +2901,7 @@ function renderMais(){
 function abrirPasta(t){
   S.aba=t;
   if(t==='inicio'){renderFila();show('fila');return}
-  if(t==='produtos'){show('prod');buscaProd();return}
+  if(t==='produtos'){show('prod');buscaProd();renderOrcs();return}
   if(t==='os'){show('os');renderOS();return}
   if(t==='clientes'){show('cli');renderCli();return}
   if(t==='mais'){show('mais');renderMais();return}
