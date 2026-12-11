@@ -71,8 +71,14 @@ for a, bb in [("'38 receitas vencendo'", "(GS.receitas_vencendo != null ? GS.rec
               ("['Atacado', 'Triagem CNPJ'", "['Atacado', (GS.cnpj ? GS.cnpj + ' CNPJ para triar' : 'Triagem CNPJ')")]:
     sc = troca(sc, a, bb, onde='Sede')
 D['script'] = sc
+# ---- Sede: a planta do Gemini (imagem do Synnuhê) com o bonequinho, no lugar do prédio isométrico ----
+db = D['body']; ia = db.index('<main'); ia = db.index('>', ia) + 1; iz = db.rindex('</main>')
+D['body'] = db[:ia] + '\n<div id="sedePlanta" data-keep="1" style="width: 100%"></div>\n' + db[iz:]
 # ---- motor: valores globais, redesenho e início depois da entrada ----
 resto = troca(resto, "try { vals = current.inst.renderVals(); }", "try { vals = current.inst.renderVals(); if (window.__gesGlobais) { var gg = window.__gesGlobais(current.name); for (var kk in gg) if (!(kk in vals)) vals[kk] = gg[kk]; } }", onde='motor')
+resto = troca(resto, "    patchChildren(el, v.children);\n  }", "    if (!('data-keep' in v.attrs)) patchChildren(el, v.children);\n  }", onde='motor')
+resto = troca(resto, "return el.nodeType === 1 && el.__tag === v.tag && !!el.__svg === !!v.svg;", "return el.nodeType === 1 && el.__tag === v.tag && !!el.__svg === !!v.svg && !!(el.__attrs && 'data-keep' in el.__attrs) === ('data-keep' in v.attrs);", onde='motor')
+resto = troca(resto, "    patchChildren(app, out);\n", "    patchChildren(app, out);\n    if (window.__gesDepois) try { window.__gesDepois(current.name); } catch (e) { console.error(e); }\n", onde='motor')
 resto = troca(resto, "  go(fromHash(), false);\n})();", "  window.__naveRender = render; window.__naveStart = function () { go(fromHash(), false); };\n})();", onde='motor')
 cab = cab.replace('<title>NAVE Gestão · protótipo navegável</title>', '<title>NAVE Gestão · Litz</title>\n<meta name="robots" content="noindex">')
 nuv = open(os.path.join(RAIZ, 'fonte', 'src', 'nave-nuvem.js'), encoding='utf8').read()
@@ -80,6 +86,11 @@ a = "guardarSessao(await auth('token?grant_type=password', { email: email, passw
 if a not in nuv: raise SystemExit('nave-nuvem.js mudou: conferir o login da gestão')
 nuv = nuv.replace(a, "guardarSessao(await auth('token?grant_type=password', { email: email, password: senha })); avisar();")
 ges = open(os.path.join(R, 'gestao.src.js'), encoding='utf8').read()
+import base64
+img = 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(RAIZ, 'gestao', 'sede-litz.webp'), 'rb').read()).decode()
+sede = open(os.path.join(R, 'sede.js'), encoding='utf8').read()
+if 'src="sede-litz.webp"' not in sede: raise SystemExit('sede.js: imagem')
+ges += '\n' + sede.replace('src="sede-litz.webp"', 'src="' + img + '"')
 saida = cab + json.dumps(S, ensure_ascii=False) + resto
 saida = saida.replace('</body>', '<script>\n' + nuv + '\n</script>\n<script>\n' + ges + '\n</script>\n</body>', 1)
 os.makedirs(os.path.join(RAIZ, 'gestao'), exist_ok=True)
