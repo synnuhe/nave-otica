@@ -1265,7 +1265,7 @@ function carrinho3(){const Q=S.qtd3||{},L=Object.entries(Q).filter(([k,q])=>q>0&
   carrinhoUI();status();}
 /* ---------- Histórico do SS Ótica (só consulta; nada é gravado lá) ---------- */
 const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0,atT:0,solT:0,solOk:''};
-async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(SS.cache.has(k))return SS.cache.get(k);
+async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(fn!=='ss_ficha_cliente'&&SS.cache.has(k))return SS.cache.get(k);
   if(!window.NaveNuvem||!NaveNuvem.api)return null;
   try{const r=await NaveNuvem.api('POST','rpc/'+fn,args);if(SS.cache.size>300)SS.cache.clear();SS.cache.set(k,r);return r;}catch(e){return null;}}
 const ssAno=t=>t?String(t).slice(0,4):'';
@@ -2537,6 +2537,19 @@ function ssCliLista(L){
     $('clilist').querySelectorAll('[data-ss]').forEach(b=>b.onclick=()=>fichaSS(+b.dataset.ss));
   },350);
 }
+async function ssDetVenda(n){const box=$('sv-'+n);if(!box)return;if(!box.hidden){box.hidden=true;return;}
+  box.hidden=false;box.innerHTML='<p class="note">Abrindo…</p>';const V=await ssRpc('ss_venda_detalhe',{p_num:n});
+  if(!V){box.innerHTML='<p class="note warn">Não consegui abrir agora. Confira a internet.</p>';return;}
+  const pg={};(V.pagamentos||[]).forEach(p=>{const k=p.forma||'—';pg[k]=pg[k]||{v:0,n:0};pg[k].v+=+p.valor||0;pg[k].n++;});
+  box.innerHTML=`<div class="kv" style="margin:4px 0 8px">${V.data?`<span>Data</span><b>${ssDia(V.data)}${V.hora?' às '+esc(V.hora):''}</b>`:''}${V.funcionaria?`<span>Vendedora</span><b>${esc(V.funcionaria)}</b>`:''}</div>
+   <table class="rxtab"><tr><th style="text-align:left">Produto</th><th>Qtd</th><th>Tabela</th><th>Pago</th></tr>${(V.itens||[]).map(i=>`<tr><td style="text-align:left">${esc(String(i.produto||'').replace(/\s*-\s*$/,''))}</td><td>${+i.qtd||1}</td><td>${i.unit>0?brl(+i.unit):''}</td><td>${i.total!=null?brl(+i.total):''}</td></tr>`).join('')}
+   <tr><th style="text-align:left" colspan="3">Total da venda</th><th>${V.valor>0?brl(+V.valor):''}</th></tr></table>
+   ${Object.keys(pg).length?`<p class="note" style="margin-top:6px">Pagamento: ${Object.entries(pg).map(([f,x])=>esc(f)+' '+brl(x.v)+(x.n>1?' em '+x.n+'x':'')).join(' · ')}</p>`:''}${V.obs?`<p class="note">Obs.: ${esc(V.obs)}</p>`:''}`;}
+async function ssDetOS(n){const box=$('so-'+n);if(!box)return;if(!box.hidden){box.hidden=true;return;}
+  box.hidden=false;box.innerHTML='<p class="note">Abrindo…</p>';const O=await ssRpc('ss_os_detalhe',{p_numero:n});
+  if(!O){box.innerHTML='<p class="note warn">Não consegui abrir agora. Confira a internet.</p>';return;}
+  const f=String(O.ficha||'').replace(/\f/g,'').replace(/Impresso em [^\n]*/,'').replace(/\n{3,}/g,'\n\n').trim();
+  box.innerHTML=`${f?`<pre style="white-space:pre-wrap;font-size:11.5px;line-height:1.35;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px;overflow-x:auto;margin:4px 0 8px">${esc(f)}</pre>`:'<p class="note">Esta OS não tem a ficha guardada.</p>'}`;}
 async function fichaSS(id){
   $('clilist').hidden=true;$('clid').hidden=false;$('clid').innerHTML='<p class="note">Abrindo a ficha…</p>';
   const F=await ssRpc('ss_ficha_cliente',{p_id:id});
@@ -2552,9 +2565,11 @@ async function fichaSS(id){
     <div class="kv"><span>Telefone</span><b>${esc((c.tels||[]).join(' · ')||'—')}</b><span>${c.tipo==='PJ'?'CNPJ':'CPF'}</span><b>${esc(c.doc||'—')}</b>${c.tipo==='PJ'&&c.nome!==nm?`<span>Razão social</span><b>${esc(c.nome)}</b>`:''}${c.nasc?`<span>Nascimento</span><b>${ssDia(c.nasc)}</b>`:''}<span>Cliente desde</span><b>${ssAno(c.cadastro)||'—'}</b><span>Compras</span><b>${c.n_vendas||0}${c.total_vendas>0?' · '+brl(+c.total_vendas):''}</b>${c.endereco?`<span>Endereço</span><b>${esc(c.endereco)}</b>`:''}</div>
     <button class="btn" type="button" id="cliVenda">Nova venda para ${c.tipo==='PJ'?'esta empresa':'este cliente'}</button></div>
    <div class="sec"><header><h2>${rec.length>1?'Receitas':'Receita'}</h2>${rec[0]&&rec[0].validade?`<span class="tag t-mute">${ssDia(rec[0].validade)}</span>`:''}</header>${rec.length?rec.map((r,k)=>(k?`<p class="note" style="margin-top:12px">Receita de ${ssDia(r.validade)}</p>`:'')+rx(r)).join(''):'<p class="note">Nenhuma receita no sistema antigo.</p>'}</div>
-   <div class="sec"><header><h2>Compras antigas</h2></header><div class="lista">${(F.vendas||[]).map(v=>`<div class="osrow" style="--ec:var(--mute,#888)"><div><b>SS-V ${v.num}</b><small>${ssDia(v.data)}${v.funcionaria?' · '+esc(v.funcionaria):''}${v.itens?' · '+esc(v.itens):''}</small></div><span class="r">${v.valor>0?brl(+v.valor):''}</span></div>`).join('')||'<p class="note">Nenhuma compra encontrada.</p>'}</div></div>
-   ${(F.os||[]).length?`<div class="sec"><header><h2>OS antigas</h2></header><div class="lista">${F.os.map(o=>`<div class="osrow" style="--ec:var(--mute,#888)"><div><b>SS-OS ${o.numero}</b><small>${esc(String(o.registro||'').slice(0,10))} · ${esc(o.status||'')}</small></div><span class="r"></span></div>`).join('')}</div></div>`:''}`;
+   <div class="sec"><header><h2>Compras antigas</h2></header><div class="lista">${(F.vendas||[]).map(v=>`<button class="osrow" type="button" data-sv="${v.num}" style="--ec:var(--mute,#888)"><div><b>SS-V ${v.num}</b><small>${ssDia(v.data)}${v.funcionaria?' · '+esc(v.funcionaria):''}${v.itens?' · '+esc(v.itens):''}</small></div><span class="r">${v.valor>0?brl(+v.valor):''} ›</span></button><div class="ssdet" id="sv-${v.num}" hidden></div>`).join('')||'<p class="note">Nenhuma compra encontrada.</p>'}</div></div>
+   ${(F.os||[]).length?`<div class="sec"><header><h2>OS antigas</h2></header><div class="lista">${F.os.map(o=>`<button class="osrow" type="button" data-so="${o.numero}" style="--ec:var(--mute,#888)"><div><b>SS-OS ${o.numero}</b><small>${esc(String(o.registro||'').slice(0,10))} · ${esc(o.status||'')}${o.laboratorio&&!/não informado/i.test(o.laboratorio)?' · '+esc(o.laboratorio):''}</small></div><span class="r">›</span></button><div class="ssdet" id="so-${o.numero}" hidden></div>`).join('')}</div></div>`:''}`;
   $('cliBack').onclick=renderCli;
+  $('clid').querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>ssDetVenda(+b.dataset.sv));
+  $('clid').querySelectorAll('[data-so]').forEach(b=>b.onclick=()=>ssDetOS(+b.dataset.so));
   $('cliVenda').onclick=()=>{const vai=e=>{novaVenda(e);$('nome').value=nm;$('tel').value=(c.tels||[])[0]||'';
       const d=String(c.doc||'').replace(/\D/g,'');if(d.length===14){S.canal='atacado';document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x.dataset.canal==='atacado'));}
       $('cpf').value=c.doc||'';if(d)ssLiga({ss_id:c.ss_id,nome:c.nome,fantasia:c.fantasia,tipo:c.tipo,n_vendas:c.n_vendas,cadastro:c.cadastro},d);ssCpf();status();render();};
