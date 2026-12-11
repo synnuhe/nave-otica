@@ -1510,7 +1510,7 @@ async function ssCpf(){
 async function ssAtacado(){
   const box=$('ssCli');
   if(!$('ssAtq')){box.hidden=false;box.innerHTML=`<div class="f"><label for="ssAtq">Clientes de atacado (CNPJ)</label><input class="in" id="ssAtq" autocomplete="off" placeholder="Nome da ótica, empresa ou CNPJ"></div><div class="lista" id="ssAtL" style="margin-top:0"><p class="note">Carregando…</p></div>`;
-    $('ssAtq').addEventListener('input',()=>{clearTimeout(SS.atT);SS.atT=setTimeout(ssAtacado,300);});}
+    $('ssAtq').addEventListener('input',()=>{clearTimeout(SS.atT);SS.atT=setTimeout(ssAtacado,220);});}
   const q=val('ssAtq').trim();const L=await ssRpc('ss_lista_atacado',{q});
   if(S.canal!=='atacado'||S.ssCli||!$('ssAtL')||val('ssAtq').trim()!==q)return;
   if(L==null){$('ssAtL').innerHTML='<p class="note warn">Sem internet para mostrar os clientes de atacado. Digite o CNPJ acima.</p>';return;}
@@ -1532,7 +1532,7 @@ function solBusca(){
     box.innerHTML=`<p class="note">${L.length===12?'Mais de 12':L.length} no catálogo. Toque no certo (ou continue escrevendo):</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-sref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`;
     box.querySelectorAll('[data-sref]').forEach(b=>b.onclick=()=>{const x=L.find(y=>y.ref===b.dataset.sref);if(!x)return;
       const t=armNome(x)+' · '+x.ref;$('solDesc').value=t;SS.solOk=t;if(x.preco>0)$('solPreco').value=fmtP(+x.preco);box.innerHTML='';status();render&&render();});
-  },350);
+  },220);
 }
 /* deixa a conexão pronta assim que começam a digitar o CPF (a busca sai mais rápida) */
 function ssQuente(){if(SS.quente||!window.NaveNuvem||!NaveNuvem.api)return;SS.quente=1;NaveNuvem.api('POST','rpc/ss_busca_clientes',{q:'0'}).catch(()=>{});setTimeout(()=>SS.quente=0,45000);}
@@ -1559,7 +1559,7 @@ function armCodigo(i){
     box.innerHTML=L.length?`<p class="note">${L.length===12?'Mais de 12 armações':L.length+(L.length===1?' armação':' armações')} com “${esc(raw)}”. Toque na certa:</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-ref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`
       :`<p class="note warn">Nada com “${esc(raw)}” no catálogo da loja. Confira o código ou digite marca, modelo e cor abaixo e o preço.</p>`;
     box.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{$('armCod'+i).value=b.dataset.ref;armCodigo(i);status();});
-  },350);
+  },220);
 }
 function armNome(x){let d=String(x.descricao||'').replace(/\s*-\s*\.?\s*$/,'').trim();const g=String(x.grife||'').trim();
   if(g&&!norm(d).includes(norm(g))&&!/^(armacao|oculos|injetado|acetato|metal)/i.test(norm(g)))d=/^(armacao|oculos|injetado|acetato)/i.test(norm(d))?g+' · '+d:d;return d||x.ref;}
@@ -2754,7 +2754,7 @@ function ssCliLista(L){
     $('clilist').insertAdjacentHTML('beforeend',novos.map(c=>`<button class="osrow" type="button" data-ss="${c.ss_id}" style="--ec:var(--violet,#8B5CFF)"><div><b>${esc(ssNomeCli(c))}</b> <span class="tag t-mute" style="padding:2px 8px">sistema antigo</span><small>${esc(c.tel||'sem telefone')} · ${c.n_vendas||0} ${c.n_vendas===1?'compra':'compras'}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r"></span></button>`).join(''));
     if(!L.length&&!novos.length)$('clilist').innerHTML='<p class="note">Nenhum cliente encontrado.</p>';
     $('clilist').querySelectorAll('[data-ss]').forEach(b=>b.onclick=()=>fichaSS(+b.dataset.ss));
-  },350);
+  },220);
 }
 async function ssDetVenda(n){const box=$('sv-'+n);if(!box)return;if(!box.hidden){box.hidden=true;return;}
   box.hidden=false;box.innerHTML='<p class="note">Abrindo…</p>';const V=await ssRpc('ss_venda_detalhe',{p_num:n});
