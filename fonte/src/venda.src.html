@@ -809,9 +809,13 @@ html,body{overflow-x:hidden;max-width:100%}
   <!-- CONSULTA DE PRODUTOS -->
   <section class="screen" id="s-prod" hidden>
     <h1>Consulta de produtos</h1>
-    <p class="sub">Busque pelo nome ou pelo código: lentes, armações e óculos de sol.</p>
+    <p class="sub">Busque pelo nome, pelo código ou bipe o código de barras: lentes, armações e óculos de sol.</p>
     <div style="display:grid;gap:12px;margin-top:16px">
-      <input class="in" id="pq" autocomplete="off" spellcheck="false" placeholder="Ex.: lifestyle 167, 010LT1425, EX1001, bolinha" style="font-family:var(--display);font-size:19px">
+      <div style="display:flex;gap:10px;align-items:center">
+        <input class="in" id="pq" autocomplete="off" spellcheck="false" placeholder="Ex.: lifestyle 167, evoke bomber, código de barras" style="font-family:var(--display);font-size:19px;flex:1">
+        <label class="chip qrbt" for="pBarFoto" style="white-space:nowrap;cursor:pointer">📷 Código de barras</label>
+        <input type="file" id="pBarFoto" accept="image/*" capture="environment" hidden>
+      </div>
       <div class="chips" role="group" aria-label="Tipo de produto" id="ptipo">
         <button class="chip on" type="button" data-pt="todos">Todos</button>
         <button class="chip" type="button" data-pt="lente">Lentes</button>
@@ -820,6 +824,7 @@ html,body{overflow-x:hidden;max-width:100%}
       </div>
       <div class="count" id="pcount"></div>
       <div class="res full" id="pres"></div>
+      <div class="res full" id="pres2"></div>
     </div>
   </section>
 
@@ -1264,7 +1269,7 @@ function carrinho3(){const Q=S.qtd3||{},L=Object.entries(Q).filter(([k,q])=>q>0&
   else{$('arm3').value='';$('armP3').value='';}
   carrinhoUI();status();}
 /* ---------- Histórico do SS Ótica (só consulta; nada é gravado lá) ---------- */
-const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0,atT:0,solT:0,solOk:''};
+const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0,atT:0,solT:0,solOk:'',prodT:0};
 async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(fn!=='ss_ficha_cliente'&&SS.cache.has(k))return SS.cache.get(k);
   if(!window.NaveNuvem||!NaveNuvem.api)return null;
   try{const r=await NaveNuvem.api('POST','rpc/'+fn,args);if(SS.cache.size>300)SS.cache.clear();SS.cache.set(k,r);return r;}catch(e){return null;}}
@@ -1353,7 +1358,7 @@ function armSSCard(i,x){const box=$('armInfo'+i);
 /* ---------- consulta de produtos (nome ou código) ---------- */
 S.pt='todos';
 function itensProd(){
-  const fr=FRAMES.map(f=>({tipo:f.tipo==='solar'?'solar':'armacao',titulo:`${f.marca} · ${f.modelo}`,det:`${f.cor} · código ${f.cod} · exemplo`,preco:f.preco,hay:norm([f.cod,f.marca,f.modelo,f.cor,f.tipo==='solar'?'solar oculos de sol':'armacao'].join(' '))}));
+  const fr=window.NaveNuvem?[]:FRAMES.map(f=>({tipo:f.tipo==='solar'?'solar':'armacao',titulo:`${f.marca} · ${f.modelo}`,det:`${f.cor} · código ${f.cod} · exemplo`,preco:f.preco,hay:norm([f.cod,f.marca,f.modelo,f.cor,f.tipo==='solar'?'solar oculos de sol':'armacao'].join(' '))}));
   const dots=Object.values(DOTS).map(d=>({tipo:'armacao',titulo:'Loja sem marca · '+d.nome,det:'Preço fixo da loja',preco:d.preco,hay:norm('loja sem marca bolinha armacao '+d.nome)}));
   return [...dots,...fr];
 }
@@ -1370,11 +1375,62 @@ function buscaProd(){
     L=itensProd().filter(i=>(S.pt==='todos'||i.tipo===S.pt)&&ns.every(t=>i.hay.includes(t))).concat(L);
   }
   const vazio=!q&&S.pt!=='armacao'&&S.pt!=='solar';
-  $('pcount').textContent=vazio?'Digite o nome ou o código. Para lentes, pode começar pelo fabricante: HO, PR, LI, ZE…':`${L.length} ${L.length===1?'resultado':'resultados'}${L.length>80?' · mostrando 80':''}`;
-  $('pres').innerHTML=L.slice(0,80).map(i=>`<div class="pitem"><span class="k ${i.tipo==='armacao'?'f':i.tipo==='solar'?'s':''}">${i.tipo==='lente'?i.k:i.tipo==='solar'?'SOL':'ARM'}</span><b>${i.titulo}</b><span class="pr">${brl(i.preco)}${i.em?`<em>${i.em}</em>`:''}</span><small>${i.det}</small></div>`).join('')||(vazio?'':'<p class="note">Nada encontrado. Confira o código ou apague uma palavra.</p>');
+  $('pcount').textContent=vazio||(!q&&window.NaveNuvem)?'Digite o nome ou o código, ou toque em 📷 para ler o código de barras. Para lentes, pode começar pelo fabricante: HO, PR, LI, ZE…':(!L.length&&window.NaveNuvem&&S.pt!=='lente')?'':`${L.length} ${L.length===1?'resultado':'resultados'}${L.length>80?' · mostrando 80':''}${window.NaveNuvem&&S.pt!=='lente'?' na NAVE':''}`;
+  $('pres').innerHTML=L.slice(0,80).map(i=>`<div class="pitem"><span class="k ${i.tipo==='armacao'?'f':i.tipo==='solar'?'s':''}">${i.tipo==='lente'?i.k:i.tipo==='solar'?'SOL':'ARM'}</span><b>${i.titulo}</b><span class="pr">${brl(i.preco)}${i.em?`<em>${i.em}</em>`:''}</span><small>${i.det}</small></div>`).join('')||(vazio||(window.NaveNuvem&&S.pt!=='lente')?'':'<p class="note">Nada encontrado. Confira o código ou apague uma palavra.</p>');
 }
 $('pq').addEventListener('input',buscaProd);
-document.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{S.pt=b.dataset.pt;document.querySelectorAll('[data-pt]').forEach(x=>x.classList.toggle('on',x===b));buscaProd();});
+$('pq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(SS.prodT);prodSS(true);}});
+/* catálogo da loja (SS Ótica) na consulta: armações, óculos de sol e outros, por nome, código ou código de barras */
+function prodSS(ja){
+  const q=val('pq').trim(),box=$('pres2');clearTimeout(SS.prodT);
+  if(S.pt==='lente'||!window.NaveNuvem||q.length<2){box.innerHTML='';return;}
+  box.innerHTML='<p class="note">Procurando no catálogo da loja…</p>';
+  SS.prodT=setTimeout(async()=>{
+    const L=await ssRpc('ss_busca_produtos',{q,p_tipo:S.pt==='todos'?'todos':S.pt});if(val('pq').trim()!==q)return;
+    if(L==null){box.innerHTML='<p class="note warn">Sem internet para buscar no catálogo da loja.</p>';return;}
+    const tag={armacao:['f','ARM'],solar:['s','SOL'],outro:['','ACE']};
+    box.innerHTML=L.length?`<div class="count">${L.length>=60?'Mais de 60':L.length} no catálogo da loja${L.length>=60?' · digite mais uma palavra para filtrar':''}</div>`+L.map(x=>{const t=tag[x.tipo]||tag.outro;
+      return `<div class="pitem"><span class="k ${t[0]}">${t[1]}</span><b>${esc(armNome({descricao:x.descricao,grife:x.marca,ref:x.ref}))}</b><span class="pr">${x.preco>0?brl(+x.preco):'—'}</span><small>código ${esc(x.ref)}${x.gtin?' · barras '+esc(x.gtin):''}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`}).join('')
+      :`<p class="note">Nada no catálogo da loja com “${esc(q)}”.</p>`;
+  },ja?0:220);
+}
+$('pq').addEventListener('input',()=>prodSS());
+/* leitor de código de barras pela foto (EAN-13/UPC), sem depender do navegador */
+const EAN_L=['3211','2221','2122','1411','1132','1231','1114','1312','1213','3112'],EAN_G=EAN_L.map(x=>x.split('').reverse().join('')),
+  EAN_P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+function eanDig(w){const t=w[0]+w[1]+w[2]+w[3];const n=w.map(x=>Math.max(1,Math.min(4,Math.round(x*7/t)))).join('');
+  let i=EAN_L.indexOf(n);if(i>=0)return['L',i];i=EAN_G.indexOf(n);if(i>=0)return['G',i];return null;}
+function eanRuns(px){/* px: brilho 0..255; devolve [cor,largura] com limiar local */
+  const n=px.length,out=[];let lo=255,hi=0;for(const v of px){if(v<lo)lo=v;if(v>hi)hi=v;}if(hi-lo<40)return out;
+  const th=(lo+hi)/2;let c=px[0]<th,len=0;for(const v of px){const b=v<th;if(b===c)len++;else{out.push([c,len]);c=b;len=1;}}out.push([c,len]);return out;}
+function eanDeRuns(R){
+  for(let s=0;s+59<=R.length;s++){if(!R[s][0])continue;const W=R.slice(s,s+59).map(r=>r[1]);const tot=W.reduce((a,b)=>a+b,0),m=tot/95;
+    if([0,1,2,27,28,29,30,31,56,57,58].some(k=>W[k]>m*1.9||W[k]<m*0.4))continue;
+    const q=W[0]+W[1]+W[2];if(s>0&&R[s-1][1]<q*1.2)continue;
+    let par='',ds=[],ok=true;
+    for(let d=0;d<6&&ok;d++){const r=eanDig(W.slice(3+d*4,7+d*4));if(!r){ok=false;break;}par+=r[0];ds.push(r[1]);}
+    for(let d=0;d<6&&ok;d++){const r=eanDig(W.slice(32+d*4,36+d*4));if(!r||r[0]!=='L'){ok=false;break;}ds.push(r[1]);}
+    if(!ok)continue;const f=EAN_P.indexOf(par);if(f<0)continue;const all=[f,...ds];
+    const sum=all.slice(0,12).reduce((a,v,i)=>a+v*(i%2?3:1),0);if((10-sum%10)%10!==all[12])continue;return all.join('');}
+  return null;}
+async function lerBarras(file){
+  if('BarcodeDetector' in window){try{const bm0=await createImageBitmap(file);const r=await new BarcodeDetector({formats:['ean_13','ean_8','upc_a','code_128']}).detect(bm0);if(r[0])return r[0].rawValue;}catch(_){}}
+  const bm=await createImageBitmap(file);
+  for(const rot of [0,90]){const W=1100,sc=W/(rot?bm.height:bm.width),w=W,h=Math.round((rot?bm.width:bm.height)*sc);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});
+    if(rot){x.translate(w,0);x.rotate(Math.PI/2);x.drawImage(bm,0,0,h,w);}else x.drawImage(bm,0,0,w,h);
+    const img=x.getImageData(0,0,w,h).data;
+    for(let k=0;k<60;k++){const y=Math.round(h*(0.2+0.6*((k*37)%60)/60));const px=new Array(w);
+      for(let i=0;i<w;i++){const o=(y*w+i)*4;px[i]=(img[o]*3+img[o+1]*6+img[o+2])/10;}
+      const R=eanRuns(px);let r=eanDeRuns(R);if(!r)r=eanDeRuns(R.slice().reverse());if(r)return r;}}
+  return null;}
+$('pBarFoto').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  $('pcount').textContent='Lendo o código de barras…';
+  let code=null;try{code=await lerBarras(f);}catch(_){}
+  if(!code){$('pcount').textContent='Não consegui ler. Tire a foto mais de perto, com o código reto e com luz, ou digite os números.';return;}
+  try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}
+  $('pq').value=code;buscaProd();prodSS(true);});
+document.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{S.pt=b.dataset.pt;document.querySelectorAll('[data-pt]').forEach(x=>x.classList.toggle('on',x===b));buscaProd();prodSS(true);});
 
 function conjHTML(n){
   const i=n+1;
