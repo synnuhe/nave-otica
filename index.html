@@ -1475,7 +1475,7 @@ function carrinho3(){const Q=S.qtd3||{},L=Object.entries(Q).filter(([k,q])=>q>0&
   else{$('arm3').value='';$('armP3').value='';}
   carrinhoUI();status();}
 /* ---------- Histórico do SS Ótica (só consulta; nada é gravado lá) ---------- */
-const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0};
+const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0,atT:0};
 async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(SS.cache.has(k))return SS.cache.get(k);
   if(!window.NaveNuvem||!NaveNuvem.api)return null;
   try{const r=await NaveNuvem.api('POST','rpc/'+fn,args);if(SS.cache.size>300)SS.cache.clear();SS.cache.set(k,r);return r;}catch(e){return null;}}
@@ -1484,8 +1484,9 @@ const ssDia=t=>t?String(t).slice(8,10)+'/'+String(t).slice(5,7)+'/'+String(t).sl
 const ssNomeCli=c=>c.tipo==='PJ'&&c.fantasia?c.fantasia:c.nome;
 async function ssCpf(){
   const box=$('ssCli');if(!box)return;const d=val('cpf').replace(/\D/g,'');
-  if(S.ssCli&&S.ssCli.doc!==d)S.ssCli=null;
+  if(S.ssCli&&S.ssCli.doc!==d&&!(S.ssCli.doc===''&&d===''))S.ssCli=null;
   if(S.ssCli){box.hidden=false;box.innerHTML=`<p class="note" style="color:var(--cyan)">✓ Cadastro antigo ligado · cliente desde ${esc(S.ssCli.desde||'—')} · ${S.ssCli.n||0} ${S.ssCli.n===1?'compra antiga':'compras antigas'}</p>`;return;}
+  if(S.canal==='atacado'&&d.length<11&&window.NaveNuvem){ssAtacado();return;}
   const ok=(d.length===11&&cpfOk(val('cpf')))||(d.length===14&&S.canal==='atacado');
   if(!ok||S.ssNao===d){box.hidden=true;box.innerHTML='';return;}
   const L=await ssRpc('ss_busca_clientes',{q:d});
@@ -1499,6 +1500,20 @@ async function ssCpf(){
     <div class="chips"><button class="chip on" type="button" id="ssUsar">Usar este cadastro</button><button class="chip" type="button" id="ssNao">Não é ${c.tipo==='PJ'?'esta empresa':'este cliente'}</button></div>`;
   $('ssUsar').onclick=()=>{ssLiga(c,d);if(!val('nome')||val('nome')!==ssNomeCli(c))$('nome').value=ssNomeCli(c);if(!val('tel')&&c.tel)$('tel').value=c.tel;ssCpf();status();};
   $('ssNao').onclick=()=>{S.ssNao=d;box.hidden=true;box.innerHTML='';};
+}
+async function ssAtacado(){
+  const box=$('ssCli');
+  if(!$('ssAtq')){box.hidden=false;box.innerHTML=`<div class="f"><label for="ssAtq">Clientes de atacado (CNPJ)</label><input class="in" id="ssAtq" autocomplete="off" placeholder="Nome da ótica, empresa ou CNPJ"></div><div class="lista" id="ssAtL" style="margin-top:0"><p class="note">Carregando…</p></div>`;
+    $('ssAtq').addEventListener('input',()=>{clearTimeout(SS.atT);SS.atT=setTimeout(ssAtacado,300);});}
+  const q=val('ssAtq').trim();const L=await ssRpc('ss_lista_atacado',{q});
+  if(S.canal!=='atacado'||S.ssCli||!$('ssAtL')||val('ssAtq').trim()!==q)return;
+  if(L==null){$('ssAtL').innerHTML='<p class="note warn">Sem internet para mostrar os clientes de atacado. Digite o CNPJ acima.</p>';return;}
+  $('ssAtL').innerHTML=L.slice(0,q?20:8).map(c=>`<button class="osrow" type="button" data-at="${c.ss_id}" style="--ec:var(--violet,#8B5CFF)"><div><b>${esc(ssNomeCli(c))}</b><small>${esc(c.doc||'sem CNPJ')}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r"></span></button>`).join('')
+    +(L.length?'':'<p class="note">Nenhum cliente de atacado com esse nome. Cliente novo? Preencha nome, telefone e CNPJ acima.</p>')
+    +(!q&&L.length>8?'<p class="note">Não achou? Digite o nome ou o CNPJ no campo acima da lista.</p>':'');
+  $('ssAtL').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{const c=L.find(x=>x.ss_id==b.dataset.at);if(!c)return;
+    const d=String(c.doc||'').replace(/\D/g,'');$('nome').value=ssNomeCli(c);if(c.tel)$('tel').value=c.tel;$('cpf').value=c.doc||'';
+    if(d)ssLiga(c,d);else S.ssCli={id:c.ss_id,doc:'',nome:ssNomeCli(c),n:c.n_vendas||0,desde:ssAno(c.cadastro)};ssCpf();status();});
 }
 function ssLiga(c,d){S.ssCli={id:c.ss_id,doc:d,nome:ssNomeCli(c),n:c.n_vendas||0,desde:ssAno(c.cadastro)};}
 function armCodigo(i){
