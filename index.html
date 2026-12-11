@@ -898,6 +898,7 @@ html,body{overflow-x:hidden;max-width:100%}
         <div class="f"><label for="tel">Telefone</label><input class="in" id="tel" inputmode="tel" placeholder="(00) 00000-0000"></div>
         <div class="f" id="w-doc"><label for="cpf" id="docLbl">CPF</label><input class="in" id="cpf" inputmode="numeric" placeholder="000.000.000-00"></div>
       </div>
+      <div id="ssCli" hidden style="display:grid;gap:8px"></div>
       <div class="chips" role="group" aria-label="Canal">
         <button class="chip on" type="button" data-canal="varejo">Varejo</button>
         <button class="chip" type="button" data-canal="atacado">Atacado</button>
@@ -1339,15 +1340,15 @@ $('pinBack').onclick=()=>show('fila');
 // snapshot de toda a venda (campos + estado) para salvar e retomar exatamente onde parou
 function snap(){const inputs={};document.querySelectorAll('#s-venda input').forEach(i=>{if(i.id)inputs[i.id]={v:i.value,d:i.disabled}});
   return {inputs,os:S.os,dona:S.dona,canal:S.canal,cats:[...S.cats],promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,desc:L.desc??null})),
-    armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},autoP:{...S.autoP},pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
+    armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},autoP:{...S.autoP},ssCli:S.ssCli||null,pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
 function restore(x,operador){
   S.os=x.os;S.dona=x.dona;S.pessoa=operador;S.canal=x.canal;S.cats=new Set(x.cats);S.promo=x.promo;
-  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.autoP=x.autoP;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
+  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.autoP=x.autoP;S.ssCli=x.ssCli||null;S.ssNao=null;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{const v=x.inputs[i.id];i.value=v?v.v:'';i.disabled=v?v.d:false});
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.toggle('on',S.cats.has(b.dataset.cat)));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal===S.canal));
   document.querySelectorAll('[data-sg]').forEach(b=>{const p=S.sinal[b.dataset.sg]==='+';b.textContent=p?'+':'−';b.classList.toggle('pos',p)});
-  [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)});$('feito').hidden=true;
+  [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)});$('feito').hidden=true;ssCpf();
   topo();show('venda');render();
 }
 const temVenda=()=>!!S.os&&!S.feito;
@@ -1410,8 +1411,9 @@ function novaVenda(e){
   {const nr=window.NaveNuvem?NaveNuvem.proximaOSReservada(e[3]):null; /* número único vindo do banco; sem reserva usa a sequência do aparelho */
    S.seq[e[0]]=nr?Math.max(nr,S.seq[e[0]]||0):(S.seq[e[0]]||0)+1;S.os='OS'+e[3]+String(nr||S.seq[e[0]]).padStart(4,'0');}
   // venda limpa
-  S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
+  S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.ssCli=null;S.ssNao=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
+  $('ssCli').hidden=true;$('ssCli').innerHTML='';
   [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)}); /* armação volta limpa: nenhuma bolinha marcada da venda anterior */
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('on'));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal==='varejo'));
@@ -1472,17 +1474,62 @@ function carrinho3(){const Q=S.qtd3||{},L=Object.entries(Q).filter(([k,q])=>q>0&
     $('arm3').value='Loja sem marca · '+L.map(([k,q])=>q+'× '+DOTS[k].nome.toLowerCase()).join(' + ');$('armP3').value=fmtP(Math.round(tot*100)/100);}
   else{$('arm3').value='';$('armP3').value='';}
   carrinhoUI();status();}
+/* ---------- Histórico do SS Ótica (só consulta; nada é gravado lá) ---------- */
+const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0};
+async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(SS.cache.has(k))return SS.cache.get(k);
+  if(!window.NaveNuvem||!NaveNuvem.api)return null;
+  try{const r=await NaveNuvem.api('POST','rpc/'+fn,args);if(SS.cache.size>300)SS.cache.clear();SS.cache.set(k,r);return r;}catch(e){return null;}}
+const ssAno=t=>t?String(t).slice(0,4):'';
+const ssDia=t=>t?String(t).slice(8,10)+'/'+String(t).slice(5,7)+'/'+String(t).slice(0,4):'—';
+const ssNomeCli=c=>c.tipo==='PJ'&&c.fantasia?c.fantasia:c.nome;
+async function ssCpf(){
+  const box=$('ssCli');if(!box)return;const d=val('cpf').replace(/\D/g,'');
+  if(S.ssCli&&S.ssCli.doc!==d)S.ssCli=null;
+  if(S.ssCli){box.hidden=false;box.innerHTML=`<p class="note" style="color:var(--cyan)">✓ Cadastro antigo ligado · cliente desde ${esc(S.ssCli.desde||'—')} · ${S.ssCli.n||0} ${S.ssCli.n===1?'compra antiga':'compras antigas'}</p>`;return;}
+  const ok=(d.length===11&&cpfOk(val('cpf')))||(d.length===14&&S.canal==='atacado');
+  if(!ok||S.ssNao===d){box.hidden=true;box.innerHTML='';return;}
+  const L=await ssRpc('ss_busca_clientes',{q:d});
+  if(val('cpf').replace(/\D/g,'')!==d||S.ssCli)return;
+  if(!L||!L.length){box.hidden=true;box.innerHTML='';return;}
+  const c=L[0];
+  box.hidden=false;
+  box.innerHTML=`<div class="fcard" style="border-color:var(--cyan)"><b>Já é cliente da Litz</b><span class="pr" style="font-size:13px">${c.cadastro?'desde '+ssAno(c.cadastro):''}</span>
+    <small style="font-size:14px;color:inherit"><b>${esc(ssNomeCli(c))}</b>${c.tipo==='PJ'&&c.fantasia&&c.nome!==c.fantasia?' · '+esc(c.nome):''}<br>${esc(c.tel||'sem telefone')}${c.nasc?' · nasc. '+ssDia(c.nasc):''}</small>
+    <small>${c.n_vendas||0} ${c.n_vendas===1?'compra':'compras'}${c.ultima_venda?' · última em '+ssDia(c.ultima_venda):''}${c.total_vendas>0?' ('+brl(+c.total_vendas)+')':''}</small></div>
+    <div class="chips"><button class="chip on" type="button" id="ssUsar">Usar este cadastro</button><button class="chip" type="button" id="ssNao">Não é ${c.tipo==='PJ'?'esta empresa':'este cliente'}</button></div>`;
+  $('ssUsar').onclick=()=>{ssLiga(c,d);if(!val('nome')||val('nome')!==ssNomeCli(c))$('nome').value=ssNomeCli(c);if(!val('tel')&&c.tel)$('tel').value=c.tel;ssCpf();status();};
+  $('ssNao').onclick=()=>{S.ssNao=d;box.hidden=true;box.innerHTML='';};
+}
+function ssLiga(c,d){S.ssCli={id:c.ss_id,doc:d,nome:ssNomeCli(c),n:c.n_vendas||0,desde:ssAno(c.cadastro)};}
 function armCodigo(i){
-  const c=val('armCod'+i).toUpperCase().replace(/\s+/g,''); const box=$('armInfo'+i);
-  if(!c){box.innerHTML='<p class="note">Tem código do catálogo? Digite aqui e o resto aparece sozinho. Sem código, é só escrever marca, modelo e cor abaixo e o preço.</p>';return;}
+  const raw=val('armCod'+i).trim(),c=raw.toUpperCase().replace(/\s+/g,''); const box=$('armInfo'+i);
+  clearTimeout(SS.armT[i]);
+  if(!c){box.innerHTML='<p class="note">Tem código da armação? Digite o código ou o modelo (ex.: bomber) e escolha na lista. Sem código, é só escrever marca, modelo e cor abaixo e o preço.</p>';return;}
   const f=FRAMES.find(x=>x.cod===c);
   if(f){box.innerHTML=`<div class="fcard"><b>${f.marca} · ${f.modelo}</b><span class="pr">${brl(f.preco)}</span><small>Cor: ${f.cor} · código ${f.cod} · (exemplo)</small></div>`;
     $('arm'+i).value=`${f.marca} ${f.modelo} · ${f.cor}`; if(S.autoP[i]!==f.cod){$('armP'+i).value=fmtP(f.preco);S.autoP[i]=f.cod;} return;}
-  const sug=FRAMES.filter(x=>x.cod.startsWith(c)).slice(0,5);
-  box.innerHTML=sug.length?`<div class="chips">${sug.map(x=>`<button class="chip" type="button" data-cod="${x.cod}" data-arm="${i}">${x.cod} · ${x.marca}</button>`).join('')}</div>`
-    :`<p class="note warn">Código ${c} não está no catálogo. Digite marca, modelo e cor abaixo e o preço.</p>`;
-  box.querySelectorAll('[data-cod]').forEach(b=>b.onclick=()=>{$('armCod'+i).value=b.dataset.cod;armCodigo(i);status();});
+  const ex=SS.arm.get(raw.toUpperCase()); if(ex){armSSCard(i,ex);return;}
+  if(!window.NaveNuvem){const sug=FRAMES.filter(x=>x.cod.startsWith(c)).slice(0,5);
+    box.innerHTML=sug.length?`<div class="chips">${sug.map(x=>`<button class="chip" type="button" data-cod="${x.cod}" data-arm="${i}">${x.cod} · ${x.marca}</button>`).join('')}</div>`
+      :`<p class="note warn">Código ${esc(c)} não está no catálogo. Digite marca, modelo e cor abaixo e o preço.</p>`;
+    box.querySelectorAll('[data-cod]').forEach(b=>b.onclick=()=>{$('armCod'+i).value=b.dataset.cod;armCodigo(i);status();});return;}
+  if(raw.length<2){box.innerHTML='<p class="note">Continue digitando…</p>';return;}
+  box.innerHTML='<p class="note">Procurando na loja…</p>';
+  SS.armT[i]=setTimeout(async()=>{
+    const L=await ssRpc('ss_busca_armacoes',{q:raw}); if(val('armCod'+i).trim()!==raw)return;
+    if(L==null){box.innerHTML='<p class="note warn">Sem internet para buscar no catálogo. Digite marca, modelo e cor abaixo e o preço.</p>';return;}
+    L.forEach(x=>SS.arm.set(String(x.ref).toUpperCase(),x));
+    const e=L.find(x=>String(x.ref).toUpperCase()===raw.toUpperCase()); if(e){armSSCard(i,e);status();return;}
+    box.innerHTML=L.length?`<p class="note">${L.length===12?'Mais de 12 armações':L.length+(L.length===1?' armação':' armações')} com “${esc(raw)}”. Toque na certa:</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-ref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`
+      :`<p class="note warn">Nada com “${esc(raw)}” no catálogo da loja. Confira o código ou digite marca, modelo e cor abaixo e o preço.</p>`;
+    box.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{$('armCod'+i).value=b.dataset.ref;armCodigo(i);status();});
+  },350);
 }
+function armNome(x){let d=String(x.descricao||'').replace(/\s*-\s*\.?\s*$/,'').trim();const g=String(x.grife||'').trim();
+  if(g&&!norm(d).includes(norm(g))&&!/^(armacao|oculos|injetado|acetato|metal)/i.test(norm(g)))d=/^(armacao|oculos|injetado|acetato)/i.test(norm(d))?g+' · '+d:d;return d||x.ref;}
+function armSSCard(i,x){const box=$('armInfo'+i);
+  box.innerHTML=`<div class="fcard"><b>${esc(armNome(x))}</b><span class="pr">${x.preco>0?brl(+x.preco):''}</span><small>código ${esc(x.ref)}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`;
+  $('arm'+i).value=armNome(x)+' · '+x.ref; if(S.autoP[i]!==x.ref){if(x.preco>0)$('armP'+i).value=fmtP(+x.preco);S.autoP[i]=x.ref;}}
 /* ---------- consulta de produtos (nome ou código) ---------- */
 S.pt='todos';
 function itensProd(){
@@ -1862,10 +1909,10 @@ let _autoG=0;function autoGrava(){clearTimeout(_autoG);_autoG=setTimeout(()=>{if
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#s-venda'))autoGrava();});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#s-venda'))autoGrava();});
 $('tel').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,11);e.target.value=d.length>6?`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`:d.length>2?`(${d.slice(0,2)}) ${d.slice(2)}`:d;});
-$('cpf').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,S.canal==='atacado'?14:11);e.target.value=d.length<=11?d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'):d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/,'$1.$2.$3/$4-$5');});
+$('cpf').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,S.canal==='atacado'?14:11);e.target.value=d.length<=11?d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'):d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/,'$1.$2.$3/$4-$5');ssCpf();});
 function cpfOk(v){const d=(v||'').replace(/\D/g,'');if(!d)return true;if(d.length===14)return S.canal==='atacado';if(d.length!==11||/^(\d)\1+$/.test(d))return false;
   const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);const r=s*10%11;return r===10?0:r;};return dv(9)===+d[9]&&dv(10)===+d[10];}
-document.querySelectorAll('[data-canal]').forEach(b=>b.onclick=()=>{S.canal=b.dataset.canal;if(S.canal==='varejo'&&$('cpf').value.replace(/\D/g,'').length>11){$('cpf').value='';}document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x===b));render();});
+document.querySelectorAll('[data-canal]').forEach(b=>b.onclick=()=>{S.canal=b.dataset.canal;if(S.canal==='varejo'&&$('cpf').value.replace(/\D/g,'').length>11){$('cpf').value='';}document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x===b));render();ssCpf();});
 document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const c=b.dataset.cat;S.cats.has(c)?S.cats.delete(c):S.cats.add(c);b.classList.toggle('on',S.cats.has(c));render();
   if(S.cats.has(c))setTimeout(()=>ir(c==='grau'?'arm1':c,true),60);});
 document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{S.pgMeio=b.dataset.pg;document.querySelectorAll('[data-pg]').forEach(x=>x.classList.toggle('on',x===b));status();});
@@ -2128,7 +2175,7 @@ function registraVenda(){setTimeout(grava,0);
     o.fichas.forEach((f,i)=>{f.sub=S.os+o.fab+cods[i];f.os=S.os;sub.push(f.sub);});});
   const fichasTodas=lista.flatMap(o=>o.fichas);
   const AV=planoCodigos().av;const avulsos=Object.entries(AV).map(([k,c])=>({cod:c,tipo:{sol:'Óculos de sol',armacoes:'Armação avulsa',acessorios:'Acessórios'}[k]}));
-  S.regs.unshift({os:S.os,sub,avulsos,cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf')},dona:S.dona[0],fin:S.pessoa[0],data:Date.now(),
+  S.regs.unshift({os:S.os,sub,avulsos,cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf'),ss:S.ssCli?S.ssCli.id:null},dona:S.dona[0],fin:S.pessoa[0],data:Date.now(),
     itens:(R.L||[]).filter(([k,v,t])=>v!==0||t==='h'||/^Armação/.test(String(k))).map(x=>{const y=[...x],k=String(y[0]),dsc={'Óculos de sol':val('solDesc'),'Armação avulsa':val('arm3'),'Acessórios':val('acDesc')}[k.replace(/<[^>]+>.*$/,'').trim()];if(dsc&&!y[2])y[0]=k.replace(/^([^<]+?)\s*(?=<|$)/,'$1 · '+esc(dsc));return y;}),bruto:R.bruto||0,desc:R.desc||0,promo:R.promo||0,total:R.tot||0,pags:S.pags.map(p=>({...p})),
     v:2,etapa:fichasTodas.length?0:4,fab:(lista[0]||{}).fab||null,dobro:lista.some(o=>o.dobro),grau:fichasTodas.length>0,rx:rxTxt,med,
     lente:S.lens[0].sel?`${S.lens[0].sel.produto} · ${S.lens[0].sel.material} · ${S.lens[0].sel.tratamento}${S.lens[0].sel.cod?' · cód. '+S.lens[0].sel.cod:''}`:'',
@@ -2655,8 +2702,47 @@ function renderCli(){
   $('clid').hidden=true;$('clilist').hidden=false;
   $('clilist').innerHTML=L.slice(0,50).map(c=>{const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);return `<button class="osrow" type="button" data-ck="${c.k}" style="--ec:var(--violet,#8B5CFF)"><div><b>${c.nome}</b>${c.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${c.tel||'sem telefone'} · ${c.regs.length} ${c.regs.length===1?'compra':'compras'} · última ${fmtData(Math.max(...c.regs.map(r=>r.data)))}</small></div><span class="r">${sd>0?`<em>deve ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nenhum cliente encontrado.</p>';
   $('clilist').querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>fichaCli(b.dataset.ck));
+  ssCliLista(L);
 }
 $('cliq').addEventListener('input',renderCli);
+function ssCliLista(L){
+  const q=val('cliq').trim(),qd=q.replace(/\D/g,'');clearTimeout(SS.cliT);
+  if(!window.NaveNuvem||(q.replace(/[\d\s().+-]/g,'').length<3&&qd.length<4))return;
+  if(!L.length)$('clilist').innerHTML='<p class="note">Procurando também no sistema antigo…</p>';
+  SS.cliT=setTimeout(async()=>{
+    const R=await ssRpc('ss_busca_clientes',{q});if(val('cliq').trim()!==q||$('clilist').hidden)return;
+    if(R==null){if(!L.length)$('clilist').innerHTML='<p class="note">Nenhum cliente na NAVE. Sem internet para buscar no sistema antigo.</p>';return;}
+    const ja=new Set(L.map(c=>(c.cpf||'').replace(/\D/g,'')).filter(Boolean));
+    const novos=R.filter(c=>!c.doc||!ja.has(String(c.doc).replace(/\D/g,'')));
+    if(!L.length)$('clilist').innerHTML='';
+    $('clilist').insertAdjacentHTML('beforeend',novos.map(c=>`<button class="osrow" type="button" data-ss="${c.ss_id}" style="--ec:var(--violet,#8B5CFF)"><div><b>${esc(ssNomeCli(c))}</b> <span class="tag t-mute" style="padding:2px 8px">sistema antigo</span><small>${esc(c.tel||'sem telefone')} · ${c.n_vendas||0} ${c.n_vendas===1?'compra':'compras'}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r"></span></button>`).join(''));
+    if(!L.length&&!novos.length)$('clilist').innerHTML='<p class="note">Nenhum cliente encontrado.</p>';
+    $('clilist').querySelectorAll('[data-ss]').forEach(b=>b.onclick=()=>fichaSS(+b.dataset.ss));
+  },350);
+}
+async function fichaSS(id){
+  $('clilist').hidden=true;$('clid').hidden=false;$('clid').innerHTML='<p class="note">Abrindo a ficha…</p>';
+  const F=await ssRpc('ss_ficha_cliente',{p_id:id});
+  if(!F){$('clid').innerHTML='<button class="link" type="button" id="cliBack" style="padding-left:0">‹ Voltar aos clientes</button><p class="note warn">Não consegui abrir a ficha agora. Confira a internet e tente de novo.</p>';$('cliBack').onclick=renderCli;return;}
+  const c=F.cliente,nm=ssNomeCli(c);
+  const nr=v=>v==null||v===''?'—':((+v>0?'+':'')+(+v).toFixed(2).replace('.',','));
+  const tem=P=>P&&['od','oe'].some(o=>P[o]&&(P[o].esf!=null||P[o].cil!=null));
+  const rx=r=>{const linhas=[];[['longe',''],['perto',' perto']].forEach(([k,lb])=>{const P=r[k];if(tem(P)||(k==='longe'&&!tem(r.perto)))['od','oe'].forEach(o=>{const x=(P||{})[o]||{};linhas.push(`<tr><th>${o.toUpperCase()}${lb}</th><td>${nr(x.esf)}</td><td>${nr(x.cil)}</td><td>${x.eixo!=null?Math.round(x.eixo)+'°':'—'}</td><td>${k==='longe'?nr(r.adicao):'—'}</td></tr>`)});});
+    return `<table class="rxtab"><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${linhas.join('')}</table>${r.medico?`<p class="note">Médico: ${esc(r.medico)}</p>`:''}`;};
+  const vistos=new Set(),rec=(F.receitas||[]).filter(r=>{const k=JSON.stringify([r.longe,r.perto,r.adicao]);if(vistos.has(k))return false;vistos.add(k);return tem(r.longe)||tem(r.perto);});
+  $('clid').innerHTML=`<button class="link" type="button" id="cliBack" style="padding-left:0">‹ Voltar aos clientes</button>
+   <div class="sec"><header><h2>${esc(nm)}</h2><span class="tag t-mute">sistema antigo</span></header>
+    <div class="kv"><span>Telefone</span><b>${esc((c.tels||[]).join(' · ')||'—')}</b><span>${c.tipo==='PJ'?'CNPJ':'CPF'}</span><b>${esc(c.doc||'—')}</b>${c.tipo==='PJ'&&c.nome!==nm?`<span>Razão social</span><b>${esc(c.nome)}</b>`:''}${c.nasc?`<span>Nascimento</span><b>${ssDia(c.nasc)}</b>`:''}<span>Cliente desde</span><b>${ssAno(c.cadastro)||'—'}</b><span>Compras</span><b>${c.n_vendas||0}${c.total_vendas>0?' · '+brl(+c.total_vendas):''}</b>${c.endereco?`<span>Endereço</span><b>${esc(c.endereco)}</b>`:''}</div>
+    <button class="btn" type="button" id="cliVenda">Nova venda para ${c.tipo==='PJ'?'esta empresa':'este cliente'}</button></div>
+   <div class="sec"><header><h2>${rec.length>1?'Receitas':'Receita'}</h2>${rec[0]&&rec[0].validade?`<span class="tag t-mute">${ssDia(rec[0].validade)}</span>`:''}</header>${rec.length?rec.map((r,k)=>(k?`<p class="note" style="margin-top:12px">Receita de ${ssDia(r.validade)}</p>`:'')+rx(r)).join(''):'<p class="note">Nenhuma receita no sistema antigo.</p>'}</div>
+   <div class="sec"><header><h2>Compras antigas</h2></header><div class="lista">${(F.vendas||[]).map(v=>`<div class="osrow" style="--ec:var(--mute,#888)"><div><b>SS-V ${v.num}</b><small>${ssDia(v.data)}${v.funcionaria?' · '+esc(v.funcionaria):''}${v.itens?' · '+esc(v.itens):''}</small></div><span class="r">${v.valor>0?brl(+v.valor):''}</span></div>`).join('')||'<p class="note">Nenhuma compra encontrada.</p>'}</div></div>
+   ${(F.os||[]).length?`<div class="sec"><header><h2>OS antigas</h2></header><div class="lista">${F.os.map(o=>`<div class="osrow" style="--ec:var(--mute,#888)"><div><b>SS-OS ${o.numero}</b><small>${esc(String(o.registro||'').slice(0,10))} · ${esc(o.status||'')}</small></div><span class="r"></span></div>`).join('')}</div></div>`:''}`;
+  $('cliBack').onclick=renderCli;
+  $('cliVenda').onclick=()=>{const vai=e=>{novaVenda(e);$('nome').value=nm;$('tel').value=(c.tels||[])[0]||'';
+      const d=String(c.doc||'').replace(/\D/g,'');if(d.length===14){S.canal='atacado';document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x.dataset.canal==='atacado'));}
+      $('cpf').value=c.doc||'';if(d)ssLiga({ss_id:c.ss_id,nome:c.nome,fantasia:c.fantasia,tipo:c.tipo,n_vendas:c.n_vendas,cadastro:c.cadastro},d);ssCpf();status();render();};
+    escolher('Quem vai atender?','Escolha e digite o PIN.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',vai));};
+}
 function fichaCli(k){
   const c=clientes().find(x=>x.k===k);if(!c)return;const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);
   $('clilist').hidden=true;$('clid').hidden=false;
