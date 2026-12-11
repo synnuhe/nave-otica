@@ -1553,8 +1553,8 @@ function armCodigo(i){
     box.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{$('armCod'+i).value=b.dataset.ref;armCodigo(i);status();});
   },220);
 }
-function armNome(x){let d=String(x.descricao||'').replace(/\s*-\s*\.?\s*$/,'').trim();const g=String(x.grife||'').trim();
-  if(g&&!norm(d).includes(norm(g))&&!/^(armacao|oculos|injetado|acetato|metal)/i.test(norm(g)))d=/^(armacao|oculos|injetado|acetato)/i.test(norm(d))?g+' · '+d:d;return d||x.ref;}
+function armNome(x){let d=String(x.descricao||'').replace(/\s*-\s*\.?\s*$/,'').replace(/^\d{8,}\s*/,'').replace(/\s+\d{10,}\s+/,' ').trim();const g=String(x.grife||'').trim();
+  if(g&&!/^(diversos|aces geral|acrilica|oculos prontos)$/i.test(norm(g))&&!norm(d).includes(norm(g)))d=g+' · '+d;return d||x.ref;}
 function armSSCard(i,x){const box=$('armInfo'+i);
   box.innerHTML=`<div class="fcard"><b>${esc(armNome(x))}</b><span class="pr">${x.preco>0?brl(+x.preco):''}</span><small>código ${esc(x.ref)}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`;
   $('arm'+i).value=armNome(x)+' · '+x.ref; if(S.autoP[i]!==x.ref){if(x.preco>0)$('armP'+i).value=fmtP(+x.preco);S.autoP[i]=x.ref;}}
