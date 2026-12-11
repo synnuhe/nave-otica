@@ -2543,11 +2543,15 @@ function ssCliLista(L){
 async function ssDetVenda(n){const box=$('sv-'+n);if(!box)return;if(!box.hidden){box.hidden=true;return;}
   box.hidden=false;box.innerHTML='<p class="note">Abrindo…</p>';const V=await ssRpc('ss_venda_detalhe',{p_num:n});
   if(!V){box.innerHTML='<p class="note warn">Não consegui abrir agora. Confira a internet.</p>';return;}
-  const pg={};(V.pagamentos||[]).forEach(p=>{const k=p.forma||'—';pg[k]=pg[k]||{v:0,n:0};pg[k].v+=+p.valor||0;pg[k].n++;});
+  /* agrupa as parcelas de um mesmo pagamento: sinal (adiantamento) e restante na venda/entrega ficam separados */
+  const pg={};(V.pagamentos||[]).forEach(p=>{const ad=/adiant/i.test(p.natureza||p.descricao||'');const k=(ad?'Sinal':'Pagamento')+'|'+(p.forma||'—')+'|'+(p.data||'');
+    const m=/Parcela\s*\d+\s*\/\s*(\d+)/i.exec(p.descricao||'');pg[k]=pg[k]||{v:0,c:0,n:0,ad,f:p.forma||'—',d:p.data||''};pg[k].v+=+p.valor||0;pg[k].c++;if(m)pg[k].n=Math.max(pg[k].n,+m[1]);});
+  Object.values(pg).forEach(x=>{if(!x.n)x.n=x.c;});
+  const nPg=Object.keys(pg).length;
   box.innerHTML=`<div class="kv" style="margin:4px 0 8px">${V.data?`<span>Data</span><b>${ssDia(V.data)}${V.hora?' às '+esc(V.hora):''}</b>`:''}${V.funcionaria?`<span>Vendedora</span><b>${esc(V.funcionaria)}</b>`:''}</div>
    <table class="rxtab"><tr><th style="text-align:left">Produto</th><th>Qtd</th><th>Tabela</th><th>Pago</th></tr>${(V.itens||[]).map(i=>`<tr><td style="text-align:left">${esc(String(i.produto||'').replace(/\s*-\s*$/,''))}</td><td>${+i.qtd||1}</td><td>${i.unit>0?brl(+i.unit):''}</td><td>${i.total!=null?brl(+i.total):''}</td></tr>`).join('')}
    <tr><th style="text-align:left" colspan="3">Total da venda</th><th>${V.valor>0?brl(+V.valor):''}</th></tr></table>
-   ${Object.keys(pg).length?`<p class="note" style="margin-top:6px">Pagamento: ${Object.entries(pg).map(([f,x])=>esc(f)+' '+brl(x.v)+(x.n>1?' em '+x.n+'x':'')).join(' · ')}</p>`:''}${V.obs?`<p class="note">Obs.: ${esc(V.obs)}</p>`:''}`;}
+   ${nPg?`<p class="note" style="margin-top:6px">${Object.values(pg).map(x=>(nPg>1||x.ad?(x.ad?'Sinal':'Restante')+(x.d?' ('+esc(x.d)+')':'')+': ':'Pagamento: ')+esc(x.f)+' '+brl(x.v)+(x.n>1?' em '+x.n+'x':'')).join('<br>')}</p>`:''}${V.obs?`<p class="note">Obs.: ${esc(V.obs)}</p>`:''}`;}
 async function ssDetOS(n){const box=$('so-'+n);if(!box)return;if(!box.hidden){box.hidden=true;return;}
   box.hidden=false;box.innerHTML='<p class="note">Abrindo…</p>';const O=await ssRpc('ss_os_detalhe',{p_numero:n});
   if(!O){box.innerHTML='<p class="note warn">Não consegui abrir agora. Confira a internet.</p>';return;}
