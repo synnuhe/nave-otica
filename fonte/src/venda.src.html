@@ -1033,6 +1033,9 @@ function tokens(q){return norm(q).split(/\s+/).filter(Boolean).map(t=>{if(ALIAS[
 
 /* ---------- estado ---------- */
 const EQUIPE=[['juliana','Juliana','1111','JU'],['glaucia','Glaucia','2222','GL'],['sandi','Sandi','3333','SA'],['nicole','Nicole','4444','NI'],['gabriele','Gabriele','5555','GA']];
+/* Gerência: [id, nome, PIN, prefixo da OS]. Venda feita só pela gerência = OSSY0001 / OSRU0001, sem comissão. */
+const GER={pai:['pai','Synnuhê (Pai)','9001','SY'],mae:['mae','Rúbia (Mãe)','9002','RU']};
+const ehGer=id=>!!(id&&GER[id]);
 const S={fila:EQUIPE.map(e=>e[0]),seq:{},salvas:{},dona:null,hist:[],pessoa:null,pinDe:null,pin:'',tela:'fila',canal:'varejo',cats:new Set(),
   promo:'nao',lens:[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}],armModo:{1:'cat',2:'cat',3:'cat'},dot:{},autoP:{},pags:[],pgMeio:'Pix',parc:1,sinal:{},feito:false,os:''};
 const $=id=>document.getElementById(id);
@@ -1047,7 +1050,7 @@ function show(t){if(t==='fila'||t==='pin'||t==='venda')S.opOS=null;S.tela=t;for(
 document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='inicio'){renderFila();show('fila');return}
   abrirPasta(t);if(t==='produtos')setTimeout(()=>$('pq').focus(),50);});
-const pessoa=id=>EQUIPE.find(e=>e[0]===id);
+const pessoa=id=>EQUIPE.find(e=>e[0]===id)||Object.values(GER).find(g=>g[0]===id)||[id,id||'—','',''];
 /* quem está atendendo agora (a venda aberta neste aparelho + as salvas) */
 function atendimentos(){const L=Object.values(S.salvas).map(v=>({id:v.dona[0],nome:v.dona[1],cli:v.cliente,os:v.os,fase:v.fase||'',t:v.t,ini:v.ini||v.t,salva:true}));
   if(temVenda())L.unshift({id:S.dona[0],nome:S.dona[1],cli:val('nome'),os:S.os,fase:faseAtual(),t:Date.now(),ini:S.ini||Date.now(),salva:false,valor:(S.res||{}).tot||0,op:S.pessoa&&S.pessoa[1]});return L;}
@@ -1178,7 +1181,7 @@ $('btOps').onclick=()=>folha('Esta venda','Trocar quem está no aparelho ou pass
   {html:`<div class="av">⇄</div><div><b>Trocar pessoa</b><small>A venda fica salva onde parou</small></div>`,on:()=>{fechaSheet();$('btTrocar').click();}},
   {html:`<div class="av" style="--c:#8B5CFF">→</div><div><b>Passar venda</b><small>Outra pessoa continua e finaliza</small></div>`,on:()=>{fechaSheet();$('btPassar').click();}}]);
 $('btPassar').onclick=()=>{if(!temVenda())return;
-  escolher('Passar esta venda','Para quem a venda vai? Ela aceita com o PIN dela e continua exatamente esta venda.',EQUIPE.filter(e=>e[0]!==S.pessoa[0]),q=>
+  escolher('Passar esta venda','Para quem a venda vai? A pessoa aceita com o PIN e continua exatamente esta venda. O crédito continua de quem começou.',EQUIPE.concat(Object.values(GER)).filter(e=>e[0]!==S.pessoa[0]),q=>
     pedirPin(q,'Pedido para '+q[1],`${S.pessoa[1]} está passando a venda de ${val('nome')||'cliente sem nome'} (${S.os}). Aceite com seu PIN`,q=>{
       S.hist.push(`${S.pessoa[1]} passou para ${q[1]}`);S.pessoa=q;topo();status();}));};
 function renderSalvas(){
@@ -1186,12 +1189,12 @@ function renderSalvas(){
 }
 
 function novaVenda(e){
-  const naVez=e[0]===vezDe();loga(e[0],naVez?'assumiu um cliente (na vez)':'assumiu um cliente fora da vez',naVez?'var(--cyan)':'var(--amber)');
+  const naVez=e[0]===vezDe();loga(e[0],ehGer(e[0])?'começou uma venda da gerência (sem comissão)':naVez?'assumiu um cliente (na vez)':'assumiu um cliente fora da vez',ehGer(e[0])?'var(--violet,#8B5CFF)':naVez?'var(--cyan)':'var(--amber)');
   delete S.st[e[0]];
   guardaAtual(); // se a pessoa já tinha uma venda aberta, ela fica salva
   S.ini=Date.now();
   S.dona=e;S.hist=[];
-  S.pessoa=e;S.fila=[...S.fila.filter(x=>x!==e[0]),e[0]];
+  S.pessoa=e;if(!ehGer(e[0]))S.fila=[...S.fila.filter(x=>x!==e[0]),e[0]];
   {const nr=window.NaveNuvem?NaveNuvem.proximaOSReservada(e[3]):null; /* número único vindo do banco; sem reserva usa a sequência do aparelho */
    S.seq[e[0]]=nr?Math.max(nr,S.seq[e[0]]||0):(S.seq[e[0]]||0)+1;S.os='OS'+e[3]+String(nr||S.seq[e[0]]).padStart(4,'0');}
   // venda limpa
@@ -1862,7 +1865,6 @@ renderFila();render();
 const ETAPAS=['Para enviar ao laboratório','No laboratório','Voltou: arrumar','Aguardando retirada','Entregue'];
 const ETCOR=['var(--amber)','var(--magenta)','var(--cyan)','var(--green)','var(--faint)'];
 const PASSOS_PAR=['Envelope','Laboratório','Voltou','Entregue'];
-const GER={pai:['pai','Synnuhê (Pai)','9001'],mae:['mae','Rúbia (Mãe)','9002']};
 S.regs=[];S.osEtapa=0;
 /* base de teste guardada no aparelho (some ao zerar) */
 const BASE='nave-base-v1';
@@ -1919,7 +1921,7 @@ try{if(localStorage.getItem('nave-nuvem-inicio')!==NUVEM_ID){const old=localStor
   localStorage.removeItem(BASE);localStorage.setItem('nave-nuvem-inicio',NUVEM_ID);}}catch(_){}
 carrega();S.regs.forEach(migra);
 S.regs.forEach(r=>{NV.os[r.os]=JSON.stringify(r);});NV.loja=JSON.stringify(nvLoja());
-if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]));NaveNuvem.iniciar({aoMudar:nuvemRecebe});let _nvP=false;NaveNuvem.aoStatus(st=>{if(st.pronto&&!_nvP){_nvP=true;nuvemEnvia();}});}S.minhas=false;S.ger=null;
+if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]).concat(Object.values(GER).map(g=>g[3])));NaveNuvem.iniciar({aoMudar:nuvemRecebe});let _nvP=false;NaveNuvem.aoStatus(st=>{if(st.pronto&&!_nvP){_nvP=true;nuvemEnvia();}});}S.minhas=false;S.ger=null;
 const fmtData=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const pagoDe=r=>r.pags.reduce((s,p)=>s+p.valor,0);
 const saldoDe=r=>Math.round((r.total-pagoDe(r))*100)/100;
@@ -1974,7 +1976,7 @@ function registraVenda(){setTimeout(grava,0);
     o.fichas.forEach((f,i)=>{f.sub=S.os+o.fab+cods[i];f.os=S.os;sub.push(f.sub);});});
   const fichasTodas=lista.flatMap(o=>o.fichas);
   const AV=planoCodigos().av;const avulsos=Object.entries(AV).map(([k,c])=>({cod:c,tipo:{sol:'Óculos de sol',armacoes:'Armação avulsa',acessorios:'Acessórios'}[k]}));
-  S.regs.unshift({os:S.os,sub,avulsos,cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf'),ss:S.ssCli?S.ssCli.id:null},dona:S.dona[0],fin:S.pessoa[0],data:Date.now(),
+  S.regs.unshift({os:S.os,sub,avulsos,cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf'),ss:S.ssCli?S.ssCli.id:null},dona:S.dona[0],fin:S.pessoa[0],comissao:!ehGer(S.dona[0]),data:Date.now(),
     itens:(R.L||[]).filter(([k,v,t])=>v!==0||t==='h'||/^Armação/.test(String(k))).map(x=>{const y=[...x],k=String(y[0]),dsc={'Óculos de sol':val('solDesc'),'Armação avulsa':val('arm3'),'Acessórios':val('acDesc')}[k.replace(/<[^>]+>.*$/,'').trim()];if(dsc&&!y[2])y[0]=k.replace(/^([^<]+?)\s*(?=<|$)/,'$1 · '+esc(dsc));return y;}),bruto:R.bruto||0,desc:R.desc||0,promo:R.promo||0,total:R.tot||0,pags:S.pags.map(p=>({...p})),
     v:2,etapa:fichasTodas.length?0:4,fab:(lista[0]||{}).fab||null,dobro:lista.some(o=>o.dobro),grau:fichasTodas.length>0,rx:rxTxt,med,
     lente:S.lens[0].sel?`${S.lens[0].sel.produto} · ${S.lens[0].sel.material} · ${S.lens[0].sel.tratamento}${S.lens[0].sel.cod?' · cód. '+S.lens[0].sel.cod:''}`:'',
@@ -2609,12 +2611,13 @@ function renderMais(){
   $('gerLock').hidden=!!S.ger;$('ger').hidden=!S.ger;$('gerTag').className='tag '+(S.ger?'t-green':'t-mute');$('gerTag').textContent=S.ger?S.ger[1]:'Bloqueado';
   if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
     <div id="gerCorpo">${S.gerAba==='vivo'?aoVivo():S.gerAba==='mes'?dashboard():S.gerAba==='prazos'?telaPrazos():osAtrasadas()}</div>
+    <button class="btn" type="button" id="gerVenda" style="margin-top:14px">Nova venda da gerência</button><p class="note">Venda feita só por ${S.ger[1].replace(/ \(.*\)/,'')}: fica no nome da gerência e não gera comissão.</p>
     <button class="link" type="button" id="gerSair">Sair da gerência</button>`;
     $('ger').querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>{S.gerAba=b.dataset.ga;renderMais();});
     $('ger').querySelectorAll('[data-osg]').forEach(b=>b.onclick=()=>{S.aba='os';abrirOS(b.dataset.osg);});
     if(S.gerAba==='prazos')ligaPrazos();
     clearInterval(S.gerT);S.gerT=setInterval(()=>{if(S.tela==='mais'&&S.ger&&S.gerAba==='vivo'&&$('gerCorpo'))$('gerCorpo').innerHTML=aoVivo();else if(S.tela!=='mais')clearInterval(S.gerT);},20000);}
-  if(S.ger)$('gerSair').onclick=()=>{S.ger=null;renderMais();};
+  if(S.ger){$('gerSair').onclick=()=>{S.ger=null;renderMais();};$('gerVenda').onclick=()=>{const g=S.ger;S.aba='inicio';novaVenda(g);};}
   const cnt=f=>LENTES.filter(o=>o.fab===f).length;
   $('cads').innerHTML=[
     ['Equipe e PINs',EQUIPE.map(e=>e[1]).join(', ')+' · gerência: Pai e Mãe','ok'],
