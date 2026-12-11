@@ -911,10 +911,11 @@ html,body{overflow-x:hidden;max-width:100%}
     <section class="sec avulsa" id="sec-sol" hidden>
       <header><h2>Óculos de sol</h2><span class="tag" id="st-sol"></span></header>
       <div class="g3p">
-        <div class="f"><label for="solDesc">Marca e modelo</label><input class="in" id="solDesc" autocomplete="off" placeholder="Ex.: Oakley Holbrook"></div>
+        <div class="f"><label for="solDesc">Marca e modelo</label><input class="in" id="solDesc" autocomplete="off" placeholder="Código ou modelo (ex.: bomber)"></div>
         <div class="f"><label for="solPreco">Preço</label><input class="in" id="solPreco" inputmode="numeric" data-money="1" placeholder="0,00"></div>
         <div class="f"><label for="solDescP">Preço com desconto</label><div class="dpc"><input data-money="1" class="in" id="solDescP" inputmode="numeric" placeholder="opcional"><span class="ou">ou</span><input class="in pc" id="pc-solDescP" inputmode="numeric" placeholder="%" data-pct-de="solPreco" data-pct-para="solDescP" aria-label="Desconto em porcentagem"></div><span class="note" id="solPct"></span></div>
       </div>
+      <div id="solInfo"></div>
     </section>
 
     <div id="avulsaArm"></div>
@@ -1409,6 +1410,7 @@ function novaVenda(e){
   S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.ssCli=null;S.ssNao=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
   $('ssCli').hidden=true;$('ssCli').innerHTML='';
+  $('solInfo').innerHTML='';SS.solOk='';
   [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)}); /* armação volta limpa: nenhuma bolinha marcada da venda anterior */
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('on'));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal==='varejo'));
@@ -1470,7 +1472,7 @@ function carrinho3(){const Q=S.qtd3||{},L=Object.entries(Q).filter(([k,q])=>q>0&
   else{$('arm3').value='';$('armP3').value='';}
   carrinhoUI();status();}
 /* ---------- Histórico do SS Ótica (só consulta; nada é gravado lá) ---------- */
-const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0,atT:0};
+const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0,atT:0,solT:0,solOk:''};
 async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(SS.cache.has(k))return SS.cache.get(k);
   if(!window.NaveNuvem||!NaveNuvem.api)return null;
   try{const r=await NaveNuvem.api('POST','rpc/'+fn,args);if(SS.cache.size>300)SS.cache.clear();SS.cache.set(k,r);return r;}catch(e){return null;}}
@@ -1509,6 +1511,19 @@ async function ssAtacado(){
   $('ssAtL').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{const c=L.find(x=>x.ss_id==b.dataset.at);if(!c)return;
     const d=String(c.doc||'').replace(/\D/g,'');$('nome').value=ssNomeCli(c);if(c.tel)$('tel').value=c.tel;$('cpf').value=c.doc||'';
     if(d)ssLiga(c,d);else S.ssCli={id:c.ss_id,doc:'',nome:ssNomeCli(c),n:c.n_vendas||0,desde:ssAno(c.cadastro)};ssCpf();status();});
+}
+/* Óculos de sol: busca no catálogo da loja ao digitar código ou modelo */
+function solBusca(){
+  const raw=val('solDesc').trim(),box=$('solInfo');clearTimeout(SS.solT);
+  if(!window.NaveNuvem||raw.length<3||SS.solOk===raw){box.innerHTML='';return;}
+  box.innerHTML='<p class="note">Procurando na loja…</p>';
+  SS.solT=setTimeout(async()=>{
+    const L=await ssRpc('ss_busca_armacoes',{q:raw});if(val('solDesc').trim()!==raw)return;
+    if(!L||!L.length){box.innerHTML=L?'<p class="note">Não achei no catálogo. Pode deixar escrito assim e pôr o preço.</p>':'';return;}
+    box.innerHTML=`<p class="note">${L.length===12?'Mais de 12':L.length} no catálogo. Toque no certo (ou continue escrevendo):</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-sref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`;
+    box.querySelectorAll('[data-sref]').forEach(b=>b.onclick=()=>{const x=L.find(y=>y.ref===b.dataset.sref);if(!x)return;
+      const t=armNome(x)+' · '+x.ref;$('solDesc').value=t;SS.solOk=t;if(x.preco>0)$('solPreco').value=fmtP(+x.preco);box.innerHTML='';status();render&&render();});
+  },350);
 }
 function ssLiga(c,d){S.ssCli={id:c.ss_id,doc:d,nome:ssNomeCli(c),n:c.n_vendas||0,desde:ssAno(c.cadastro)};}
 function armCodigo(i){
@@ -2714,6 +2729,7 @@ function renderCli(){
   ssCliLista(L);
 }
 $('cliq').addEventListener('input',renderCli);
+$('solDesc').addEventListener('input',solBusca);
 function ssCliLista(L){
   const q=val('cliq').trim(),qd=q.replace(/\D/g,'');clearTimeout(SS.cliT);
   if(!window.NaveNuvem||(q.replace(/[\d\s().+-]/g,'').length<3&&qd.length<4))return;
