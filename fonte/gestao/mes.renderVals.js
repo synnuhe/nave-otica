@@ -37,7 +37,7 @@
       topValor: (parcial ? 'Até hoje: ' : 'Total do mês: ') + fmt(liq),
       topComp: '· mesmo período do mês passado: ' + fmt(G.ant_liq) + ' · do ano passado: ' + fmt(G.anoant_liq),
       topPct: '(' + sg(p1) + ')',
-      fonte: 'Fonte: histórico do SS Ótica (até 10/12/2026). As vendas da NAVE entram a partir do lançamento oficial.',
+      fonte: 'Fonte: histórico do SS Ótica (até 10/12/2026), com o mesmo total do relatório do SS. ' + (+G.sem_total_n ? G.sem_total_n + ' vendas estão sem total no SS (' + fmt(G.sem_total_itens) + ' pela soma dos itens) e ficam de fora, como no SS. ' : '') + 'As vendas da NAVE entram a partir do lançamento oficial.',
       sinalTxt: 'Do recebido no período, ' + fmt(G.sinal_recebido) + ' foram sinais (adiantamentos). Por isso “vendido” e “recebido” não batem no mesmo mês: o sinal entra quando é pago e a venda fecha na entrega.',
       anosTit: cap(MES[mes - 1]) + ', de 2019 a ' + ano,
       parcialTxt: (parcial ? ano + ' é parcial (até ' + ate.slice(8, 10) + '/' + ate.slice(5, 7) + '). ' : '') + 'Vendas antigas aparecem como SS-V, sem mudar o número original.',
