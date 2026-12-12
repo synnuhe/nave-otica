@@ -699,6 +699,8 @@ html,body{overflow-x:hidden;max-width:100%}
 
 .alerta-par{display:grid;gap:6px;margin:0 0 12px;padding:14px 16px;border-radius:16px;border:1.5px solid #FF5A6E;background:rgba(255,90,110,.12);color:#FFD2D8;font-size:15px;line-height:1.4;animation:pulsaR 1.6s ease-in-out infinite}
 .alerta-par>b{color:#FF8A99;font-size:16.5px}
+mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:0 1px}
+.osrow .razao{display:block;margin-top:2px;font-size:13px;color:#C9D6EE;font-weight:600}
 .assfx.alertafx{border-color:rgba(255,90,110,.65);background:rgba(255,90,110,.1);color:#FFC2CB;box-shadow:0 0 14px rgba(255,90,110,.2)}.assfx.alertafx i{background:#FF5A6E;box-shadow:0 0 9px #FF5A6E}.assfx.alertafx b{color:#FFD2D8}
 .pvbox{margin:10px 0;padding:10px 14px;border-radius:14px;border:1px solid rgba(34,229,255,.4);background:rgba(34,229,255,.08)}.pvbox b{color:#7CF0FF}.pvbox small{display:block;opacity:.7;margin-top:2px}
 .alerta-par span b{color:#fff}
@@ -1532,6 +1534,15 @@ async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(fn!=='ss_ficha_
 const ssAno=t=>t?String(t).slice(0,4):'';
 const ssDia=t=>t?String(t).slice(8,10)+'/'+String(t).slice(5,7)+'/'+String(t).slice(0,4):'—';
 const ssNomeCli=c=>c.tipo==='PJ'&&c.fantasia?c.fantasia:c.nome;
+/* 12/12/2026: empresa aparece pelo nome fantasia E pela razão social, com o que foi digitado destacado
+   (ex.: digitou "Bonamigo" → "Otica Total" + "Razão social: Otica Bonamigo Ltda") */
+const semAc=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function destaca(t,q){t=String(t||'');const W=semAc(q).split(/\s+/).filter(w=>w.length>=2&&!/^\d+$/.test(w));if(!W.length)return esc(t);
+  const n=semAc(t);const marc=new Array(t.length).fill(false);
+  W.forEach(w=>{let i=n.indexOf(w);while(i>=0){for(let k=i;k<i+w.length;k++)marc[k]=true;i=n.indexOf(w,i+w.length);}});
+  let o='',dentro=false;for(let i=0;i<t.length;i++){if(marc[i]&&!dentro){o+='<mark class="hl">';dentro=true;}if(!marc[i]&&dentro){o+='</mark>';dentro=false;}o+=esc(t[i]);}return o+(dentro?'</mark>':'');}
+function ssNomesHTML(c,q){const f=ssNomeCli(c),r=c.nome&&c.tipo==='PJ'&&c.fantasia&&semAc(c.nome)!==semAc(c.fantasia)?c.nome:'';
+  return {tit:destaca(f,q),raz:r?`<span class="razao">Razão social: ${destaca(r,q)}</span>`:''};}
 async function ssCpf(){
   const box=$('ssCli');if(!box)return;const d=val('cpf').replace(/\D/g,'');
   if(S.ssCli&&S.ssCli.doc!==d&&!(S.ssCli.doc===''&&d===''))S.ssCli=null;
@@ -1559,7 +1570,7 @@ async function ssAtacado(){
   const q=val('ssAtq').trim();const L=await ssRpc('ss_lista_atacado',{q});
   if(S.canal!=='atacado'||S.ssCli||!$('ssAtL')||val('ssAtq').trim()!==q)return;
   if(L==null){$('ssAtL').innerHTML='<p class="note warn">Sem internet para mostrar os clientes de atacado. Digite o CNPJ acima.</p>';return;}
-  $('ssAtL').innerHTML=L.slice(0,q?20:8).map(c=>`<button class="osrow" type="button" data-at="${c.ss_id}" style="--ec:var(--violet,#8B5CFF)"><div><b>${esc(ssNomeCli(c))}</b><small>${esc(c.doc||'sem CNPJ')}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r"></span></button>`).join('')
+  $('ssAtL').innerHTML=L.slice(0,q?20:8).map(c=>{const N=ssNomesHTML(c,q);return `<button class="osrow" type="button" data-at="${c.ss_id}" style="--ec:var(--violet,#8B5CFF)"><div><b>${N.tit}</b>${N.raz}<small>${esc(c.doc||'sem CNPJ')}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r"></span></button>`;}).join('')
     +(L.length?'':'<p class="note">Nenhum cliente de atacado com esse nome. Cliente novo? Preencha nome, telefone e CNPJ acima.</p>')
     +(!q&&L.length>8?'<p class="note">Não achou? Digite o nome ou o CNPJ no campo acima da lista.</p>':'');
   $('ssAtL').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{const c=L.find(x=>x.ss_id==b.dataset.at);if(!c)return;
@@ -2988,7 +2999,7 @@ function ssCliLista(L){
     const ja=new Set(L.map(c=>(c.cpf||'').replace(/\D/g,'')).filter(Boolean));
     const novos=R.filter(c=>!c.doc||!ja.has(String(c.doc).replace(/\D/g,'')));
     if(!L.length)$('clilist').innerHTML='';
-    $('clilist').insertAdjacentHTML('beforeend',novos.map(c=>`<button class="osrow" type="button" data-ss="${c.ss_id}" style="--ec:var(--violet,#8B5CFF)"><div><b>${esc(ssNomeCli(c))}</b> <span class="tag t-mute" style="padding:2px 8px">sistema antigo</span><small>${esc(c.tel||'sem telefone')} · ${c.n_vendas||0} ${c.n_vendas===1?'compra':'compras'}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r"></span></button>`).join(''));
+    $('clilist').insertAdjacentHTML('beforeend',novos.map(c=>{const N=ssNomesHTML(c,q);return `<button class="osrow" type="button" data-ss="${c.ss_id}" style="--ec:var(--violet,#8B5CFF)"><div><b>${N.tit}</b> <span class="tag t-mute" style="padding:2px 8px">sistema antigo</span>${N.raz}<small>${esc(c.tel||'sem telefone')} · ${c.n_vendas||0} ${c.n_vendas===1?'compra':'compras'}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r"></span></button>`;}).join(''));
     if(!L.length&&!novos.length)$('clilist').innerHTML='<p class="note">Nenhum cliente encontrado.</p>';
     $('clilist').querySelectorAll('[data-ss]').forEach(b=>b.onclick=()=>fichaSS(+b.dataset.ss));
   },220);
