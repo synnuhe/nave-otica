@@ -699,6 +699,8 @@ html,body{overflow-x:hidden;max-width:100%}
 
 .alerta-par{display:grid;gap:6px;margin:0 0 12px;padding:14px 16px;border-radius:16px;border:1.5px solid #FF5A6E;background:rgba(255,90,110,.12);color:#FFD2D8;font-size:15px;line-height:1.4;animation:pulsaR 1.6s ease-in-out infinite}
 .alerta-par>b{color:#FF8A99;font-size:16.5px}
+.assfx.alertafx{border-color:rgba(255,90,110,.65);background:rgba(255,90,110,.1);color:#FFC2CB;box-shadow:0 0 14px rgba(255,90,110,.2)}.assfx.alertafx i{background:#FF5A6E;box-shadow:0 0 9px #FF5A6E}.assfx.alertafx b{color:#FFD2D8}
+.pvbox{margin:10px 0;padding:10px 14px;border-radius:14px;border:1px solid rgba(34,229,255,.4);background:rgba(34,229,255,.08)}.pvbox b{color:#7CF0FF}.pvbox small{display:block;opacity:.7;margin-top:2px}
 .alerta-par span b{color:#fff}
 @keyframes pulsaR{0%,100%{box-shadow:0 0 0 0 rgba(255,90,110,.0)}50%{box-shadow:0 0 0 6px rgba(255,90,110,.18)}}
 
@@ -2198,7 +2200,7 @@ $('copiaRx').onclick=()=>{['OD','OE'].forEach(o=>['esf','cil','eixo','add'].forE
 $('copiaMed').onclick=()=>{['dnpOd','dnpOe','pertoOd','pertoOe','altOd','altOe','h','v','dv','curv','panto','d','p'].forEach(k=>$(`m2-${k}`).value=val(`m1-${k}`));status();};
 $('fim').onclick=()=>{const {saldo}=totais();S.feito=true;registraVenda();loga(S.dona[0],`concluiu a venda de ${val('nome')||'cliente'} · ${brl(totais().tot)}`+(S.dona[0]!==S.pessoa[0]?' (finalizada por '+S.pessoa[1]+')':''),'var(--green)');const ajuda=S.dona[0]!==S.pessoa[0];const r0=S.regs[0]||{sub:[],avulsos:[]};
   const pg=S.pags.map(p=>`${p.meio}${p.meio==='Crédito'?' '+p.parc+'x':''} ${brl(p.valor)}`).join(' + ')||'sem entrada';
-  $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
+  $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>${(()=>{const pv=viaPrevisao(r0);return pv?`<div class="pvbox">📅 Previsão de entrega: <b>${fmtPv(pv)}</b><small>conta só dias úteis (sem sábado, domingo e feriado) + ${cfgPrazo().montagem||0} de montagem</small></div>`:'';})()}Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
     ${faltasOS(r0).length?`<div class="faltabox"><b>⚠ Faltam dados para o laboratório</b>${faltasOS(r0).map(x=>`<div><span>${x.sub}</span><em>${x.itens.join(' · ')}</em></div>`).join('')}<button type="button" class="chip on" id="feitoCompletar">Completar agora</button></div>`:''}
     <div class="chips" style="margin-top:12px">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button><button class="chip" type="button" id="feitoOS">Abrir a OS</button></div>`;status();
   const os=S.os;hstUI();$('feitoCompletar')&&($('feitoCompletar').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),80);});$('feitoFicha')&&($('feitoFicha').onclick=()=>imprimirFicha(os));$('feitoOS').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);};$('feitoVia').onclick=()=>imprimirVia(os);};
@@ -2479,6 +2481,18 @@ function acaoDe(r){const a=[];
 function temAss(r){return (r.fichas||[]).some(f=>{const A=f.ass||[],a=A[A.length-1];return a&&!a.tEnt;});}
 function pendencias(R=S.regs){return {ass:R.filter(temAss).length,enviar:R.filter(r=>r.etapa===0).length,lab:R.filter(r=>r.etapa===1).length,arrumar:R.filter(r=>r.etapa===2).length,
   retirada:R.filter(r=>r.etapa===3).length,avisar:R.filter(r=>r.etapa===3&&!r.avisado).length,nf:R.filter(r=>!r.nf).length};}
+/* ---------- Prazos, passo 3: OS em alerta (previsão vencida ou vencendo no próximo dia útil) ---------- */
+function proxUtil(d0){const d=new Date(d0);d.setHours(12,0,0,0);do{d.setDate(d.getDate()+1);}while(!diaConta(d,Object.assign({},cfgPrazo(),{conta:'uteis'})));return d;}
+function emAlerta(R=S.regs){const h=new Date();h.setHours(0,0,0,0);const lim=proxUtil(h);lim.setHours(23,59,59,999);const L=[];
+  R.forEach(r=>{if(!r.grau)return;(r.fichas||[]).forEach(f=>{if((f.st||0)>=3)return;const pv=prevFicha(r,f);if(!pv||pv>lim.getTime())return;
+    const atr=Math.round((h.getTime()-new Date(pv).setHours(0,0,0,0))/864e5);L.push({r,f,pv,atr});});});
+  return L.sort((a,b)=>a.pv-b.pv);}
+const fmtPv=t=>new Date(t).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');
+function rotAlerta(a){return a.atr>0?`venceu ${fmtPv(a.pv)} · ${a.atr} ${a.atr===1?'dia':'dias'} de atraso`:a.atr===0?'vence hoje':`vence ${fmtPv(a.pv)}`;}
+function verAlertas(){const A=emAlerta();if(!A.length){folha('Nenhuma OS em alerta','Todas as previsões de entrega estão em dia.',[]);return;}
+  folha(A.length+(A.length===1?' OS em alerta de prazo':' OS em alerta de prazo'),'Previsão de entrega vencida ou vencendo no próximo dia útil. Toque para abrir.',
+    A.slice(0,30).map(a=>({html:`<div class="av">${a.atr>0?'⏰':'⌛'}</div><div><b>${a.f.sub||a.r.os}</b><small>${escH(a.r.cli.nome||'')} · ${rotAlerta(a)} · ${['para enviar','no laboratório','voltou: arrumar'][a.f.st||0]||''}</small></div>`,on:()=>{fechaSheet();S.aba='os';abrirOS(a.r.os);}})));}
+const escH=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function atualizaPend(){
   const P=pendencias(),n=P.enviar+P.arrumar;
   const b=document.querySelector('.tabbar [data-tab="os"]');let bd=b.querySelector('.badge');
@@ -2486,7 +2500,9 @@ function atualizaPend(){
   bd.textContent=n>99?'99+':n;bd.hidden=!n;
   const box=$('pendBox');if(!box)return;
   const it=[['enviar',0,'para enviar ao laboratório','var(--amber)','enviar'],['lab',1,'no laboratório','var(--magenta)','no lab'],['arrumar',2,'voltaram: arrumar','var(--cyan)','arrumar'],['retirada',3,'aguardando retirada','var(--green)','retirada']];
-  box.innerHTML=`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>${P.ass?`<button class="assfx" type="button" data-pe="8"><i></i>🛠 <b>${P.ass}</b> ${P.ass===1?'OS em assistência':'OS em assistência'}<span>ver</span></button>`:''}`;
+  box.innerHTML=`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>${P.ass?`<button class="assfx" type="button" data-pe="8"><i></i>🛠 <b>${P.ass}</b> ${P.ass===1?'OS em assistência':'OS em assistência'}<span>ver</span></button>`:''}${(()=>{const A=emAlerta();if(!A.length)return '';const v=A.filter(a=>a.atr>0).length;
+    return `<button class="assfx alertafx" type="button" id="pendAlerta"><i></i>⏰ <b>${A.length}</b> ${A.length===1?'OS em alerta de prazo':'OS em alerta de prazo'}${v?` · ${v} ${v===1?'atrasada':'atrasadas'}`:''}<span>ver</span></button>`;})()}`;
+  $('pendAlerta')&&($('pendAlerta').onclick=verAlertas);
   box.querySelectorAll('[data-pe]').forEach(x=>x.onclick=()=>{S.osEtapa=+x.dataset.pe;S.osDona=null;abrirPasta('os');});
 }
 $('osq').addEventListener('input',renderOS);
@@ -3064,6 +3080,7 @@ function osAtrasadas(){
   const L=S.regs.filter(r=>r.grau&&r.etapa<4&&dias(r)>=(lim[r.etapa]||3)).sort((a,b)=>a.data-b.data);
   const P=pendencias();
   return `<div class="tiles"><div class="tile"><span>Para enviar ao laboratório</span><b>${P.enviar}</b></div><div class="tile"><span>No laboratório</span><b>${P.lab}</b></div><div class="tile"><span>Voltaram: arrumar</span><b>${P.arrumar}</b></div><div class="tile"><span>Aguardando retirada</span><b>${P.retirada}</b></div><div class="tile"><span>Notas a emitir</span><b>${P.nf}</b></div></div>
+  ${(()=>{const A=emAlerta();return `<div class="lbl">Previsão de entrega vencida ou vencendo (dias úteis)</div>${A.length?`<div class="lista">${A.map(a=>`<button class="osrow" type="button" data-osg="${a.r.os}" style="--ec:${a.atr>0?'#FF5A6E':'var(--amber)'}"><div><b>${a.f.sub||a.r.os}</b><small>${escH(a.r.cli.nome||'')} · ${rotAlerta(a)}</small></div><span class="r">${fmtPv(a.pv)}</span></button>`).join('')}</div>`:'<p class="note">Todas as previsões em dia.</p>'}`;})()}
   <div class="lbl">OS paradas há mais tempo do que deviam</div>
   ${L.length?`<div class="lista">${L.map(r=>`<button class="osrow" type="button" data-osg="${r.os}" style="--ec:${ETCOR[r.etapa]}"><div><b>${r.os}</b><small>${r.cli.nome} · ${ETAPAS[r.etapa]} · ${pessoa(r.dona)[1]}</small></div><span class="r">${dias(r)} dias</span></button>`).join('')}</div>`:'<p class="note">Nenhuma OS atrasada.</p>'}`;
 }
@@ -4814,9 +4831,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-desf]');if
 /* ======== PRAZOS DE ENTREGA (passo 1: modelo e tabela) ======== */
 const PRAZO_LABS=[['Prime',['Prime','Litz by Prime']],['Zeiss',['Zeiss']],['Haytek',['Haytek']],['Hoya',['Hoya']],['Essilor',['Essilor']],['Rodenstock',['Rodenstock']]];
 const PRAZO_BASE={tab:{Prime:[7,12],Zeiss:[7,12],Haytek:[7,10],Hoya:[10,20],Essilor:[10,15],Rodenstock:[10,15]},surf:15,
-  conta:'uteis',sabado:true,montagem:1,padrao:10,hist:[]};
+  conta:'uteis',sabado:false,montagem:1,padrao:10,hist:[],v:2};
 function cfgPrazo(){if(!S.prazo){let x=null;try{x=JSON.parse(localStorage.getItem('nave-prazos-v1')||'null');}catch(_){}
-  S.prazo=Object.assign(JSON.parse(JSON.stringify(PRAZO_BASE)),x||{});S.prazo.tab=Object.assign({},PRAZO_BASE.tab,(x&&x.tab)||{});}return S.prazo;}
+  S.prazo=Object.assign(JSON.parse(JSON.stringify(PRAZO_BASE)),x||{});S.prazo.tab=Object.assign({},PRAZO_BASE.tab,(x&&x.tab)||{});
+  /* 11/12/2026: o Synnuhê decidiu que sábado não conta; configurações antigas (sem v:2) passam para a regra nova */
+  if(!(S.prazo.v>=2)){S.prazo.sabado=false;S.prazo.conta='uteis';S.prazo.v=2;}}return S.prazo;}
 function gravaPrazo(){try{localStorage.setItem('nave-prazos-v1',JSON.stringify(S.prazo));}catch(_){}if(window.NaveNuvem&&!S.nvAplicando)NaveNuvem.salvarEstado('prazos',S.prazo,nvQuem());}
 /* feriados: nacionais + Curitiba (8/9) + móveis (Carnaval, Sexta-feira Santa, Corpus Christi) */
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
