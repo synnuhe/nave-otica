@@ -2278,19 +2278,19 @@ $('osq').addEventListener('input',renderOS);
 $('osBack').onclick=()=>{show('os');renderOS();};
 function zapMsg(r){const n=(r.cli.nome||'').split(/\s+/)[0];const sd=saldoDe(r);
   return `Olá, ${n}! Aqui é da Litz Armações. Seus óculos (OS ${r.os}) estão prontos para retirada.${sd>0?` Saldo a pagar na retirada: ${brl(sd)}.`:''} Esperamos por você!`;}
-/* quem está mexendo nas OS: nome + PIN ao abrir; vale enquanto ela estiver nas OS (some ao voltar ao Início ou após 5 min parada) */
-function opAtual(){if(S.ger)return [S.ger[0],S.ger[1].replace(/ \(.*\)/,'')];if(S.opOS&&Date.now()-S.opOS.t<3e5)return S.opOS.p;S.opOS=null;return null;}
+/* Regra do PIN (12/12/2026): olhar é livre; gravar pede o PIN só na hora de salvar, num quadrinho por cima da mesma tela.
+   A ação fica com quem digitou o PIN. Só a gerência (Synnuhê/Rúbia) fica conectada. */
+function opAtual(){if(S.ger)return [S.ger[0],S.ger[1].replace(/ \(.*\)/,'')];return null;}
+function porPin(tit,cb){const g=opAtual();if(g){cb(g);return;}
+  escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado com o seu nome.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN para salvar',cb));}
 document.addEventListener('pointerdown',e=>{if(S.opOS&&e.target.closest&&e.target.closest('#s-osd,#s-os,#sheet,#qrBox'))S.opOS.t=Date.now();},true);
-function abrirOS(os,quemJa){
-  if(quemJa)S.opOS={p:quemJa,t:Date.now()};
-  if(!opAtual()){const r0=S.regs.find(x=>x.os===os);if(!r0)return;
-    escolher('Quem está mexendo na OS '+os+'?','Toque no seu nome e digite o PIN. Tudo o que fizer nesta OS fica registrado com o seu nome.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',p=>{S.opOS={p,t:Date.now()};abrirOS(os);}));return;}
+function abrirOS(os){
   const r=S.regs.find(x=>x.os===os);if(!r)return;S.osAberta=os;S.acertoMeio=S.acertoMeio||'Pix';const op=opAtual();
   sinc(r);const sd=saldoDe(r),pago=pagoDe(r);
   const F=r.fichas||[],vol=F.filter(f=>f.st>=2).length;const FL=faltasOS(r);
   $('osd').innerHTML=`
   <div class="sec">
-    <button type="button" class="opchip" id="opTroca"><span class="av" style="--c:var(--cyan)">${op[1][0]}</span><span><small>Mexendo nesta OS</small><b>${op[1]}</b></span><em>trocar</em></button>
+    ${op?`<div class="opchip"><span class="av" style="--c:var(--cyan)">${op[1][0]}</span><span><small>Gerência</small><b>${op[1]}</b></span></div>`:`<div class="opchip"><span class="av" style="--c:var(--mute,#8a94a8)">👁</span><span><small>Consulta livre</small><b>O PIN é pedido só ao salvar</b></span></div>`}
     <header><h2 style="font-size:26px">${r.os}</h2><span class="tag" style="color:${ETCOR[r.etapa]};border-color:currentColor">${ETAPAS[r.etapa]}</span></header>
     ${(r.avulsos||[]).filter(a=>a.cod!==r.os).length?`<div class="chips">${(r.avulsos||[]).filter(a=>a.cod!==r.os).map(a=>`<span class="tag t-mute" title="${a.tipo}">${a.cod} · ${a.tipo}</span>`).join('')}</div>`:''}
     ${r.ex?'<p class="note">OS de exemplo, para ver como a tela funciona.</p>':''}
@@ -2331,8 +2331,7 @@ function abrirOS(os,quemJa){
   ${(r.fotos||[]).length?`<div class="sec"><header><h2>Fotos da armação no rosto</h2></header><div class="fotos">${r.fotos.map(u=>`<a class="ft" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Foto da armação no rosto"></a>`).join('')}</div></div>`:''}
   ${(r.eventos||[]).length?`<div class="sec"><header><h2>Histórico</h2></header><div class="kv hist">${r.eventos.map(([t,e])=>`<span>${new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span><b class="${corEv(e)}">${e}</b>`).join('')}</div></div>`:''}`;
   show('osd');ajustaPrev();grava();
-  const ev=t=>{(r.eventos=r.eventos||[]).push([Date.now(),t+' · '+op[1]]);};
-  $('opTroca').onclick=()=>{S.opOS=null;abrirOS(os);};
+  const ev=(t,p)=>{(r.eventos=r.eventos||[]).push([Date.now(),t+' · '+p[1]]);};
   $('osArr')&&($('osArr').onclick=()=>quem('Quem arrumou o pedido?',p=>{r.arrumado={t:Date.now(),por:p[0]};r.avisado=true;
     ev2(r,'Pedido arrumado por '+p[1]);ev2(r,'WhatsApp enviado ao cliente (automático)');sinc(r);grava();atualizaPend();abrirOS(os);
     folha('Cliente avisado ✓','Mensagem enviada no WhatsApp de '+(r.cli.nome||'cliente')+': “'+zapMsg(r)+'”',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);}));
@@ -2343,11 +2342,11 @@ function abrirOS(os,quemJa){
   $('acVal')&&$('acVal').addEventListener('input',()=>{S.acVal=$('acVal').value;acTxt();});acTxt();
   $('acMeio')&&$('acMeio').querySelectorAll('[data-am2]').forEach(b=>b.onclick=()=>{S.acertoMeio=b.dataset.am2;abrirOS(os);});
   $('acParc')&&$('acParc').querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>{S.acParc=+b.dataset.ap;abrirOS(os);});
-  $('acOk')&&($('acOk').onclick=()=>{const v=acV();if(!(v>0))return;const pc=S.acertoMeio==='Crédito'?(S.acParc||1):1;
-    r.pags.push({meio:S.acertoMeio,valor:v,parc:pc,t:Date.now(),por:op[0]});
-    ev('Recebido '+brl(v)+' no '+(S.acertoMeio==='Crédito'?'crédito em '+pc+'x':S.acertoMeio)+(saldoDe(r)>0.004?' · falta '+brl(saldoDe(r)):' · saldo quitado'));
-    S.acVal='';S.acParc=1;grava();abrirOS(os);});
-  $('nfOk')&&($('nfOk').onclick=()=>{r.nf=true;ev('Nota fiscal emitida');abrirOS(os);});
+  $('acOk')&&($('acOk').onclick=()=>{const v=acV();if(!(v>0))return;const pc=S.acertoMeio==='Crédito'?(S.acParc||1):1;porPin('Quem recebeu '+brl(v)+'?',p=>{
+    r.pags.push({meio:S.acertoMeio,valor:v,parc:pc,t:Date.now(),por:p[0]});
+    ev('Recebido '+brl(v)+' no '+(S.acertoMeio==='Crédito'?'crédito em '+pc+'x':S.acertoMeio)+(saldoDe(r)>0.004?' · falta '+brl(saldoDe(r)):' · saldo quitado'),p);
+    S.acVal='';S.acParc=1;grava();abrirOS(os);});});
+  $('nfOk')&&($('nfOk').onclick=()=>porPin('Quem emitiu a nota?',p=>{r.nf=true;ev('Nota fiscal emitida',p);abrirOS(os);}));
   $('fImp')&&($('fImp').onclick=()=>imprimirFicha(os));
   $('fVia')&&($('fVia').onclick=()=>imprimirVia(os));
   ligaEditor(r);
@@ -3102,19 +3101,19 @@ function editorFaltas(r){
   </div>`;}
 function ligaEditor(r){
   document.querySelectorAll('[data-edsg]').forEach(b=>b.onclick=()=>{const pos=b.textContent!=='+';b.textContent=pos?'+':'−';b.classList.toggle('pos',pos);});
-  const salvaUma=(k,blk)=>{const f=r.fichas[k];
+  const salvaUma=(k,blk,p)=>{const f=r.fichas[k];
     const g=id=>{const e=blk&&blk.querySelector('#'+CSS.escape(id));if(!e)return null;const v=e.value.trim();return v||(S.edRasc[r.os+'|'+id]||'').trim();};
     f.md=f.md||{};f.rx=f.rx||{};
     {const el=blk&&blk.querySelector('#'+CSS.escape(`ed${k}-nome`));const novo=el?el.value.trim().replace(/\s+/g,' '):'';
      if(el&&novo&&novo!==(f.cliente||'')){const velho=f.cliente||'';f.cliente=novo;
        (r.itens||[]).forEach(it=>{if(it[2]==='h'&&velho&&String(it[0]).includes(velho))it[0]=String(it[0]).split(velho).join(novo);});
-       (r.eventos=r.eventos||[]).push([Date.now(),`Nome do ${f.sub} corrigido: “${velho||'—'}” → “${novo}”`+(opAtual()?' · '+opAtual()[1]:'')]);}}
+       (r.eventos=r.eventos||[]).push([Date.now(),`Nome do ${f.sub} corrigido: “${velho||'—'}” → “${novo}”`+' · '+p[1]]);}}
     ['OD','OE'].forEach(o=>{const e=g(`ed${k}-${o}-esf`);if(e===null)return;f.rx[o]=f.rx[o]||{};
       const sg=(blk.querySelector(`[data-edsg="ed${k}-${o}-esf"]`)||{textContent:'−'}).textContent;f.rx[o].esf=e?sg+e:'';
       const c=g(`ed${k}-${o}-cil`);f.rx[o].cil=c?'−'+c:'';const x=g(`ed${k}-${o}-eixo`);f.rx[o].eixo=x?x.replace(/°/g,'')+'°':'';const a=g(`ed${k}-${o}-add`);f.rx[o].add=a?'+'+a:'';});
     ['dnpOd','dnpOe','pertoOd','pertoOe','altOd','altOe','h','v','d','p','dv','curv','panto'].forEach(key=>{const v=g(`ed${k}-${key}`);if(v!==null)f.md[key]=v;});
     if(k===0)r.rx=['OD','OE'].map(o=>f.rx[o]&&f.rx[o].esf?`${o} ${f.rx[o].esf}${f.rx[o].cil?' '+f.rx[o].cil:''}${f.rx[o].eixo?' × '+f.rx[o].eixo:''}${f.rx[o].add?' ad '+f.rx[o].add:''}`:'').filter(Boolean).join(' · ');
-    const resta=faltasFicha(f);(r.eventos=r.eventos||[]).push([Date.now(),'Dados da ficha '+f.sub+(resta.length?' salvos (ainda falta '+resta.join(', ')+')':' completados')+(opAtual()?' · '+opAtual()[1]:'')]);
+    const resta=faltasFicha(f);(r.eventos=r.eventos||[]).push([Date.now(),'Dados da ficha '+f.sub+(resta.length?' salvos (ainda falta '+resta.join(', ')+')':' completados')+' · '+p[1]]);
     Object.keys(S.edRasc).forEach(x=>{if(x.startsWith(r.os+'|ed'+k+'-'))delete S.edRasc[x];});
     return f.sub;};
   $('edAbre')&&($('edAbre').onclick=()=>{(S.edTodas=S.edTodas||{})[r.os]=true;abrirOS(r.os);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),60);});
@@ -3126,8 +3125,8 @@ function ligaEditor(r){
     const prox={html:'<div class="av">→</div><div><b>Completar a próxima: '+(FL[0]||{}).sub+'</b><small>'+((FL[0]||{}).itens||[]).join(' · ')+'</small></div>',on:()=>{fechaSheet();setTimeout(()=>{const e=$('edFaltas');if(e){e.scrollIntoView({behavior:'smooth',block:'start'});}},60);}};
     if(!FL.length)folha('✓ Todas as fichas completas','OS '+r.os+': '+salvas.join(', ')+' salva'+(salvas.length>1?'s':'')+'. Os dados já estão nas fichas de impressão.',[imp]);
     else folha(`Salvo, mas ainda falta${FL.length>1?'m':''} ${FL.length} ficha${FL.length>1?'s':''}`,`${salvas.join(', ')} salva${salvas.length>1?'s':''}. Ainda falta: `+FL.map(x=>x.sub+' ('+x.itens.join(', ')+')').join(' · ')+'. A OS continua com o aviso até completar todas.',[prox]);};
-  document.querySelectorAll('[data-edsalva]').forEach(b=>b.onclick=()=>{const k=+b.dataset.edsalva;conclui([salvaUma(k,b.closest('.edb'))]);});
-  document.querySelectorAll('[data-edtodas]').forEach(b=>b.onclick=()=>{const L=[];document.querySelectorAll('#edFaltas [data-edsalva]').forEach(x=>L.push(salvaUma(+x.dataset.edsalva,x.closest('.edb'))));conclui(L);});
+  document.querySelectorAll('[data-edsalva]').forEach(b=>b.onclick=()=>{const k=+b.dataset.edsalva,blk=b.closest('.edb');porPin('Quem está salvando a ficha?',p=>conclui([salvaUma(k,blk,p)]));});
+  document.querySelectorAll('[data-edtodas]').forEach(b=>b.onclick=()=>porPin('Quem está salvando as fichas?',p=>{const L=[];document.querySelectorAll('#edFaltas [data-edsalva]').forEach(x=>L.push(salvaUma(+x.dataset.edsalva,x.closest('.edb'),p)));conclui(L);}));
 }
 
 /* leitura da receita por IA também no "Completar dados" da OS */
@@ -4509,7 +4508,7 @@ function parHTML(r,f){const L=f.log||[],ult=L[L.length-1],fl=faltasFicha(f);
     <div class="trk">${PASSOS_PAR.map((t,i)=>`<span class="${i<=f.st?'ok':''}${i===f.st+1?' nx':''}"><i></i>${t}</span>`).join('')}</div><small>${txt}</small>${garH}${btnA}${dadosHTML(f.os?f:{...f,os:r.os})}</div>`;}
 /* quem está fazendo: nome + PIN (vale por 5 minutos para bipar vários) */
 function quem(tit,cb,reusar){if(reusar&&S.leitor&&Date.now()-S.leitorT<3e5){S.leitorT=Date.now();cb(S.leitor);return;}S.leitor=null;
-  if((S.tela==='osd'||S.tela==='os')&&opAtual()){const o=opAtual();S.leitor=o;S.leitorT=Date.now();cb(o);return;}
+  if(opAtual()){const o=opAtual();cb(o);return;}
   escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado quem fez.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',p=>{S.leitor=p;S.leitorT=Date.now();cb(p);}));}
 function lerQR(continua){quem('Quem está bipando?',p=>{
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'lerqr'}));return;}
