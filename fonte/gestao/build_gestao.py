@@ -71,9 +71,56 @@ for a, bb in [("'38 receitas vencendo'", "(GS.receitas_vencendo != null ? GS.rec
               ("['Atacado', 'Triagem CNPJ'", "['Atacado', (GS.cnpj ? GS.cnpj + ' CNPJ para triar' : 'Triagem CNPJ')")]:
     sc = troca(sc, a, bb, onde='Sede')
 D['script'] = sc
-# ---- Sede: a planta do Gemini (imagem do Synnuhê) com o bonequinho, no lugar do prédio isométrico ----
+# ---- Sede: prédio (do kit) + planta do Gemini, com botão Prédio | Planta ----
 db = D['body']; ia = db.index('<main'); ia = db.index('>', ia) + 1; iz = db.rindex('</main>')
-D['body'] = db[:ia] + '\n<div id="sedePlanta" data-keep="1" style="width: 100%"></div>\n' + db[iz:]
+D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{verPredio}}" style="{{tgP}}">🏢 Prédio</button><button type="button" onClick="{{verPlanta}}" style="{{tgL}}">🗺️ Planta da loja</button></div>\n'
+  + '<sc-if value="{{vistaPredio}}" hint-placeholder-val="{{ true }}">' + db[ia:iz] + '</sc-if>\n'
+  + '<sc-if value="{{vistaPlanta}}" hint-placeholder-val="{{ false }}"><div id="sedePlanta" data-keep="1" style="width: 100%"></div></sc-if>\n' + db[iz:])
+sc = D['script']
+sc = troca(sc, "    return Object.assign({}, C, { roomPolys,", """    const vista = s.vista || (function () { try { return localStorage.getItem('ges-vista') || 'predio'; } catch (e) { return 'predio'; } })();
+    const verV = (v) => () => { try { localStorage.setItem('ges-vista', v); } catch (e) {} this.setState({ vista: v }); };
+    const tg = (on) => 'min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; ' + (on ? 'border: 1px solid #22E5FF; background: rgba(34,229,255,.16); color: #EAF1FF; box-shadow: 0 0 18px rgba(34,229,255,.25)' : 'border: 1px solid rgba(120,170,255,.24); background: rgba(255,255,255,.045); color: #9DB0D0');
+    return Object.assign({}, C, { vistaPredio: vista !== 'planta', vistaPlanta: vista === 'planta', verPredio: verV('predio'), verPlanta: verV('planta'), tgP: tg(vista !== 'planta'), tgL: tg(vista === 'planta'), roomPolys,""", onde='Sede vista')
+# prédio noturno
+for a2, b2 in [("'#F6F9FA'", "'#13254D'"), ("'#DCE5E8'", "'#0D1B3D'"), ("'#EEF3F4'", "'#1B3263'"), ("'#D9E2E5'", "'#162A55'"), ("'#D5DEE1'", "'#2B4A86'"), ("'#C6D1D5'", "'#2B4A86'"),
+               ("'#6FA9A6'", "'#1FB6D9'"), ("'#5C9693'", "'#178CB0'"), ("'#7FB8B3'", "'#F2C230'"), ("'#6AA29D'", "'#C99A1C'"), ("'#4D8582'", "'#0F6E8C'"), ("'#1E3F3C'", "'#0A2A44'"),
+               ("'#2F5E5B'", "'#0F2E5C'"), ("'#244B48'", "'#0A2147'"), ("'#C9D1D4'", "'#0E1C3C'"), ("'#B3BCC0'", "'#1C3366'"), ("'#8E989D'", "'#08142E'"),
+               ("'#EEF2F3'", "'#13254D'"), ("'#DDE5E8'", "'#1B3263'"), ("'#E3EAED'", "'#1B3263'"), ("'#CBD6DA'", "'#0D1B3D'"),
+               ("fill: '#FFFFFF', stroke", "fill: '#1E386C', stroke"), ("box(x, y, 0, 90, 50, 38, '#FFFFFF'", "box(x, y, 0, 90, 50, 38, '#1E386C'"), ("'#FFFFFF', '#2B4A86');", "'#1E386C', '#2B4A86');"),
+               ("background: rgba(255,255,255,' + (sel ? '.98' : '.86') + '); border: ' + (sel ? '2px solid #FFD030' : '1px solid rgba(255,255,255,.9)') + '; box-shadow: 0 6px 14px rgba(11,46,43,.18)",
+                "background: rgba(6,16,40,' + (sel ? '.96' : '.84') + '); border: ' + (sel ? '2px solid #FFD030' : '1px solid rgba(34,229,255,.45)') + '; box-shadow: 0 0 16px rgba(34,229,255,.22), inset 0 0 12px rgba(34,229,255,.08)"),
+               ("'Financeiro.dc.html', '#0B2E2B'", "'Financeiro.dc.html', '#3DFF9A'"), ("'Acesso.dc.html', '#101418', 0]", "'Acesso.dc.html', '#B49BFF', 0]"), ("'Triagem.dc.html', '#101418', 0]", "'Triagem.dc.html', '#FFB020', 0]")]:
+    if a2 not in sc: raise SystemExit('[prédio] não achei ' + a2)
+    sc = sc.replace(a2, b2)
+D['script'] = sc
+
+# ---- tema NAVE: o mesmo visual do app das vendas (azul-noite, vidro, ciano, amarelo Litz) ----
+GL = 'rgba(255,255,255,.045)'; LN = 'rgba(120,170,255,.24)'; MU = '#9DB0D0'; INK = '#EAF1FF'; CY = '#22E5FF'
+MAPA = {'background': {'#FFFFFF': GL, '#FFF': GL, '#F8FAFB': GL, '#101418': 'rgba(34,229,255,.16)', '#ECEEF2': 'transparent', '#E6F5FB': 'rgba(34,229,255,.08)', '#E1F4FC': 'rgba(34,229,255,.08)',
+   '#EEF1F4': 'rgba(255,255,255,.06)', '#F4F6F8': 'rgba(255,255,255,.06)', '#E7ECEF': 'rgba(255,255,255,.06)', '#FFE58A': 'rgba(255,208,48,.16)', '#FFF3C4': 'rgba(255,208,48,.12)',
+   '#FDE6E6': 'rgba(255,84,112,.14)', '#00B0F0': CY, '#C9D1D8': 'rgba(157,176,208,.35)', '#9AA6B0': 'rgba(157,176,208,.45)', '#6B7782': 'rgba(157,176,208,.55)', '#1F262D': 'rgba(255,255,255,.08)', '#8FCCC5': 'rgba(7,20,49,.55)'},
+ 'color': {'#4A5560': MU, '#5B6670': MU, '#6B7782': MU, '#3B4650': MU, '#9AA6B0': MU, '#C9D1D8': MU, '#26313A': '#C9D6EE', '#101418': INK, '#0B2E2B': INK, '#2D4A47': MU, '#0F4F4A': CY,
+   '#00739E': CY, '#0088BB': CY, '#005A7D': CY, '#00A3DE': CY, '#00B0F0': CY, '#5A4500': '#FFD030', '#8E1F1F': '#FF8A9E'},
+ 'border': {'#E1E6EA': LN, '#D5DCE2': LN, '#EEF1F4': LN, '#DCE3E8': LN, '#C9DCE5': LN, '#D3E6EE': LN, '#C9D1D8': LN, '#B9D3DE': LN, '#B9C3CB': LN, '#8FD3EE': LN, '#3A444D': LN, '#101418': LN, '#00A3DE': CY, '#00B0F0': CY}}
+CRU = {'#E1F4FC': 'rgba(34,229,255,.12)', '#E6F5FB': 'rgba(34,229,255,.08)', '#FFF3C4': 'rgba(255,208,48,.14)', '#FFE58A': 'rgba(255,208,48,.18)', '#FDE6E6': 'rgba(255,84,112,.16)',
+       '#EEF1F4': 'rgba(255,255,255,.07)', '#F4F6F8': 'rgba(255,255,255,.06)', '#E7ECEF': 'rgba(255,255,255,.06)',
+       '#005A7D': CY, '#5A4500': '#FFD030', '#8E1F1F': '#FF8A9E', '#3B4650': MU, '#4A5560': MU, 'rgba(255,255,255,.86)': 'rgba(7,20,49,.82)'}
+def amarelo(t):  # texto escuro continua escuro em cima do amarelo
+    return re.sub(r'(["\'])([^"\'\n]*?background:\s*#FFD030[^"\'\n]*?)\1', lambda m: m.group(1) + m.group(2).replace('color: #101418', 'color: #04122B') + m.group(1), t)
+def tema(t):
+    t = amarelo(t)
+    def f(m):
+        prop = m.group(1); base = 'border' if prop.startswith('border') else ('background' if prop.startswith('background') else prop)
+        return m.group(0)[:m.start(2) - m.start(0)] + MAPA.get(base, {}).get(m.group(2).upper(), m.group(2))
+    t = re.sub(r'(background(?:-color)?|color|border(?:-top|-bottom|-left|-right)?)\s*:\s*(?:[^;"\'#{}]*?)(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3})\b', f, t)
+    for k0, v0 in CRU.items(): t = re.sub(re.escape(k0), v0, t, flags=re.I) if k0.startswith('#') else t.replace(k0, v0)
+    return t.replace('background: rgba(255,255,255,.7)', 'background: rgba(7,20,49,.75)').replace('background: rgba(255,255,255,.75)', 'background: rgba(7,20,49,.8)')
+FUNDO = ('html{background:#03060F}body{margin:0;color:#EAF1FF;background:radial-gradient(1100px 520px at 15% -8%,rgba(30,90,220,.40),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(34,229,255,.10),transparent 60%),linear-gradient(180deg,#03060F,#071431 900px,#050B1E);min-height:100vh}'
+         'body:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(70,130,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(70,130,255,.07) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:linear-gradient(#000,transparent 80%);mask-image:linear-gradient(#000,transparent 80%)}'
+         '#app{position:relative}button{color:#EAF1FF}input,textarea,select{color:#EAF1FF;background:rgba(255,255,255,.05)}::placeholder{color:#6C7FA3}')
+for k, v in S.items():
+    for c in ('body', 'css', 'script'): v[c] = tema(v[c])
+    v['css'] = v['css'].replace('body{margin:0;background:transparent}', FUNDO)
 # ---- motor: valores globais, redesenho e início depois da entrada ----
 resto = troca(resto, "try { vals = current.inst.renderVals(); }", "try { vals = current.inst.renderVals(); if (window.__gesGlobais) { var gg = window.__gesGlobais(current.name); for (var kk in gg) if (!(kk in vals)) vals[kk] = gg[kk]; } }", onde='motor')
 resto = troca(resto, "    patchChildren(el, v.children);\n  }", "    if (!('data-keep' in v.attrs)) patchChildren(el, v.children);\n  }", onde='motor')

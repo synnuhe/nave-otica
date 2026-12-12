@@ -132,24 +132,24 @@
   /* ---------- desenho ---------- */
   var CSS = '#sedePlanta{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}' +
     '@media(max-width:1000px){#sedePlanta{grid-template-columns:1fr}}' +
-    '#sedePlanta .pl{background:#F6F5F2;border:1px solid #E1E6EA;border-radius:28px;padding:18px;min-width:0}' +
+    '#sedePlanta{color:#EAF1FF}#sedePlanta .pl{background:rgba(255,255,255,.045);border:1px solid rgba(120,170,255,.24);border-radius:28px;padding:18px;min-width:0}' +
     '#sdRola{overflow-x:auto;border-radius:18px}#sdMapa{position:relative;min-width:820px;aspect-ratio:' + W + '/' + H + '}' +
-    '#sdMapa img{position:absolute;inset:0;width:100%;height:100%;border-radius:18px;user-select:none;-webkit-user-drag:none}' +
+    '#sdMapa img{position:absolute;inset:0;width:100%;height:100%;border-radius:18px;box-shadow:0 0 0 1px rgba(120,170,255,.24),0 20px 60px rgba(0,0,0,.45);user-select:none;-webkit-user-drag:none}' +
     '#sdMapa svg{position:absolute;inset:0;width:100%;height:100%}' +
     '#sdMapa .hit{fill:rgba(255,208,48,0);stroke:transparent;stroke-width:3;cursor:pointer;transition:fill .15s}' +
     '#sdMapa .hit:hover,#sdMapa .hit.sel{fill:rgba(255,208,48,.16);stroke:#FFD030}' +
-    '#sdMapa .rot{position:absolute;transform:translate(-50%,0);background:rgba(16,20,24,.86);color:#fff;border:0;border-radius:12px;padding:5px 10px;font:700 12px Inter,sans-serif;white-space:nowrap;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.25;box-shadow:0 4px 14px rgba(0,0,0,.25)}' +
+    '#sdMapa .rot{position:absolute;transform:translate(-50%,0);background:rgba(4,12,32,.86);border:1px solid rgba(34,229,255,.35) !important;color:#fff;border:0;border-radius:12px;padding:5px 10px;font:700 12px Inter,sans-serif;white-space:nowrap;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.25;box-shadow:0 4px 14px rgba(0,0,0,.25)}' +
     '#sdMapa .rot small{font-weight:600;font-size:10.5px;color:#FFD030}#sdMapa .rot.sel{background:#FFD030;color:#101418}#sdMapa .rot.sel small{color:#101418}' +
     '#sdBoneco .pe{transform-box:fill-box;transform-origin:50% 0}#sdBoneco.anda .pa{animation:sdP .32s infinite alternate}#sdBoneco.anda .pb{animation:sdP .32s infinite alternate-reverse}' +
     '#sdBoneco.anda .cp{animation:sdC .32s infinite alternate}@keyframes sdP{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}@keyframes sdC{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}' +
-    '#sedePlanta .pn{background:#fff;border:1px solid #E1E6EA;border-radius:28px;padding:22px;position:sticky;top:16px}' +
-    '#sedePlanta .pn h3{margin:4px 0 2px;font-size:22px;font-weight:800}#sedePlanta .mono{font:12px "JetBrains Mono",monospace;letter-spacing:2px;color:#00739E}' +
-    '#sedePlanta .fn{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid #D5DCE2;background:#fff;font:600 14px Inter,sans-serif;cursor:pointer}' +
-    '#sedePlanta .fn:hover{border-color:#00A3DE;background:#E6F5FB}#sedePlanta .resp{margin-top:8px;padding:12px 14px;border-radius:14px;background:#101418;color:#fff;font-size:14px;line-height:1.5}' +
-    '#sedePlanta .pp{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #EEF1F4}#sedePlanta .av{width:34px;height:34px;border-radius:50%;background:#101418;color:#FFD030;display:flex;align-items:center;justify-content:center;font:800 12px Inter,sans-serif;flex:none}' +
-    '#sedePlanta .ir{display:inline-flex;margin-top:14px;min-height:44px;align-items:center;padding:0 16px;border-radius:14px;background:#101418;color:#fff;text-decoration:none;font-weight:700}' +
-    '#sedePlanta .gr{margin-top:14px;display:grid;gap:10px}#sedePlanta .gr b{font:12px "JetBrains Mono",monospace;letter-spacing:2px;color:#4A5560}#sedePlanta .chs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}' +
-    '#sedePlanta .ch{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #D5DCE2;background:#fff;font:700 14px Inter,sans-serif;cursor:pointer}#sedePlanta .ch.on{background:#101418;color:#fff;border-color:#101418}';
+    '#sedePlanta .pn{background:rgba(255,255,255,.045);border:1px solid rgba(120,170,255,.24);backdrop-filter:blur(8px);border-radius:28px;padding:22px;position:sticky;top:16px}' +
+    '#sedePlanta .pn h3{margin:4px 0 2px;font-size:22px;font-weight:800}#sedePlanta .mono{font:12px "JetBrains Mono",monospace;letter-spacing:2px;color:#22E5FF}' +
+    '#sedePlanta .fn{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(120,170,255,.24);background:rgba(255,255,255,.04);color:#EAF1FF;font:600 14px Inter,sans-serif;cursor:pointer}' +
+    '#sedePlanta .fn:hover{border-color:#22E5FF;background:rgba(34,229,255,.1)}#sedePlanta .resp{margin-top:8px;padding:12px 14px;border-radius:14px;background:rgba(34,229,255,.1);border:1px solid rgba(34,229,255,.35);color:#EAF1FF;font-size:14px;line-height:1.5}' +
+    '#sedePlanta .pp{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(120,170,255,.18)}#sedePlanta .av{width:34px;height:34px;border-radius:50%;background:rgba(34,229,255,.14);color:#22E5FF;display:flex;align-items:center;justify-content:center;font:800 12px Inter,sans-serif;flex:none}' +
+    '#sedePlanta .ir{display:inline-flex;margin-top:14px;min-height:44px;align-items:center;padding:0 16px;border-radius:14px;background:#22E5FF;color:#04122B;text-decoration:none;font-weight:800;box-shadow:0 0 22px rgba(34,229,255,.35)}' +
+    '#sedePlanta .gr{margin-top:14px;display:grid;gap:10px}#sedePlanta .gr b{font:12px "JetBrains Mono",monospace;letter-spacing:2px;color:#9DB0D0}#sedePlanta .chs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}' +
+    '#sedePlanta .ch{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(120,170,255,.24);background:rgba(255,255,255,.04);color:#EAF1FF;font:700 14px Inter,sans-serif;cursor:pointer}#sedePlanta .ch.on{background:rgba(34,229,255,.16);color:#EAF1FF;border-color:#22E5FF}';
   var resposta = null;
   function boneco() {
     return '<g id="sdBoneco" transform="translate(' + st.pos[0].toFixed(1) + ' ' + st.pos[1].toFixed(1) + ')"><g transform="scale(1.35)"><ellipse cx="0" cy="1" rx="9" ry="3.5" fill="rgba(0,0,0,.28)"/>' +
@@ -162,7 +162,7 @@
     if (!raiz.__ok) {
       raiz.__ok = 1; var css = document.createElement('style'); css.textContent = CSS; raiz.appendChild(css);
       var pl = document.createElement('section'); pl.className = 'pl'; pl.setAttribute('aria-label', 'Planta da sede');
-      pl.innerHTML = '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 4px 12px"><div><div class="mono">SEDE · LITZ ARMAÇÕES</div><div style="font-size:22px;font-weight:800">Clique numa sala: o bonequinho vai até lá</div></div><span style="padding:8px 14px;border-radius:999px;background:#fff;border:1px solid #E1E6EA;font-size:13px;font-weight:600">' + S.length + ' setores · números de hoje</span></div>' +
+      pl.innerHTML = '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 4px 12px"><div><div class="mono">SEDE · LITZ ARMAÇÕES</div><div style="font-size:22px;font-weight:800">Clique numa sala: o bonequinho vai até lá</div></div><span style="padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(120,170,255,.24);font-size:13px;font-weight:600;color:#9DB0D0">' + S.length + ' setores · números de hoje</span></div>' +
         '<div id="sdRola"><div id="sdMapa"><img src="sede-litz.webp" alt="Planta da sede da Litz vista de cima" draggable="false"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" id="sdSvg"></svg><div id="sdRots"></div></div></div><div class="gr" id="sdLista"></div>';
       var pn = document.createElement('aside'); pn.className = 'pn'; pn.id = 'sdPainel';
       raiz.appendChild(pl); raiz.appendChild(pn);
@@ -179,12 +179,12 @@
     var pn = document.getElementById('sdPainel'); if (!pn) return;
     var id = st.aberta;
     if (!id) { var s0 = st.sel && porId[st.sel];
-      pn.innerHTML = s0 ? '<div class="mono">A CAMINHO</div><h3>' + s0.ic + ' ' + esc(s0.nome) + '</h3><p style="color:#4A5560">O bonequinho está indo até a sala…</p>'
-        : '<div class="mono">COMO USAR</div><h3>Cada setor é uma sala</h3><p style="color:#4A5560;line-height:1.5">Clique numa sala da imagem ou na lista embaixo. O bonequinho anda pelos corredores até lá e abre o painel com os números de hoje. Se clicar em outra sala no meio do caminho, ele volta pelo corredor e muda o rumo.</p>';
+      pn.innerHTML = s0 ? '<div class="mono">A CAMINHO</div><h3>' + s0.ic + ' ' + esc(s0.nome) + '</h3><p style="color:#9DB0D0">O bonequinho está indo até a sala…</p>'
+        : '<div class="mono">COMO USAR</div><h3>Cada setor é uma sala</h3><p style="color:#9DB0D0;line-height:1.5">Clique numa sala da imagem ou na lista embaixo. O bonequinho anda pelos corredores até lá e abre o painel com os números de hoje. Se clicar em outra sala no meio do caminho, ele volta pelo corredor e muda o rumo.</p>';
       return; }
     var s = porId[id], fs = funcoes(s), eq = equipe(s);
-    pn.innerHTML = '<div class="mono">' + esc(s.g.toUpperCase()) + '</div><h3>' + s.ic + ' ' + esc(s.nome) + '</h3><div style="color:#00739E;font-weight:700">' + esc(status(s)) + '</div>' +
-      (eq.length ? '<div style="margin-top:12px">' + eq.map(function (p) { return '<div class="pp"><span class="av">' + esc(p.i) + '</span><span><b>' + esc(p.name) + '</b><br><small style="color:#4A5560">' + esc(p.note || '') + '</small></span></div>'; }).join('') + '</div>' : '') +
+    pn.innerHTML = '<div class="mono">' + esc(s.g.toUpperCase()) + '</div><h3>' + s.ic + ' ' + esc(s.nome) + '</h3><div style="color:#22E5FF;font-weight:700">' + esc(status(s)) + '</div>' +
+      (eq.length ? '<div style="margin-top:12px">' + eq.map(function (p) { return '<div class="pp"><span class="av">' + esc(p.i) + '</span><span><b>' + esc(p.name) + '</b><br><small style="color:#9DB0D0">' + esc(p.note || '') + '</small></span></div>'; }).join('') + '</div>' : '') +
       '<div style="margin-top:14px" class="mono">PERGUNTE À SALA</div>' + fs.map(function (f, i) { return '<button type="button" class="fn" data-fn="' + i + '">' + esc(f[0]) + '</button>'; }).join('') +
       (resposta ? '<div class="resp">' + esc(resposta[1]) + '</div>' : '') +
       '<a class="ir" href="' + s.tela + '">Abrir a tela do setor →</a>';
