@@ -543,6 +543,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 #s-wa .wst{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}#s-wa .st-bot{background:rgba(91,157,255,.18);color:#A9C8FF}#s-wa .st-esp{background:rgba(255,84,112,.18);color:#FF9DB0}#s-wa .st-com{background:rgba(37,211,102,.16);color:#7CF5A8}#s-wa .st-fim{background:rgba(255,255,255,.07);color:var(--muted)}
 #s-wa .wachat{display:flex;flex-direction:column;gap:8px;margin-top:8px}#s-wa .wahd{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,rgba(120,170,255,.24))}
 #s-wa .wahd button{background:none;border:0;color:var(--ink);font-size:24px;cursor:pointer;padding:2px 8px}#s-wa .wahd .wam small{white-space:normal}
+#s-wa .waulti{font-size:12px;padding:8px 10px;border-radius:12px;background:rgba(124,240,255,.08);border:1px solid rgba(124,240,255,.25);color:#BFF6FF;margin-top:6px;line-height:1.4}#s-wa .wamot{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#s-wa .wamot button{flex:1;min-width:46%;padding:10px;border-radius:12px;border:1px solid rgba(37,211,102,.45);background:rgba(37,211,102,.1);color:var(--ink);font-weight:700;font-size:13.5px}#s-wa .waalerta{font-style:normal;font-size:10.5px;font-weight:800;color:#FFB25B}#s-wa .wager{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:4px 8px;font-size:12.5px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);margin-bottom:8px}#s-wa .wager b{font-size:11px;color:var(--muted);font-weight:700}#s-wa .wager .al{color:#FFB25B;font-weight:800}
 #s-wa .warot{font-size:12px;color:var(--muted);padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);line-height:1.4}
 #s-wa .wamsg{max-width:82%;padding:8px 12px;border-radius:14px;font-size:14.5px;line-height:1.4}#s-wa .wamsg small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;text-align:right}
 #s-wa .m-cli{align-self:flex-start;background:rgba(255,255,255,.07)}#s-wa .m-loja{align-self:flex-end;background:rgba(37,211,102,.18)}#s-wa .m-bot{align-self:flex-end;background:rgba(91,157,255,.16)}
@@ -2895,37 +2896,63 @@ function waDemo(){if(WA.demo)return WA.demo;const m=Date.now(),min=x=>m-x*60000;
     msgs:[['bot','Olá! Aqui é a Litz Armações 👓 Como posso ajudar?',min(2),['Lentes e óculos de grau','Óculos de sol','Meu pedido','Falar com atendente']],['cli','Óculos de sol',min(1)],['bot','Temos Ray-Ban, Oakley, Prada e outras. Quer ver com grau ou sem grau?',min(1),['Com grau','Sem grau']]]},
    {id:5,cli:'Marina Costa',tel:'(41) 9••••-8812',st:'com',dona:'glaucia',nl:0,em:min(70),assunto:'Promoção em dobro',rot:'Sugestão: Gláucia (dia com poucas conversas, equilíbrio da equipe).',
     msgs:[['cli','A promoção do 2º par ainda está valendo?',min(80)],['loja','Está sim, Marina! O 2º par sai de graça, da mesma marca do 1º. Quer passar aqui na loja? — Gláucia',min(70)]]},
-   {id:6,cli:'João Pedro',tel:'(41) 9••••-4417',st:'fim',dona:'sandi',nl:0,em:min(180),assunto:'Pronto para retirada',rot:'Mensagem automática da NAVE quando o óculos chegou do laboratório.',
+   {id:7,cli:'Patrícia Alves',tel:'(41) 9••••-6604',st:'com',dona:'gabriele',nl:1,em:min(150),assunto:'Armação Ray-Ban',rot:'Assumida pela Gabriele.',
+    msgs:[['cli','Oi! Vocês têm a Ray-Ban 5154 em tartaruga?',min(170)],['loja','Oi, Patrícia! Vou conferir no estoque e já te respondo. — Gabriele',min(165)],['cli','Ok, aguardo',min(150)]]},
+   {id:8,cli:'Luciana Prado',tel:'(41) 9••••-2219',st:'fim',dona:null,nl:0,em:min(60*48),assunto:'Lente de contato',rot:'Encerrada.',fim:{quem:'juliana',em:min(60*48),mot:'Vendeu'},
+    msgs:[['cli','Vocês vendem lente de contato?',min(60*49)],['loja','Vendemos sim, Luciana! Pode passar aqui que fazemos o teste. — Juliana',min(60*48)]]},
+   {id:6,cli:'João Pedro',tel:'(41) 9••••-4417',st:'fim',dona:'sandi',nl:0,em:min(180),assunto:'Pronto para retirada',rot:'Mensagem automática da NAVE quando o óculos chegou do laboratório.',fim:{quem:'sandi',em:min(175),mot:'Só dúvida'},
     msgs:[['loja','Olá, João! Aqui é da Litz Armações. Seus óculos (OS 1036) estão prontos para retirada. Esperamos por você!',min(200)],['cli','Passo amanhã de manhã, obrigado!',min(180)]]}];
   return WA.demo;}
 const WA_ST={bot:['No menu (robô)','st-bot'],esp:['Esperando atendente','st-esp'],com:['Em atendimento','st-com'],fim:['Encerrada','st-fim']};
 const waPend=c=>c.st==='esp'||(c.st==='com'&&c.nl>0);
+/* conversa "Em atendimento" com mensagem do cliente sem resposta da loja há mais de 2 h → alerta para a atendente e a gerência */
+const waAtraso=c=>{if(c.st!=='com')return 0;const u=c.msgs[c.msgs.length-1];return u&&u[0]==='cli'&&Date.now()-u[2]>2*3600e3?Date.now()-u[2]:0;};
+const waMesmoDia=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
+const waDia=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+/* Regra do Synnuhê (13/12/2026): o cliente NÃO fica preso a uma vendedora.
+   Cliente escreve de novo numa conversa encerrada: no MESMO DIA volta para quem encerrou; depois disso entra na fila como
+   atendimento novo, mostrando "Último atendimento: Fulana, dia tal" para quem puxar. */
+function waReabre(c,txt){const f=c.fim||{quem:c.dona,em:c.em};c.msgs.push(['cli',txt,Date.now()]);c.em=Date.now();c.nl=1;
+  if(f.quem&&waMesmoDia(f.em,Date.now())){c.st='com';c.dona=f.quem;c.rot='Cliente voltou no mesmo dia: voltou para '+nomeEq(f.quem)+'.';}
+  else{c.st='esp';c.dona=null;c.ult=f.quem?{quem:f.quem,em:f.em}:null;c.rot='Cliente voltou depois do dia do atendimento: entrou na fila como atendimento novo.';}
+  delete c.fim;}
+const WA_MOT=['Vendeu','Orçamento enviado','Só dúvida','Sem resposta do cliente'];
 function waCartao(){const L=waDemo(),P=L.filter(waPend),sem=P.filter(c=>!c.dona).length;
   return `<button class="wacard" id="waCard" type="button"><div class="wt"><span><svg class="waico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4C9 4 3.5 8.9 3.5 15c0 3.2 1.5 6 4 8l-1.3 4.8 5.3-2.6c1.4.4 2.9.6 4.5.6 7 0 12.5-4.9 12.5-10.8S23 4 16 4z" fill="#25D366"/><circle cx="10.5" cy="15" r="1.8" fill="#04122B"/><circle cx="16" cy="15" r="1.8" fill="#04122B"/><circle cx="21.5" cy="15" r="1.8" fill="#04122B"/></svg> WhatsApp · <b>${P.length}</b> pendente${P.length===1?'':'s'}</span><small>exemplo · ainda não conectado</small></div><div class="wp"><i class="${sem?'':'z'}">Sem atendente ${sem}</i>${EQUIPE.map(e=>{const n=P.filter(c=>c.dona===e[0]).length;return `<i class="${n?'':'z'}">${e[1]} ${n}</i>`;}).join('')}</div></button>`;}
-function waAbrir(filtro){WA.filtro=filtro;WA.aberta=null;show('wa');waRender();}
+function waAbrir(filtro){WA.filtro=filtro;WA.aberta=null;WA.encerrando=0;show('wa');waRender();}
 function waRender(){const L=waDemo(),C=$('waCorpo');if(!C)return;
   if(WA.aberta){const c=L.find(x=>x.id===WA.aberta);return waChat(c);}
   const P=L.filter(waPend),cnt=f=>f===null?P.length:f==='sem'?P.filter(c=>!c.dona).length:P.filter(c=>c.dona===f).length;
   const chips=[[null,'Todas'],['sem','Sem atendente']].concat(EQUIPE.map(e=>[e[0],e[1]]));
   const V=L.filter(c=>WA.filtro===null||(WA.filtro==='sem'?!c.dona&&c.st!=='fim':c.dona===WA.filtro)).sort((a,b)=>(waPend(b)-waPend(a))||(b.em-a.em));
   const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-  C.innerHTML=`<div class="wachips">${chips.map(([f,t])=>{const n=cnt(f);return `<button type="button" class="${WA.filtro===f?'on':''}" data-waf="${f===null?'':f}">${t}${n?`<em>${n}</em>`:''}</button>`;}).join('')}</div>
-    <div class="walst">${V.length?V.map(c=>{const u=c.msgs[c.msgs.length-1],st=WA_ST[c.st];return `<button type="button" class="wai" data-wac="${c.id}"><span class="wav">${esc(c.cli.split(' ').map(x=>x[0]).join('').slice(0,2))}</span><span class="wam"><b>${esc(c.cli)}</b><small>${u[0]==='cli'?'':u[0]==='bot'?'🤖 ':'✓ '}${esc(u[1])}</small></span><span class="war">${hm(c.em)}<span class="wst ${st[1]}">${c.dona&&c.st!=='esp'?esc(nomeEq(c.dona)):st[0]}</span>${c.nl?`<em>${c.nl}</em>`:''}</span></button>`;}).join(''):'<p class="sub">Nenhuma conversa aqui.</p>'}</div>`;
+  const ger=S.sess&&ehGer(S.sess[0]),hoje=Date.now();
+  const res=ger?`<div class="wager"><b>Hoje</b><b>Com ela</b><b>Encerradas</b><b>⏰ Atraso</b>${EQUIPE.map(e=>{const minhas=L.filter(c=>c.dona===e[0]&&c.st==='com'),enc=L.filter(c=>c.fim&&c.fim.quem===e[0]&&waMesmoDia(c.fim.em,hoje)),at=minhas.filter(waAtraso).length;
+    return `<span>${esc(e[1])}</span><span>${minhas.length}</span><span>${enc.length}</span><span class="${at?'al':''}">${at||'—'}</span>`;}).join('')}</div>`:'';
+  C.innerHTML=res+`<div class="wachips">${chips.map(([f,t])=>{const n=cnt(f);return `<button type="button" class="${WA.filtro===f?'on':''}" data-waf="${f===null?'':f}">${t}${n?`<em>${n}</em>`:''}</button>`;}).join('')}</div>
+    <div class="walst">${V.length?V.map(c=>{const u=c.msgs[c.msgs.length-1],st=WA_ST[c.st];return `<button type="button" class="wai" data-wac="${c.id}"><span class="wav">${esc(c.cli.split(' ').map(x=>x[0]).join('').slice(0,2))}</span><span class="wam"><b>${esc(c.cli)}</b><small>${u[0]==='cli'?'':u[0]==='bot'?'🤖 ':'✓ '}${esc(u[1])}</small></span><span class="war">${hm(c.em)}<span class="wst ${st[1]}">${c.dona&&c.st!=='esp'?esc(nomeEq(c.dona)):st[0]}</span>${c.nl?`<em>${c.nl}</em>`:''}${waAtraso(c)?`<i class="waalerta">⏰ ${Math.floor(waAtraso(c)/3600e3)}h sem resposta</i>`:''}${c.st==='esp'&&c.ult?`<i class="waalerta" style="color:#7CF0FF">últ.: ${esc(nomeEq(c.ult.quem))} ${waDia(c.ult.em)}</i>`:''}</span></button>`;}).join(''):'<p class="sub">Nenhuma conversa aqui.</p>'}</div>`;
   C.querySelectorAll('[data-waf]').forEach(b=>b.onclick=()=>{WA.filtro=b.dataset.waf||null;waRender();});
   C.querySelectorAll('[data-wac]').forEach(b=>b.onclick=()=>{WA.aberta=+b.dataset.wac;const c=L.find(x=>x.id===WA.aberta);if(c&&c.dona)c.nl=0;waRender();window.scrollTo({top:0});});}
 const nomeEq=id=>{const e=EQUIPE.find(x=>x[0]===id);return e?e[1]:id;};
 function waChat(c){const C=$('waCorpo'),hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),st=WA_ST[c.st];
   C.innerHTML=`<div class="wahd"><button type="button" id="waVolta" aria-label="Voltar">‹</button><span class="wav">${esc(c.cli.split(' ').map(x=>x[0]).join('').slice(0,2))}</span><span class="wam"><b>${esc(c.cli)}</b><small>${esc(c.tel)} · ${esc(c.assunto)} · <span class="wst ${st[1]}">${c.dona?'Com '+esc(nomeEq(c.dona)):st[0]}</span></small></span></div>
     <div class="warot">🔀 <b>Distribuição:</b> ${esc(c.rot)}</div>
-    <div class="waact">${c.dona?`<button type="button" data-waa="passar">↪ Passar para outra</button><button type="button" data-waa="fim">✓ Encerrar</button>`:`<button type="button" class="pri" data-waa="assumir">Assumir esta conversa</button><button type="button" data-waa="passar">↪ Mandar para…</button>`}</div>
+    ${c.ult?`<div class="waulti">🕘 <b>Último atendimento:</b> ${esc(nomeEq(c.ult.quem))}, dia ${waDia(c.ult.em)}. A partir de agora, segue com quem assumir.</div>`:''}
+    ${waAtraso(c)?`<div class="waulti" style="border-color:rgba(255,178,91,.5);color:#FFD7A3;background:rgba(255,178,91,.08)">⏰ O cliente está esperando resposta há ${Math.floor(waAtraso(c)/3600e3)}h ${Math.floor(waAtraso(c)%3600e3/60e3)}min.</div>`:''}
+    ${c.st==='fim'?`<div class="waulti">✓ Encerrada${c.fim?` por ${esc(nomeEq(c.fim.quem))}, dia ${waDia(c.fim.em)} às ${hm(c.fim.em)} · <b>${esc(c.fim.mot||'')}</b>`:''}.</div><div class="waact"><button type="button" data-waa="volta">💬 Exemplo: cliente escreveu de novo</button></div>`
+     :WA.encerrando?`<div class="wamot">${WA_MOT.map(m=>`<button type="button" data-wam="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="waact"><button type="button" data-waa="cancela">Cancelar</button></div>`
+     :`<div class="waact">${c.dona?`<button type="button" data-waa="passar">↪ Passar para outra</button><button type="button" data-waa="fim">✓ Encerrar</button>`:`<button type="button" class="pri" data-waa="assumir">Assumir esta conversa</button><button type="button" data-waa="passar">↪ Mandar para…</button>`}</div>`}
     <div class="wachat">${c.msgs.map(([q,t,em,bt])=>`<div class="wamsg ${q==='cli'?'m-cli':q==='bot'?'m-bot':'m-loja'}">${q==='bot'?'🤖 ':''}${esc(t)}${bt?`<div class="wabt">${bt.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}<small>${hm(em)}</small></div>`).join('')}</div>
     <div class="wain"><input id="waTxt" placeholder="${c.dona?'Escreva para o cliente (exemplo)':'Assuma a conversa para responder'}" ${c.dona?'':'disabled'}><button type="button" id="waEnv" aria-label="Enviar" ${c.dona?'':'disabled'}>➤</button></div>`;
-  $('waVolta').onclick=()=>{WA.aberta=null;waRender();};
+  $('waVolta').onclick=()=>{WA.aberta=null;WA.encerrando=0;waRender();};
   const pessoaEscolhe=(tit,cb)=>escolher(tit,'Toque no nome de quem vai atender.',EQUIPE,p=>{$('sheet').hidden=true;cb(p);});
   C.querySelectorAll('[data-waa]').forEach(b=>b.onclick=()=>{const a=b.dataset.waa;
-    if(a==='assumir')porPin('Assumir a conversa',p=>{c.dona=p[0];c.st='com';c.nl=0;c.rot='Assumida por '+p[1]+' às '+hm(Date.now())+'.';waRender();});
+    if(a==='assumir')porPin('Assumir a conversa',p=>{c.dona=p[0];c.st='com';c.nl=0;c.rot='Assumida por '+p[1]+' às '+hm(Date.now())+'.'+(c.ult?' Último atendimento: '+nomeEq(c.ult.quem)+', dia '+waDia(c.ult.em)+'.':'');waRender();});
     else if(a==='passar')pessoaEscolhe('Mandar a conversa para…',p=>{c.dona=p[0];c.st='com';c.rot='Passada para '+p[1]+' às '+hm(Date.now())+'.';waRender();});
-    else if(a==='fim'){c.st='fim';c.nl=0;waRender();}});
+    else if(a==='fim'){WA.encerrando=1;waRender();}
+    else if(a==='cancela'){WA.encerrando=0;waRender();}
+    else if(a==='volta'){waReabre(c,'Oi, sou eu de novo! Tenho mais uma dúvida.');waRender();}});
+  C.querySelectorAll('[data-wam]').forEach(b=>b.onclick=()=>{WA.encerrando=0;c.fim={quem:c.dona,em:Date.now(),mot:b.dataset.wam};c.st='fim';c.nl=0;delete c.ult;c.rot='Encerrada por '+nomeEq(c.dona)+' ('+b.dataset.wam+').';waRender();});
   const env=()=>{const t=val('waTxt').trim();if(!t)return;c.msgs.push(['loja',t+' — '+nomeEq(c.dona),Date.now()]);c.em=Date.now();waRender();};
   $('waEnv').onclick=env;$('waTxt').onkeydown=e=>{if(e.key==='Enter')env();};}
 
