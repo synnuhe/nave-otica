@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 16:24';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 16:38';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -996,6 +996,11 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
         <div class="chips"><button class="chip" type="button" data-ger="pai">Entrar como Pai</button><button class="chip" type="button" data-ger="mae">Entrar como Mãe</button></div></div>
       <div id="ger" hidden></div>
     </div>
+    <div class="sec" id="pinSec" hidden>
+      <header><h2>Meu PIN</h2><span class="tag t-mute">só você sabe</span></header>
+      <p class="note">Troque seu PIN quando quiser. Você digita o atual, escolhe um novo e confirma.</p>
+      <div class="chips"><button class="chip" type="button" id="pinTroca">🔑 Trocar meu PIN</button></div>
+    </div>
     <div class="sec" id="pastaSec" hidden>
       <header><h2 id="pastaTit">Minha pasta</h2><span class="tag t-mute">lembretes da IA</span></header>
       <div class="lista" id="pasta"><p class="note">Carregando…</p></div>
@@ -1490,8 +1495,8 @@ function folha(tit,msg,itens){$('shAv').hidden=true;$('shDots').hidden=true;$('s
    "Sair" (canto de cima) guarda a venda onde parou e volta para a entrada. */
 S.sess=null;
 const TODOS=()=>EQUIPE.concat(Object.values(GER));
-function sessUI(){const e=S.sess;$('sairBt').hidden=!e;if(typeof iaUI==='function'){if(!e)$('iaBox').hidden=true;iaUI();if(e&&!IA.cfg)iaCarregaCfg();}if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
-function abreEntrada(){fechaSheet();S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
+function sessUI(){const e=S.sess;$('sairBt').hidden=!e;$('pinSec').hidden=!e;if(typeof iaUI==='function'){if(!e)$('iaBox').hidden=true;iaUI();if(e&&!IA.cfg)iaCarregaCfg();}if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
+function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
   $('enMsg').textContent='';$('enMsg').className='emsg';$('entrada').hidden=false;sessUI();}
 function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();}
 function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
@@ -1519,7 +1524,8 @@ $('enBt').onclick=()=>{$('enBt').hidden=true;$('enPin').hidden=false;S.enPin='';
 $('enKp').onclick=ev=>{const k=ev.target.closest('button')?.dataset.k;if(!k)return;$('enDots').className='dots';$('enMsg').className='emsg';
   if(k==='⌫'){S.enPin=S.enPin.slice(0,-1);enDots();return}
   if(S.enPin.length>=4)return;S.enPin+=k;enDots();
-  if(S.enPin.length===4)setTimeout(()=>{const pin=S.enPin;const ach=TODOS().filter(e=>pinOk(e,pin));
+  if(S.enPin.length===4)setTimeout(async()=>{const pin=S.enPin;let ach=TODOS().filter(e=>pinOk(e,pin));
+    if(ach.length!==1&&navigator.onLine){await carregaPins();ach=TODOS().filter(e=>pinOk(e,pin));} /* PIN trocado em outro aparelho */
     if(ach.length===1){S.enPin='';entrou(ach[0]);}
     else{$('enDots').className='dots err';$('enMsg').className='emsg err';$('enMsg').textContent=semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':ach.length>1?'Este PIN está repetido. Fale com a gerência.':'PIN não encontrado. Tente de novo.';S.enPin='';setTimeout(enDots,350);}
   },160);};
@@ -1580,7 +1586,7 @@ function topo(){
 }
 /* folha de escolha / PIN reutilizável */
 const SH={};
-function fechaSheet(){$('sheet').hidden=true;}
+function fechaSheet(){$('sheet').hidden=true;SH.cru=null;}
 $('shCancel').onclick=fechaSheet;
 $('shKp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<button type="button" data-k="${k}" aria-label="${k==='⌫'?'Apagar':k}">${k}</button>`:'<span></span>').join('');
 function escolher(tit,msg,pessoas,cb){
@@ -1596,7 +1602,31 @@ function shDots(){[...$('shDots').children].forEach((d,i)=>d.className=i<SH.pin.
 $('shKp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;$('shDots').className='dots';
   if(k==='⌫'){SH.pin=SH.pin.slice(0,-1);shDots();return}
   if(SH.pin.length>=4)return;SH.pin+=k;shDots();
+  if(SH.pin.length===4&&SH.cru){const p=SH.pin;setTimeout(()=>{SH.pin='';shDots();SH.cru(p);},160);return;}
   if(SH.pin.length===4)setTimeout(()=>{if(pinOk(SH.e,SH.pin)){fechaSheet();SH.ok(SH.e)}else{$('shDots').className='dots err';$('shMsg').textContent='PIN incorreto. Tente de novo.';SH.pin='';setTimeout(shDots,350)}},160);};
+
+/* TROCAR MEU PIN: atual → novo → confirma; o servidor confere o atual e não deixa repetir PIN de outra pessoa */
+function trocaPinPasso(e,tit,msg,cru,erro){pedirPin(e,tit,msg,()=>{});SH.cru=cru;if(erro){$('shDots').className='dots err';$('shMsg').textContent=erro;}}
+function trocarMeuPin(){const e=S.sess;if(!e)return;
+  const passo1=erro=>trocaPinPasso(e,'Trocar meu PIN','Digite o seu PIN atual.',atual=>{
+      if(!pinOk(e,atual)){passo1('PIN atual incorreto. Tente de novo.');return;}
+      const passo2=erro2=>trocaPinPasso(e,'PIN novo','Escolha 4 números. Evite 1111, 1234 ou datas fáceis.',novo=>{
+          if(/^(\d)\1{3}$/.test(novo)||'0123456789 9876543210'.includes(novo)){passo2('Esse PIN é fácil demais. Escolha outro.');return;}
+          if(novo===atual){passo2('O novo tem que ser diferente do atual.');return;}
+          trocaPinPasso(e,'Confirme o PIN novo','Digite o PIN novo mais uma vez.',conf=>{
+              if(conf!==novo){passo2('Os dois não bateram. Escolha o PIN novo de novo.');return;}
+              $('shKp').hidden=true;$('shDots').hidden=true;$('shTit').textContent='Salvando…';$('shMsg').textContent='Um instante.';
+              NaveNuvem.api('POST','rpc/trocar_pin',{p_id:e[0],p_antigo:atual,p_novo:novo}).then(async r=>{
+                const M={antigo_errado:'O PIN atual não confere.',fraco:'Esse PIN é fácil demais. Escolha outro.',igual:'O novo tem que ser diferente do atual.',repetido:'Esse PIN já é de outra pessoa da equipe. Escolha outro.'};
+                if(r==='ok'){await carregaPins();try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
+                  $('shTit').textContent='PIN trocado ✓';$('shMsg').textContent='Pronto! A partir de agora, use o PIN novo em todos os aparelhos.';$('shCancel').textContent='OK';
+                  $('shCancel').onclick=()=>{$('shCancel').textContent='Cancelar';$('shCancel').onclick=fechaSheet;fechaSheet();};}
+                else if(r==='antigo_errado')passo1(M[r]);else passo2(M[r]||'Não consegui trocar agora. Tente de novo.');
+              }).catch(()=>{$('shTit').textContent='Sem internet';$('shMsg').textContent='Para trocar o PIN o aparelho precisa estar conectado. Tente de novo em instantes.';});
+          });},erro2);
+      passo2();},erro);
+  passo1();}
+$('pinTroca').onclick=trocarMeuPin;
 
 /* TROCAR PESSOA: outra pega o aparelho; a venda atual fica salva e NÃO muda de dona */
 $('btTrocar').onclick=()=>escolher('Trocar pessoa','Quem vai usar o aparelho agora? A venda atual fica salva onde parou.',EQUIPE.filter(e=>e[0]!==S.pessoa?.[0]),p=>
