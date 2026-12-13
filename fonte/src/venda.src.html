@@ -41,8 +41,8 @@ button{cursor:pointer}
 #sairBt{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:30;display:flex;align-items:center;gap:7px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid rgba(120,170,255,.3);background:rgba(4,9,22,.85);color:var(--ink,#EAF1FF);font:700 13px Inter,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer}
 #sairBt[hidden]{display:none}
 /* ===== IA das meninas ===== */
-#iaOrb{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:38;width:22px;height:88px;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#iaOrb::before{content:"";position:absolute;right:3px;top:8px;bottom:8px;width:5px;border-radius:5px;background:linear-gradient(#7CF0FF,#22A8FF 55%,#3D2BFF);box-shadow:0 0 10px rgba(34,229,255,.7);animation:iaRisco 3.2s ease-in-out infinite}
+#iaOrb{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:38;width:30px;height:96px;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#iaOrb::before{content:"✦";position:absolute;right:0;top:6px;bottom:6px;width:16px;border-radius:10px 0 0 10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;line-height:1;background:linear-gradient(#7CF0FF,#22A8FF 50%,#3D2BFF);box-shadow:0 0 12px rgba(34,229,255,.8),0 0 26px rgba(61,43,255,.45);animation:iaRisco 2.6s ease-in-out infinite}
 @keyframes iaRisco{0%,100%{opacity:.75}50%{opacity:1;box-shadow:0 0 16px rgba(34,229,255,.95)}}
 #iaOrb[hidden]{display:none}
 @keyframes iaPulsa{0%,100%{box-shadow:0 0 0 5px rgba(34,229,255,.14),0 0 26px rgba(34,229,255,.6),0 0 60px rgba(61,43,255,.4)}50%{box-shadow:0 0 0 9px rgba(34,229,255,.08),0 0 34px rgba(34,229,255,.85),0 0 80px rgba(61,43,255,.55)}}
