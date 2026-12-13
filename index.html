@@ -2528,6 +2528,8 @@ async function iaChamaRapido(msgs,naLetra){const tk=await NaveNuvem.token(),api=
     case 'content_block_delta':{const c=B[ev.index],d=ev.delta;if(!c)break;
       if(d.type==='text_delta'){c.text+=d.text;naLetra(B.filter(x=>x&&x.type==='text').map(x=>x.text).join(''));}
       else if(d.type==='input_json_delta')js[ev.index]+=d.partial_json;
+      else if(d.type==='thinking_delta')c.thinking=(c.thinking||'')+d.thinking;
+      else if(d.type==='signature_delta')c.signature=d.signature;
       else if(d.type==='citations_delta'){(c.citations=c.citations||[]).push(d.citation);}break;}
     case 'content_block_stop':if(ev.index in js){try{B[ev.index].input=js[ev.index]?JSON.parse(js[ev.index]):{};}catch(e){B[ev.index].input={};}delete js[ev.index];}break;
     case 'message_delta':if(ev.delta&&ev.delta.stop_reason)stop=ev.delta.stop_reason;break;

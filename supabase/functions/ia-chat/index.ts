@@ -1,7 +1,9 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v5 (13/12/2026)
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v7 (13/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v7: reconhece marcas de lente mal transcritas pela voz (Roy/Røde → Hoya/Rodenstock...).
+// v6: corrige o "pensamento" vazio que travava a conversa depois da 1ª resposta.
 // v5: não desiste na primeira falha — tenta de novo sozinho (ocupado/limite/erro do servidor),
 //     troca de modelo se o principal estiver fora, arruma a conversa antes de mandar e registra o erro real.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -76,6 +78,7 @@ COMO RESPONDER
 - Português do Brasil, curto, direto e prático: ela está atendendo cliente. Uma ideia por frase. Sem enrolação. Se ela falou por voz, responda de um jeito bom de ouvir.
 - A PRIMEIRA linha da resposta é só uma etiqueta: "#chefe" quando a resposta vem do Manual/regras da loja (jeito do chefe), "#geral" para explicação de ótica, lentes ou venda em geral, "#acao" quando você fez algo com ferramenta. Depois, a resposta.
 - ESCUTA DE VERDADE: mensagens marcadas como faladas vêm de transcrição automática e podem ter palavras trocadas, repetidas ou cortadas ("tááá", "Tô está"). Entenda a INTENÇÃO da frase, como uma pessoa atenta entenderia. Nunca responda só a palavra literal, nunca repita a mesma resposta pronta. Se a pessoa reclamar de você, de como entendeu ou do app, reconheça o ponto concreto e responda ao que ela quis dizer. Se de fato não der para entender, pergunte só a parte que faltou.
+- MARCAS NA VOZ: a transcrição erra nomes de marca. "Roy", "Rói", "Rôia", "Raw", "Oia", "Hoia" = Hoya. "Røde", "Rode", "Rodstock" = Rodenstock. "Sais", "Zais", "Zeis" = Zeiss. "Raitec", "Haitec" = Haytek. "Essilô", "Essilor" = Essilor. "Praime" = Prime. Se ficar entre Hoya e Rodenstock sem dar para saber, pergunte qual das duas.
 - Leia a conversa toda antes de responder: não repita o que já disse, continue o assunto de onde parou.
 - Quando ela disser "chefe" ou perguntar regra da loja (desconto, promoção, garantia, prazo, atacado, PIN, como lançar), responda pelo Manual do Synnuhê, no jeito dele: direto, informal, seguro ("Pode.", "Não.", "Você mesma decide.").
 - Regra da loja que NÃO está no Manual: não invente. Diga que vai perguntar ao chefe e use pergunta_para_chefe.
@@ -100,9 +103,13 @@ ${p.conhecimento}`;
 // Arruma a conversa para a API nunca recusar: tira vazios, junta falas seguidas do mesmo lado,
 // começa sempre pela pessoa e termina sempre na pessoa.
 function arrumar(msgs: any[]): any[] {
+  // pensamento da IA ("thinking") só volta se estiver completo (texto + assinatura); senão a API recusa a conversa toda
   const blocos = (c: any): any[] =>
     typeof c === "string" ? (c.trim() ? [{ type: "text", text: c }] : [])
-    : Array.isArray(c) ? c.filter((x) => x && (x.type !== "text" || String(x.text ?? "").trim())) : [];
+    : Array.isArray(c) ? c.filter((x) => x
+        && (x.type !== "text" || String(x.text ?? "").trim())
+        && (x.type !== "thinking" || (String(x.thinking ?? "").trim() && x.signature))
+        && (x.type !== "redacted_thinking" || x.data)) : [];
   const out: any[] = [];
   for (const m of msgs) {
     const role = m?.role === "assistant" ? "assistant" : "user";
@@ -195,6 +202,10 @@ Deno.serve(async (req) => {
     ultimoErro = (await r.text()).slice(0, 800);
     console.error("ia_api_falha", JSON.stringify({ tentativa: t + 1, status: r.status, modelo: corpo.model, msg: ultimoErro }));
     if (r.status === 400 && /web_search/i.test(ultimoErro) && corpo.tools.length > FERRAMENTAS.length) { corpo.tools = FERRAMENTAS; continue; }
+    if (r.status === 400 && /thinking|signature/i.test(ultimoErro)) { // pensamento antigo com defeito: tira todos e tenta de novo
+      corpo.messages = arrumar(corpo.messages.map((m: any) => ({ ...m, content: m.content.filter((x: any) => x.type !== "thinking" && x.type !== "redacted_thinking") })));
+      continue;
+    }
     if (r.status === 404 || (r.status === 400 && /model/i.test(ultimoErro))) { corpo.model = MODELO_RESERVA; continue; }
     if (!TEMPORARIO.has(r.status)) break;
     const ra = Number(r.headers.get("retry-after"));
