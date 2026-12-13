@@ -57,7 +57,7 @@ button{cursor:pointer}
 #iaBox[hidden]{display:none}
 @media(min-width:760px){#iaBox{left:auto;right:16px;width:440px;top:auto;height:min(78vh,720px);bottom:16px;border-radius:24px;border:1px solid rgba(34,229,255,.45)}}
 .iahd{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}.iahd .mini{width:38px;height:38px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff 0,#7CF0FF 18%,#22A8FF 45%,#3D2BFF 82%);box-shadow:0 0 16px rgba(34,229,255,.6)}
-.iahd b{font-size:17px;display:block}.iahd small{color:var(--muted);font-size:12.5px}.iahd button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:26px;cursor:pointer;padding:4px 8px}
+.iahd .iapill{font:800 12.5px Inter,sans-serif!important;padding:7px 11px!important;margin-left:4px!important;border-radius:999px!important;border:1px solid rgba(37,211,102,.55)!important;color:#7CF5A8!important;background:rgba(37,211,102,.10)!important;white-space:nowrap}.iahd .iapill.viva{border-color:rgba(255,176,32,.6)!important;color:#FFD58A!important;background:rgba(255,176,32,.10)!important}.iahd b{font-size:17px;display:block}.iahd small{color:var(--muted);font-size:12.5px}.iahd button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:26px;cursor:pointer;padding:4px 8px}
 .iahd #iaLiga{margin-left:auto;font-size:20px}.iahd #iaVoz{margin-left:0;font-size:20px}.iahd #iaVoz+button{margin-left:0}
 #iaCall{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 16px);border-top:1px solid rgba(34,229,255,.25)}#iaCall[hidden]{display:none}#iaViva{background:none;border:1px solid rgba(124,240,255,.4);color:#7CF0FF;border-radius:999px;padding:8px 16px;font:600 13px Inter,sans-serif}#iaBox.ligando .iabar,#iaBox.ligando #iaChips{display:none}
 #iaCall .corb{width:84px;height:84px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#fff 0,#7CF0FF 18%,#22A8FF 45%,#3D2BFF 82%);box-shadow:0 0 30px rgba(34,229,255,.7);animation:iaPulsa 1.6s infinite}#iaCallSt{margin:0;color:#7CF0FF;font:700 14px Inter,sans-serif}#iaCallTxt{margin:0;min-height:22px;max-height:24vh;overflow:auto;text-align:center;font-size:17px;line-height:1.4}#iaDesliga{margin-top:4px;padding:12px 34px;border-radius:999px;border:0;background:#FF5A6E;color:#fff;font:800 16px Inter,sans-serif}
@@ -870,7 +870,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 <button type="button" id="sairBt" hidden aria-label="Sair"><span class="av" id="sairAv">—</span><span id="sairNome"></span><em>Sair</em></button>
 <button type="button" id="iaOrb" hidden aria-label="Abrir a IA"></button>
 <div id="iaBox" hidden role="dialog" aria-label="IA">
-  <div class="iahd"><span class="mini"></span><div><b id="iaNome">Sua IA</b><small>com <span id="iaQuem"></span> · conversa vira relatório da gerência</small></div><button type="button" id="iaLiga" aria-label="Ligar para a IA">📞</button><button type="button" id="iaVoz" aria-label="Ler as respostas em voz alta">🔈</button><button type="button" id="iaFecha" aria-label="Fechar">⌄</button></div>
+  <div class="iahd"><span class="mini"></span><div><b id="iaNome">Sua IA</b><small>com <span id="iaQuem"></span> · conversa vira relatório da gerência</small></div><button type="button" id="iaLiga" aria-label="Ligar para a IA">📞</button><button type="button" id="iaOuvido" class="iapill" aria-label="Conversar com o celular no ouvido">📱 Ouvido</button><button type="button" id="iaVoz" aria-label="Ler as respostas em voz alta">🔈</button><button type="button" id="iaFecha" aria-label="Fechar">⌄</button></div>
   <div id="iaChips"><label class="iarx" role="button">📸 Receita<input type="file" id="iaRxIn" accept="image/*" capture="environment" hidden></label><button type="button" data-iac="ajuda">❓ Ajuda no app</button><button type="button" data-iac="chefe">💬 Pergunta pro chefe</button><button type="button" data-iac="lente">👓 Dúvida de lente</button><button type="button" data-iac="orc">📄 Orçamento</button><button type="button" data-iac="venda">🧾 Esta venda</button><button type="button" data-iac="lem">⏰ Lembrete</button></div>
   <div id="iaMsgs"></div>
   <div id="iaFotoPrev" hidden></div>
@@ -2712,13 +2712,14 @@ function vzTurno(){let t=VZ.base.trim();if(!t)return;if(IA.fila){if(VZ.modo==='l
   if(VZ.retomar&&VZ.ultimoUser)t=VZ.ultimoUser+' '+t;VZ.retomar=false;VZ.porCima=false;VZ.ultimoUser=t;VZ.oiTxt='';
   VZ.silencio=false;$('iaCallTxt').textContent=t;vzEstado('Pensando… (pode falar por cima)');VZ.falados=0;IA.naLigacao=true;IA.abortado=false;
   iaEnvia(t,'voz').finally(()=>{IA.naLigacao=false;if(IA.abortado){IA.abortado=false;return;}vzFalaParcial(IA.ultimaFala||'',true);vzQuandoCalar(()=>{if(VZ.modo!=='ligacao')return;VZ.mudo=false;$('iaCallTxt').textContent='';vzEstado('Pode falar · toque na bolinha para mandar já');});});}
-function vzPara(manterTexto){clearTimeout(VZ.dgT);vzToqueFim();try{if(VZ.foneEl){VZ.foneEl.pause();VZ.foneEl.srcObject=null;}VZ.fone=null;}catch(e){}$('iaMic').style.boxShadow='';const ws=VZ.ws;VZ.ws=null;VZ.modo=null;try{ws&&ws.readyState===1&&ws.close();}catch(e){}
+function vzPara(manterTexto){clearTimeout(VZ.dgT);try{const o=$('iaOuvido');o.textContent='📱 Ouvido';o.classList.remove('viva');}catch(e){}vzToqueFim();try{if(VZ.foneEl){VZ.foneEl.pause();VZ.foneEl.srcObject=null;}VZ.fone=null;}catch(e){}$('iaMic').style.boxShadow='';const ws=VZ.ws;VZ.ws=null;VZ.modo=null;try{ws&&ws.readyState===1&&ws.close();}catch(e){}
   try{VZ.proc&&VZ.proc.disconnect();VZ.src&&VZ.src.disconnect();}catch(e){}VZ.proc=VZ.src=null;
   try{VZ.stream&&VZ.stream.getTracks().forEach(t=>t.stop());}catch(e){}VZ.stream=null;
   vzCala();$('iaBox').classList.remove('ouvindo','ligando');$('iaCall').hidden=true;$('iaTxt').placeholder='Escreva ou fale';if(!manterTexto&&VZ.base)$('iaTxt').value=VZ.base;}
 /* 13/12 · ligação de verdade: toca o telefone, atende pelo nome, sai no fone do ouvido e aceita interrupção */
 function vzSaida(viva,inicio){VZ.viva=!!viva;try{localStorage.setItem('vz-viva',viva?'1':'0');}catch(e){}
   const b=$('iaViva');if(b)b.textContent=viva?'🔊 Viva-voz · toque para pôr no ouvido':'📱 No ouvido · toque para viva-voz';
+  const o=$('iaOuvido');if(o){o.textContent=viva?'🔊 Viva-voz':'📱 Ouvido';o.classList.toggle('viva',!!viva);}
   if(!inicio&&VZ.modo==='ligacao'&&VZ.stream){vzCala();VZ.fone=null;vzAbreMic(viva?1:3).then(()=>{if(VZ.modo==='ligacao')vzGrafo();}).catch(()=>{});
     vzEstado(viva?'Viva-voz ligado':'No ouvido: encoste o celular na orelha');}}
 function vzToque(){vzToqueFim();try{const c=vzCtx(),g=c.createGain(),o=c.createOscillator();
@@ -2793,7 +2794,8 @@ function iaCresce(){const t=$('iaTxt');t.style.height='auto';t.style.height=Math
 $('iaTxt').addEventListener('input',iaCresce);
 $('iaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();iaEnvia(val('iaTxt'),'texto');}});
 $('iaMic').onclick=iaOuvir;
-$('iaLiga').onclick=iaLigar;$('iaViva').onclick=()=>vzSaida(!VZ.viva);$('iaDesliga').onclick=()=>vzPara(true);
+$('iaLiga').onclick=iaLigar;
+$('iaOuvido').onclick=()=>{if(VZ.modo==='ligacao'){vzSaida(!VZ.viva);return;}try{localStorage.setItem('vz-viva','0');}catch(e){}iaLigar();};$('iaViva').onclick=()=>vzSaida(!VZ.viva);$('iaDesliga').onclick=()=>vzPara(true);
 $('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();return;}if(VZ.modo==='ligacao'&&!VZ.mudo)vzJa();};
 $('iaVoz').onclick=()=>{vzCtx();IA.voz=!IA.voz;$('iaVoz').classList.toggle('on',IA.voz);$('iaVoz').textContent=IA.voz?'🔊':'🔈';if(!IA.voz)vzCala();};
 document.querySelectorAll('#iaChips [data-iac]').forEach(b=>b.onclick=()=>{const t={ajuda:'Estou com dificuldade aqui no app: ',chefe:'Chefe, ',lente:'Dúvida de lente: ',orc:'Monta um orçamento: ',venda:'Me ajuda nesta venda: o que você sugere?',lem:'Me lembra de '}[b.dataset.iac];
