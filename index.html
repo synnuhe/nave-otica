@@ -2558,9 +2558,13 @@ async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=
   const esp=iaBolha('ai','<span class="iadots"><i></i><i></i><i></i></span>','esp');
   try{for(let volta=0;volta<8;volta++){
       const msgs=H.map(m=>({role:m.role,content:m.content}));let viva=null;
-      const d=await iaChamaRapido(msgs,txt=>{const {modo,texto}=iaTag(txt);if(/^\s*#\w*$/.test(txt))return;const e=IA_ETQ[modo];
+      const naLetra=txt=>{const {modo,texto}=iaTag(txt);if(/^\s*#\w*$/.test(txt))return;const e=IA_ETQ[modo];
         if(!viva){viva=document.createElement('div');viva.className='iam ai';$('iaMsgs').insertBefore(viva,esp);esp.hidden=true;}
-        viva.innerHTML=(e?`<span class="iatag ${e[1]}">${e[0]}</span>`:'')+iaFmt(texto);$('iaMsgs').scrollTop=1e9;if(IA.naLigacao){IA.ultimaFala=txt;vzFalaParcial(txt);}});
+        viva.innerHTML=(e?`<span class="iatag ${e[1]}">${e[0]}</span>`:'')+iaFmt(texto);$('iaMsgs').scrollTop=1e9;if(IA.naLigacao){IA.ultimaFala=txt;vzFalaParcial(txt);}};
+      /* 13/12: falhou? tenta de novo em silêncio (até 3 vezes), como o chat do Claude — a caixa vermelha só aparece se nada der certo */
+      let d;for(let tent=1;;tent++){try{d=await iaChamaRapido(msgs,naLetra);break;}
+        catch(e){if(['sem_chave','desligada'].includes(e.cod)||!navigator.onLine||tent>=3)throw e;
+          if(viva){viva.remove();viva=null;}esp.hidden=false;IA.ultimaFala='';await new Promise(r=>setTimeout(r,900*tent));}}
       if(IA.naLigacao&&d.stop_reason!=='end_turn'&&d.stop_reason!=='max_tokens'){vzFalaParcial(IA.ultimaFala||'',true);VZ.falados=0;IA.ultimaFala='';}
       esp.hidden=false;
       H.push({role:'assistant',content:d.content});if(d.nome_ia&&!IA.nome[q])IA.nome[q]=d.nome_ia;

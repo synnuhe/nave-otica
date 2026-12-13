@@ -1,7 +1,9 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v5 (13/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v5: não desiste na primeira falha — tenta de novo sozinho (ocupado/limite/erro do servidor),
+//     troca de modelo se o principal estiver fora, arruma a conversa antes de mandar e registra o erro real.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = {
@@ -14,6 +16,7 @@ const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const MODELO_PADRAO = "claude-sonnet-5-5";
+const MODELO_RESERVA = "claude-haiku-5-5";
 const PESSOAS: Record<string, string> = {
   juliana: "Juliana", glaucia: "Glaucia", sandi: "Sandi", nicole: "Nicole", gabriele: "Gabriele",
   pai: "Synnuhê (o chefe, dono da Litz)", mae: "Rúbia (gerência, esposa do Synnuhê)",
@@ -72,6 +75,8 @@ Agora: ${p.agora} (horário de Curitiba).
 COMO RESPONDER
 - Português do Brasil, curto, direto e prático: ela está atendendo cliente. Uma ideia por frase. Sem enrolação. Se ela falou por voz, responda de um jeito bom de ouvir.
 - A PRIMEIRA linha da resposta é só uma etiqueta: "#chefe" quando a resposta vem do Manual/regras da loja (jeito do chefe), "#geral" para explicação de ótica, lentes ou venda em geral, "#acao" quando você fez algo com ferramenta. Depois, a resposta.
+- ESCUTA DE VERDADE: mensagens marcadas como faladas vêm de transcrição automática e podem ter palavras trocadas, repetidas ou cortadas ("tááá", "Tô está"). Entenda a INTENÇÃO da frase, como uma pessoa atenta entenderia. Nunca responda só a palavra literal, nunca repita a mesma resposta pronta. Se a pessoa reclamar de você, de como entendeu ou do app, reconheça o ponto concreto e responda ao que ela quis dizer. Se de fato não der para entender, pergunte só a parte que faltou.
+- Leia a conversa toda antes de responder: não repita o que já disse, continue o assunto de onde parou.
 - Quando ela disser "chefe" ou perguntar regra da loja (desconto, promoção, garantia, prazo, atacado, PIN, como lançar), responda pelo Manual do Synnuhê, no jeito dele: direto, informal, seguro ("Pode.", "Não.", "Você mesma decide.").
 - Regra da loja que NÃO está no Manual: não invente. Diga que vai perguntar ao chefe e use pergunta_para_chefe.
 - Preço de lente: use buscar_lentes antes de falar valor. Nunca invente preço. Diga sempre se é preço de tabela.
@@ -92,13 +97,48 @@ CONHECIMENTO DA LOJA
 ${p.conhecimento}`;
 }
 
+// Arruma a conversa para a API nunca recusar: tira vazios, junta falas seguidas do mesmo lado,
+// começa sempre pela pessoa e termina sempre na pessoa.
+function arrumar(msgs: any[]): any[] {
+  const blocos = (c: any): any[] =>
+    typeof c === "string" ? (c.trim() ? [{ type: "text", text: c }] : [])
+    : Array.isArray(c) ? c.filter((x) => x && (x.type !== "text" || String(x.text ?? "").trim())) : [];
+  const out: any[] = [];
+  for (const m of msgs) {
+    const role = m?.role === "assistant" ? "assistant" : "user";
+    const b = blocos(m?.content);
+    if (!b.length) continue;
+    const ult = out[out.length - 1];
+    if (ult && ult.role === role && !b.some((x) => x.type === "tool_result") && !ult.content.some((x: any) => x.type === "tool_use")) {
+      ult.content.push(...b);
+    } else out.push({ role, content: b });
+  }
+  while (out.length && out[0].role !== "user") out.shift();
+  // tool_use sem resposta no fim da conversa quebra a chamada: remove
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].role !== "assistant") continue;
+    const usos = out[i].content.filter((x: any) => x.type === "tool_use").map((x: any) => x.id);
+    if (!usos.length) continue;
+    const prox = out[i + 1];
+    const resp = new Set((prox?.role === "user" ? prox.content : []).filter((x: any) => x.type === "tool_result").map((x: any) => x.tool_use_id));
+    if (!usos.every((id: string) => resp.has(id))) {
+      out[i].content = out[i].content.filter((x: any) => x.type !== "tool_use");
+      if (!out[i].content.length) out[i].content = [{ type: "text", text: "(ok)" }];
+    }
+  }
+  while (out.length && out[out.length - 1].role !== "user") out.pop();
+  return out;
+}
+
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const TEMPORARIO = new Set([408, 409, 429, 500, 502, 503, 504, 529]);
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "metodo" }, 405);
   const auth = req.headers.get("Authorization") || "";
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!;
   const sb = createClient(url, anon, { global: { headers: { Authorization: auth } } });
-  // só o login da loja (acesso_loja) usa a IA
   const { data: ok, error: e1 } = await sb.rpc("tem_acesso");
   if (e1 || ok !== true) return json({ erro: "sem_acesso" }, 401);
 
@@ -109,7 +149,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ erro: "corpo" }, 400); }
   const quem = String(b.quem || "");
   if (!PESSOAS[quem]) return json({ erro: "quem" }, 400);
-  const mensagens = Array.isArray(b.mensagens) ? b.mensagens.slice(-40) : [];
+  const mensagens = arrumar(Array.isArray(b.mensagens) ? b.mensagens.slice(-40) : []);
   if (!mensagens.length) return json({ erro: "vazio" }, 400);
   if (JSON.stringify(mensagens).length > 6_000_000) return json({ erro: "grande" }, 413);
 
@@ -143,15 +183,25 @@ Deno.serve(async (req) => {
     method: "POST",
     headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify(x),
-  });
-  let r = await chamar(corpo);
-  if (r.status === 400) { // se a busca na internet não for aceita, tenta sem ela
-    const t = await r.text();
-    if (/web_search/i.test(t)) { corpo.tools = FERRAMENTAS; r = await chamar(corpo); }
-    else return json({ erro: "api", status: 400, msg: t.slice(0, 500) }, 502);
+  }).catch((e) => new Response(String(e), { status: 503 }));
+
+  // Até 4 tentativas (~10 s no total): ocupado/limite/erro do servidor → espera e tenta de novo;
+  // na 3ª tentativa troca para o modelo reserva; busca na internet recusada → tira a busca.
+  let r: Response | null = null, ultimoErro = "";
+  for (let t = 0; t < 4; t++) {
+    if (t === 2 && corpo.model !== MODELO_RESERVA) corpo.model = MODELO_RESERVA;
+    r = await chamar(corpo);
+    if (r.ok) break;
+    ultimoErro = (await r.text()).slice(0, 800);
+    console.error("ia_api_falha", JSON.stringify({ tentativa: t + 1, status: r.status, modelo: corpo.model, msg: ultimoErro }));
+    if (r.status === 400 && /web_search/i.test(ultimoErro) && corpo.tools.length > FERRAMENTAS.length) { corpo.tools = FERRAMENTAS; continue; }
+    if (r.status === 404 || (r.status === 400 && /model/i.test(ultimoErro))) { corpo.model = MODELO_RESERVA; continue; }
+    if (!TEMPORARIO.has(r.status)) break;
+    const ra = Number(r.headers.get("retry-after"));
+    await espera(Math.min(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 700 * 2 ** t, 4000));
   }
-  if (!r.ok) return json({ erro: "api", status: r.status, msg: (await r.text()).slice(0, 500) }, 502);
-  // modo rápido: repassa o texto enquanto a IA escreve (igual ao chat do Claude)
+  if (!r || !r.ok) return json({ erro: "api", status: r?.status ?? 0, msg: ultimoErro.slice(0, 500) }, 502);
+
   if (corpo.stream) return new Response(r.body, { headers: { ...CORS, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Nome-IA": encodeURIComponent(nomeIA) } });
   const d = await r.json();
   return json({ content: d.content, stop_reason: d.stop_reason, usage: d.usage, nome_ia: nomeIA });
