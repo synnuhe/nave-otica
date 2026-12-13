@@ -1352,7 +1352,7 @@ function fabDoTexto(tok){const t=norm(tok).trim();if(!t)return null;const up=t.t
 function tokens(q){return norm(q).split(/\s+/).filter(Boolean).map(t=>{if(ALIAS[t])return ALIAS[t];const m=t.match(/^1?[.]?(74|67|60|59|53|50)$/);if(m)return '1.'+m[1];return t;});}
 
 /* ---------- estado ---------- */
-const EQUIPE=[['juliana','Juliana','','JU'],['glaucia','Glaucia','','GL'],['sandi','Sandi','','SA'],['nicole','Nicole','','NI'],['gabriele','Gabriele','','GA']];
+const EQUIPE=[['juliana','Juliana','','JU'],['glaucia','Gláucia','','GL'],['sandi','Sandy','','SA'],['nicole','Nicoly','','NI'],['gabriele','Gabriele','','GA']];
 /* Gerência: [id, nome, PIN, prefixo da OS]. Venda feita só pela gerência = OSSY0001 / OSRU0001, sem comissão. */
 const GER={pai:['pai','Synnuhê (Pai)','','SY'],mae:['mae','Rúbia (Mãe)','','RU']};
 /* PINs: o número não fica no código. O banco guarda só um "resumo" (hash com sal) e o aparelho guarda uma cópia para funcionar sem internet. */

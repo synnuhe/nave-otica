@@ -1,7 +1,8 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v8 (13/12/2026)
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v9 (13/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v9: nomes certos da equipe (Gláucia, Sandy, Nicoly); IA liberada para as funcionárias.
 // v8: ligação mais rápida — modelo rápido, resposta curta e falada, sem busca na internet (b.rapido).
 // v7: reconhece marcas de lente mal transcritas pela voz (Roy/Røde → Hoya/Rodenstock...).
 // v6: corrige o "pensamento" vazio que travava a conversa depois da 1ª resposta.
@@ -21,7 +22,7 @@ const json = (b: unknown, status = 200) =>
 const MODELO_PADRAO = "claude-sonnet-5-5";
 const MODELO_RESERVA = "claude-haiku-5-5";
 const PESSOAS: Record<string, string> = {
-  juliana: "Juliana", glaucia: "Glaucia", sandi: "Sandi", nicole: "Nicole", gabriele: "Gabriele",
+  juliana: "Juliana", glaucia: "Gláucia", sandi: "Sandy", nicole: "Nicoly", gabriele: "Gabriele",
   pai: "Synnuhê (o chefe, dono da Litz)", mae: "Rúbia (gerência, esposa do Synnuhê)",
 };
 
