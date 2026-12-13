@@ -1,7 +1,8 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v7 (13/12/2026)
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v8 (13/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v8: ligação mais rápida — modelo rápido, resposta curta e falada, sem busca na internet (b.rapido).
 // v7: reconhece marcas de lente mal transcritas pela voz (Roy/Røde → Hoya/Rodenstock...).
 // v6: corrige o "pensamento" vazio que travava a conversa depois da 1ª resposta.
 // v5: não desiste na primeira falha — tenta de novo sozinho (ocupado/limite/erro do servidor),
@@ -174,13 +175,15 @@ Deno.serve(async (req) => {
   const nomeIA = String(b.nome_ia || perfil?.nome_ia || "IA da Litz").slice(0, 40);
   const agora = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+  const rapido = b.rapido === true; // ligação por voz: velocidade acima de tudo
+  const LIGACAO = "\n\nVOCÊ ESTÁ NUMA LIGAÇÃO DE VOZ: responda em 1 a 3 frases curtas, do jeito que se fala ao telefone. Nada de listas, títulos, emojis ou símbolos. Se a pessoa te interromper, a frase anterior pode ter ficado pela metade: continue a partir do que ela disse agora.";
   const corpo: any = {
-    model: c.modelo || MODELO_PADRAO,
-    max_tokens: 1500,
-    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, tela: b.tela, agora, gerencia }), cache_control: { type: "ephemeral" } }],
+    model: rapido ? (c.modelo_voz || MODELO_RESERVA) : (c.modelo || MODELO_PADRAO),
+    max_tokens: rapido ? 600 : 1500,
+    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, tela: b.tela, agora, gerencia }) + (rapido ? LIGACAO : ""), cache_control: { type: "ephemeral" } }],
     tools: [
       ...FERRAMENTAS,
-      ...(c.internet === false ? [] : [{ type: "web_search_20250305", name: "web_search", max_uses: 3,
+      ...(c.internet === false || rapido ? [] : [{ type: "web_search_20250305", name: "web_search", max_uses: 3,
         user_location: { type: "approximate", city: "Curitiba", region: "Paraná", country: "BR", timezone: "America/Sao_Paulo" } }]),
     ],
     messages: mensagens,
