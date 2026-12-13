@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 16:04';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 16:09';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -874,7 +874,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <div id="iaChips"><label class="iarx" role="button">📸 Receita<input type="file" id="iaRxIn" accept="image/*" capture="environment" hidden></label><button type="button" data-iac="ajuda">❓ Ajuda no app</button><button type="button" data-iac="chefe">💬 Pergunta pro chefe</button><button type="button" data-iac="lente">👓 Dúvida de lente</button><button type="button" data-iac="orc">📄 Orçamento</button><button type="button" data-iac="venda">🧾 Esta venda</button><button type="button" data-iac="lem">⏰ Lembrete</button></div>
   <div id="iaMsgs"></div>
   <div id="iaFotoPrev" hidden></div>
-  <div id="iaCall" hidden><button type="button" class="corb" id="iaCallOrb" aria-label="Interromper"></button><p id="iaCallSt">Conectando…</p><p id="iaCallTxt"></p><p id="iaDica">🎧 Quer sem viva-voz? Conecte o AirPods ou um fone com fio antes de ligar.</p><button type="button" id="iaDesliga">Desligar</button></div>
+  <div id="iaCall" hidden><button type="button" class="corb" id="iaCallOrb" aria-label="Interromper"></button><p id="iaCallSt">Conectando…</p><p id="iaCallTxt"></p><p id="iaDica">🎧 Quer sem viva-voz? Conecte o AirPods ou um fone com fio antes de ligar.<br><small id="iaVer"></small></p><button type="button" id="iaDesliga">Desligar</button></div>
   <div class="iabar"><label class="ib" aria-label="Mandar foto">📷<input type="file" id="iaFotoIn" accept="image/*" hidden></label><textarea id="iaTxt" rows="1" placeholder="Escreva ou fale" autocomplete="off"></textarea><button type="button" class="ib" id="iaEnv" aria-label="Enviar">➤</button><button type="button" class="ib" id="iaMic" aria-label="Falar">🎙️</button></div>
 </div>
 <div class="wrap" id="app">
@@ -2696,8 +2696,8 @@ function vzGrafo(){const ctx=VZ.ctx;if(!ctx||!VZ.stream)return;try{if(ctx.state!
 function vzJa(){const t=(VZ.base+' '+VZ.parcial).replace(/\s+/g,' ').trim();if(!t)return false;VZ.base=t;VZ.parcial='';vzTurno();return true;}
 async function vzComeca(modo){if(VZ.modo){if(VZ.modo==='ditado'&&vzJa())return;return vzPara();}
   if(!navigator.mediaDevices||!window.WebSocket){iaOuvirAparelho();return;}
-  VZ.modo=modo;VZ.base='';VZ.parcial='';VZ.mudo=false;VZ.ecoTxt='';VZ.fimFala=0;VZ.porCima=false;VZ.retomar=false;
-  if(modo==='ligacao'){VZ.desligada=false;vzSaida(true,true);const n=iaNomePessoa();VZ.oiTxt=`Oi${n?', '+n:''}! Tô aqui, tô te ouvindo.`;
+  VZ.modo=modo;VZ.base='';VZ.parcial='';VZ.mudo=false;VZ.ecoTxt='';VZ.fimFala=0;VZ.segSujo=false;VZ.porCima=false;VZ.retomar=false;
+  if(modo==='ligacao'){VZ.desligada=false;try{$('iaVer').textContent='versão '+(window.NAVE_VERSAO||'local');}catch(e){}vzSaida(true,true);const n=iaNomePessoa();VZ.oiTxt=`Oi${n?', '+n:''}! Tô aqui, tô te ouvindo.`;
     VZ.oiP=iaVozApi({acao:'falar',texto:VZ.oiTxt}).then(r=>r.ok?r.arrayBuffer():Promise.reject(new Error('voz')));VZ.oiP.catch(()=>{});}$('iaBox').classList.add(modo==='ligacao'?'ligando':'ouvindo');
   if(modo==='ligacao'){$('iaCall').hidden=false;vzEstado('Conectando…');$('iaCallTxt').textContent='';}else{$('iaTxt').value='';$('iaTxt').placeholder='ouvindo… pode falar';}
   VZ.dg={v:'voz4',env:0,pico:0,msgs:{},ws:null,jeito:1,ua:navigator.userAgent.slice(0,120)};
@@ -2712,8 +2712,8 @@ async function vzComeca(modo){if(VZ.modo){if(VZ.modo==='ditado'&&vzJa())return;r
   ws.onopen=()=>{VZ.dg.ws='aberto';micP.then(()=>{if(VZ.ws!==ws)return;VZ.dg.ctx0=VZ.ctx.state;VZ.dg.sr=VZ.ctx.sampleRate;if(modo==='ligacao'){vzEstado('Chamando…');vzAtende();}else $('iaTxt').placeholder='ouvindo… toque no 🎙️ para mandar já';vzGrafo();})
     .catch(()=>{vzPara();iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Toque em "Permitir" quando o aparelho perguntar (ou libere em Ajustes › Safari › Microfone).'),'err');});};
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}VZ.dg.msgs[m.message_type]=(VZ.dg.msgs[m.message_type]||0)+1;if(/error/i.test(m.message_type||''))VZ.dg.erro=JSON.stringify(m).slice(0,300);
-    if(m.message_type==='partial_transcript'){if(vzSurda())return;if(vzRecente()&&!VZ.porCima){if(vzEco(m.text))return;if(vzOcupada())vzInterrompe();}VZ.parcial=m.text||'';vzTexto();}
-    else if(m.message_type==='committed_transcript'){if(vzSurda()){VZ.parcial='';return;}if(vzRecente()&&!VZ.porCima){if(vzEco(m.text)){VZ.parcial='';vzTexto();return;}if(vzOcupada())vzInterrompe();}const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
+    if(m.message_type==='partial_transcript'){if(vzSurda()){if(m.text)VZ.segSujo=true;return;}if(VZ.segSujo)return;if(vzRecente()&&!VZ.porCima){if(vzEco(m.text))return;if(vzOcupada())vzInterrompe();}VZ.parcial=m.text||'';vzTexto();}
+    else if(m.message_type==='committed_transcript'){if(vzSurda()||VZ.segSujo){VZ.segSujo=false;VZ.parcial='';vzTexto();return;}if(vzRecente()&&!VZ.porCima){if(vzEco(m.text)){VZ.parcial='';vzTexto();return;}if(vzOcupada())vzInterrompe();}const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
     else if(/error/i.test(m.message_type||'')){const q=/quota/i.test(m.message_type);vzPara();iaBolha('ai',iaFmt(q?'Acabaram os créditos de voz do mês. Avise o chefe; enquanto isso, escreva.':'A conexão de voz caiu. Toque de novo para falar.'),'err');}};
   ws.onclose=ev=>{VZ.dg.ws='fechou '+ev.code+' '+(ev.reason||'').slice(0,120);if(VZ.ws!==ws||!VZ.modo)return;
     /* 13/12: se o modelo novo (v3) recusar a conexão, volta sozinho para o anterior (v2) e religa — ela nem percebe */
@@ -2775,7 +2775,7 @@ function vzEco(txt){const nz=x=>x.replace(/y/g,'i').replace(/(.)\1+/g,'$1');cons
   return a.length<3?f>0:f>=0.5;}
 /* no viva-voz o iPhone não segura o eco: enquanto a IA fala e logo depois, nada do microfone entra (nem gasta) */
 function vzSurda(){return VZ.modo==='ligacao'&&(!!VZ.tocando||VZ.fila.length>0||Date.now()-(VZ.fimFala||0)<2500);}
-function vzRecente(){return vzOcupada()||Date.now()-(VZ.fimFala||0)<3000;}
+function vzRecente(){return vzOcupada()||Date.now()-(VZ.fimFala||0)<4000;}
 function vzInterrompe(){VZ.porCima=true;if(IA.fila){VZ.retomar=!iaTag(IA.ultimaFala||'').texto;IA.abortado=true;try{IA.ctrl&&IA.ctrl.abort();}catch(e){}}
   vzCala();VZ.fimFala=0;vzEstado('Te ouvindo…');$('iaCallTxt').textContent='';}
 /* voz da IA: fala cada frase assim que ela fica pronta, em ordem */
@@ -2830,7 +2830,7 @@ $('iaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pre
 $('iaMic').onclick=iaOuvir;
 $('iaLiga').onclick=iaLigar;
 $('iaDesliga').onclick=()=>vzPara(true);
-$('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();VZ.fimFala=0;vzEstado('Te ouvindo…');return;}if(VZ.modo==='ligacao'&&!VZ.mudo)vzJa();};
+$('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();VZ.fimFala=0;VZ.segSujo=false;vzEstado('Te ouvindo…');return;}if(VZ.modo==='ligacao'&&!VZ.mudo)vzJa();};
 $('iaVoz').onclick=()=>{vzCtx();IA.voz=!IA.voz;$('iaVoz').classList.toggle('on',IA.voz);$('iaVoz').textContent=IA.voz?'🔊':'🔈';if(!IA.voz)vzCala();};
 document.querySelectorAll('#iaChips [data-iac]').forEach(b=>b.onclick=()=>{const t={ajuda:'Estou com dificuldade aqui no app: ',chefe:'Chefe, ',lente:'Dúvida de lente: ',orc:'Monta um orçamento: ',venda:'Me ajuda nesta venda: o que você sugere?',lem:'Me lembra de '}[b.dataset.iac];
   if(b.dataset.iac==='venda'){iaEnvia(t,'texto');return;}$('iaTxt').value=t;$('iaTxt').focus();});
