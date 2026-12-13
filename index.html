@@ -2604,6 +2604,9 @@ function b64pcm(f32,de){const k=de/16000,n=Math.floor(f32.length/k),o=new Int16A
   let b='';const u=new Uint8Array(o.buffer);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b);}
 /* abre o microfone e um áudio novo DEPOIS da permissão (no iPhone, áudio criado antes deixa o microfone mudo).
    jeito 1: padrão do aparelho; jeito 2: sem filtros de eco/ruído (se o 1 vier mudo, troca sozinho). */
+function vzToken(){const ag=Date.now();let p=VZ.tokP;if(!p||ag-VZ.tokEm>12*60e3){p=vzBuscaToken();}VZ.tokP=null;setTimeout(vzPreparaToken,1500);return p;}
+function vzBuscaToken(){return iaVozApi({acao:'token'}).then(async r=>{const d=await r.json();if(!r.ok||!d.token)throw new Error(d.erro||'token');return d.token;});}
+function vzPreparaToken(){if(VZ.tokP&&Date.now()-VZ.tokEm<12*60e3)return;VZ.tokEm=Date.now();VZ.tokP=vzBuscaToken();VZ.tokP.catch(()=>{VZ.tokP=null;});}
 async function vzAbreMic(jeito){
   try{VZ.proc&&VZ.proc.disconnect();VZ.src&&VZ.src.disconnect();}catch(e){}VZ.proc=VZ.src=null;
   try{VZ.stream&&VZ.stream.getTracks().forEach(t=>t.stop());}catch(e){}
@@ -2617,7 +2620,7 @@ function vzGrafo(){const ctx=VZ.ctx;if(!ctx||!VZ.stream)return;try{if(ctx.state!
     VZ.dg.env++;VZ.dg.pico=Math.max(VZ.dg.pico,pk);VZ.envJeito++;VZ.pkJeito=Math.max(VZ.pkJeito,pk);
     if(VZ.modo==='ditado')$('iaMic').style.boxShadow=`0 0 0 ${Math.round(4+pk*40)}px rgba(255,90,110,.25)`;
     if(VZ.jeito===1&&VZ.envJeito>=28&&VZ.pkJeito<0.004&&!VZ.trocando){VZ.trocando=1;VZ.dg.mudo1=VZ.pkJeito;
-      vzAbreMic(2).then(()=>{VZ.trocando=0;vzGrafo();}).catch(()=>{VZ.trocando=0;});return;}
+      vzAbreMic(2).then(()=>{VZ.trocando=0;try{localStorage.setItem('vz-jeito','2');}catch(e){}vzGrafo();}).catch(()=>{VZ.trocando=0;});return;}
     VZ.ws.send(JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(d,ctx.sampleRate),commit:false,sample_rate:16000}));};
   const g=ctx.createGain();g.gain.value=0;VZ.src.connect(VZ.proc);VZ.proc.connect(g);g.connect(ctx.destination);}
 async function vzComeca(modo){if(VZ.modo)return vzPara();
@@ -2625,15 +2628,14 @@ async function vzComeca(modo){if(VZ.modo)return vzPara();
   VZ.modo=modo;VZ.base='';VZ.parcial='';VZ.mudo=false;$('iaBox').classList.add(modo==='ligacao'?'ligando':'ouvindo');
   if(modo==='ligacao'){$('iaCall').hidden=false;vzEstado('Conectando…');$('iaCallTxt').textContent='';}else{$('iaTxt').value='';$('iaTxt').placeholder='ouvindo… pode falar';}
   VZ.dg={v:'voz4',env:0,pico:0,msgs:{},ws:null,jeito:1,ua:navigator.userAgent.slice(0,120)};
-  try{await vzAbreMic(1);}
-  catch(e){vzPara();iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Toque em "Permitir" quando o aparelho perguntar (ou libere em Ajustes › Safari › Microfone).'),'err');return;}
-  const ctx=VZ.ctx;VZ.dg.ctx0=ctx.state;VZ.dg.sr=ctx.sampleRate;
-  let tok;try{const r=await iaVozApi({acao:'token'});const d=await r.json();if(!r.ok||!d.token)throw new Error(d.erro||'token');tok=d.token;}
-  catch(e){vzPara();if(modo==='ditado'){iaOuvirAparelho();}else iaBolha('ai',iaFmt('Não consegui ligar agora. Tenta de novo em instantes.'),'err');return;}
+  let jeitoSalvo=1;try{jeitoSalvo=+localStorage.getItem('vz-jeito')||1;}catch(e){}
+  const tokP=vzToken(),micP=vzAbreMic(jeitoSalvo);
+  let tok;try{tok=await tokP;}catch(e){micP.catch(()=>{});vzPara();if(modo==='ditado'){iaOuvirAparelho();}else iaBolha('ai',iaFmt('Não consegui ligar agora. Tenta de novo em instantes.'),'err');return;}
   if(!VZ.modo)return;
-  const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&language_code=pt&commit_strategy=vad&vad_silence_threshold_secs='+(modo==='ligacao'?'0.9':'1.2')+'&token='+encodeURIComponent(tok));VZ.ws=ws;
+  const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&language_code=pt&commit_strategy=vad&vad_silence_threshold_secs='+(modo==='ligacao'?'0.7':'0.8')+'&token='+encodeURIComponent(tok));VZ.ws=ws;
   clearTimeout(VZ.dgT);VZ.dgT=setTimeout(()=>vzDiag(modo),7000);
-  ws.onopen=()=>{VZ.dg.ws='aberto';if(modo==='ligacao')vzEstado('Pode falar, estou ouvindo');vzGrafo();};
+  ws.onopen=()=>{VZ.dg.ws='aberto';micP.then(()=>{if(VZ.ws!==ws)return;VZ.dg.ctx0=VZ.ctx.state;VZ.dg.sr=VZ.ctx.sampleRate;if(modo==='ligacao')vzEstado('Pode falar, estou ouvindo');vzGrafo();})
+    .catch(()=>{vzPara();iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Toque em "Permitir" quando o aparelho perguntar (ou libere em Ajustes › Safari › Microfone).'),'err');});};
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}VZ.dg.msgs[m.message_type]=(VZ.dg.msgs[m.message_type]||0)+1;if(/error/i.test(m.message_type||''))VZ.dg.erro=JSON.stringify(m).slice(0,300);
     if(m.message_type==='partial_transcript'){VZ.parcial=m.text||'';vzTexto();}
     else if(m.message_type==='committed_transcript'){const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
@@ -2681,7 +2683,7 @@ $('iaFotoIn').addEventListener('change',ev=>{const f=ev.target.files&&ev.target.
     $('iaFotoPrev').querySelector('button').onclick=iaFotoLimpa;};img.src=u;});
 /* ---------- abrir / fechar / nome da IA ---------- */
 function iaMin(){if(VZ.modo)vzPara(true);$('iaBox').hidden=true;}
-async function iaAbre(){const q=iaQuem();if(!q)return;$('iaBox').hidden=false;$('iaQuem').textContent=iaNomePessoa();
+async function iaAbre(){const q=iaQuem();if(!q)return;$('iaBox').hidden=false;try{vzPreparaToken();}catch(e){}$('iaQuem').textContent=iaNomePessoa();
   if(!IA.dbOk[q]){IA.dbOk[q]=1;try{const r=await iaApi('GET','ia_perfil?select=nome_ia&quem=eq.'+q);if(r&&r[0]&&r[0].nome_ia)IA.nome[q]=r[0].nome_ia;}catch(e){}}
   $('iaNome').textContent=IA.nome[q]||'Sua IA';
   if($('iaMsgs').dataset.q!==q){$('iaMsgs').dataset.q=q;$('iaMsgs').innerHTML='';
