@@ -1292,7 +1292,36 @@ $('btTrocar').onclick=()=>escolher('Trocar pessoa','Quem vai usar o aparelho ago
 /* PASSAR VENDA: a mesma venda continua com a colega; o crédito continua da dona */
 $('btOps').onclick=()=>folha('Esta venda','Trocar quem está no aparelho ou passar a venda para outra pessoa.',[
   {html:`<div class="av">⇄</div><div><b>Trocar pessoa</b><small>A venda fica salva onde parou</small></div>`,on:()=>{fechaSheet();$('btTrocar').click();}},
-  {html:`<div class="av" style="--c:#8B5CFF">→</div><div><b>Passar venda</b><small>Outra pessoa continua e finaliza</small></div>`,on:()=>{fechaSheet();$('btPassar').click();}}]);
+  {html:`<div class="av" style="--c:#8B5CFF">→</div><div><b>Passar venda</b><small>Outra pessoa continua e finaliza</small></div>`,on:()=>{fechaSheet();$('btPassar').click();}},
+  {html:`<div class="av" style="--c:var(--amber)">📄</div><div><b>Cliente não fechou: virar orçamento</b><small>Vira orçamento (PDF, imprimir ou WhatsApp) e a venda é desistida</small></div>`,on:()=>{fechaSheet();vendaVirarOrc();}},
+  {html:`<div class="av" style="--c:#FF5A6E">✕</div><div><b>Desistir da venda</b><small>Sem orçamento. Fica registrado quem desistiu</small></div>`,on:()=>{fechaSheet();confirmaDesistir();}}]);
+/* 13/12/2026: venda que não fechou → orçamento (e/ou desistência), sempre registrada */
+function rxDaVenda(){return ['OD','OE'].map(o=>{const g=c=>val(`rx1-${o}-${c}`);if(!g('esf'))return '';
+  const sg=(S.sinal[`rx1-${o}-esf`]||'-')==='-'?'−':'+';return `${o} ${sg}${g('esf')}${g('cil')?' −'+g('cil'):''}${g('eixo')?' × '+g('eixo'):''}${g('add')?' ad +'+g('add'):''}`}).filter(Boolean).join(' · ');}
+function orcDaVenda(){totais();const R=S.res||{L:[]},p=S.sess||S.pessoa||S.dona,o=novoOrc(p);
+  const limpa=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();let cab='';
+  const semCod=t=>limpa(t).replace(/\s*\bOS[A-Z]{2}\d{3,}\w*/g,'').trim();
+  const DSC={'Óculos de sol':val('solDesc'),'Armação avulsa':val('arm3'),'Acessórios':val('acDesc')};
+  R.L.forEach(([k,v,t])=>{if(t==='h'){cab=semCod(k);return;}if(t==='s'||t==='och'||t==='falta'||v==null||!v)return;
+    let d=semCod(k);const x=DSC[d];if(x&&v>0)d+=' · '+x;
+    o.itens.push({t:v<0?'desc':/lente/i.test(d)?'lente':/sol/i.test(d)?'solar':'armacao',d,det:cab,p:Math.round(v*100)/100,q:1,cod:'',em:''});});
+  o.cli=val('nome');o.tel=val('tel');const rx=rxDaVenda();o.obs=[rx?'Receita: '+rx:'',val('cpf')?'CPF '+val('cpf'):''].filter(Boolean).join(' · ');o.deVenda=S.os;
+  return o;}
+function desisteVenda(motivo){if(!temVenda())return;const os=S.os,cli=val('nome')||'cliente sem nome',d=S.dona,p=S.sess||S.pessoa;
+  loga(d[0],'desistiu da venda '+os+' ('+cli+')'+(motivo?' · '+motivo:''),'#FF5A6E');
+  if(window.NaveNuvem)NaveNuvem.evento('venda_desistida',os,{cliente:cli,motivo:motivo||'',total:(S.res||{}).tot||0,dona:d[0]},p?p[1]:null);
+  S.os=null;S.dona=null;S.feito=false;topo();renderFila();}
+function vendaVirarOrc(){if(!temVenda())return;const o=orcDaVenda();
+  if(!o.itens.length){folha('Nada para orçar ainda','Ponha pelo menos uma armação, lente ou produto na venda para virar orçamento.',[{html:'<div class="av">‹</div><div><b>Voltar para a venda</b></div>',on:fechaSheet}]);return;}
+  folha('Virar orçamento?',`${o.cli||'Cliente sem nome'} · ${brl(orcTotal(o))}. A venda ${S.os} é desistida e vira o orçamento ${o.num}, pronto para PDF, imprimir ou WhatsApp.`,[
+    {html:'<div class="av" style="--c:var(--amber)">📄</div><div><b>Sim, virar orçamento</b><small>Válido por '+ORC_VALIDADE+' dias</small></div>',on:()=>{fechaSheet();
+      S.orcs[o.id]=o;S.orc=o;orcGrava(true);desisteVenda('virou orçamento '+o.num);S.aba='produtos';abrirOrc();}},
+    {html:'<div class="av">‹</div><div><b>Não, continuar a venda</b></div>',on:fechaSheet}]);}
+function confirmaDesistir(){if(!temVenda())return;
+  folha('Desistir da venda?',`${val('nome')||'Cliente sem nome'} · ${S.os}. A venda sai da sua lista e fica registrado que você desistiu.`,[
+    {html:'<div class="av" style="--c:#FF5A6E">✕</div><div><b>Sim, desistir</b><small>Cliente não quis</small></div>',on:()=>{fechaSheet();desisteVenda('cliente não quis');show('fila');}},
+    {html:'<div class="av" style="--c:var(--amber)">📄</div><div><b>Virar orçamento antes</b><small>O cliente leva o orçamento</small></div>',on:()=>{fechaSheet();vendaVirarOrc();}},
+    {html:'<div class="av">‹</div><div><b>Não, continuar a venda</b></div>',on:fechaSheet}]);}
 $('btPassar').onclick=()=>{if(!temVenda())return;
   escolher('Passar esta venda','Para quem a venda vai? A pessoa aceita com o PIN e continua exatamente esta venda. O crédito continua de quem começou.',EQUIPE.concat(Object.values(GER)).filter(e=>e[0]!==S.pessoa[0]),q=>
     pedirPin(q,'Pedido para '+q[1],`${S.pessoa[1]} está passando a venda de ${val('nome')||'cliente sem nome'} (${S.os}). Aceite com seu PIN`,q=>{
@@ -1482,6 +1511,7 @@ function orcGrava(nuvem){const L=Object.values(S.orcs).sort((a,b)=>b.em-a.em),gu
   try{localStorage.setItem(ORC_K,JSON.stringify(guarda));}catch(e){}
   if(nuvem&&S.orc&&window.NaveNuvem)NaveNuvem.salvarEstado('orc:'+S.orc.id,S.orc,S.orc.por);}
 const orcTotal=o=>Math.max(0,o.itens.reduce((s,i)=>s+i.p*i.q,0)-(+o.desc||0));
+const orcVal=i=>i.p<0?'− '+brl(-i.p*i.q):brl(i.p*i.q);
 const orcSub=o=>o.itens.reduce((s,i)=>s+i.p*i.q,0);
 const dataCurta=t=>new Date(t).toLocaleDateString('pt-BR');
 function novoOrc(p){const d=new Date(),z=n=>String(n).padStart(2,'0');
@@ -1508,14 +1538,14 @@ async function orcBuscaCat(q){if(!window.NaveNuvem||fabDoTexto((q.split(/\s+/)[0
   return (R||[]).map(x=>({t:x.tipo==='solar'?'solar':x.tipo==='armacao'?'armacao':'outro',k:x.tipo==='solar'?'SOL':x.tipo==='armacao'?'ARM':'ACE',d:armNome({descricao:x.descricao,grife:x.marca,ref:x.ref}),det:'código '+x.ref,p:+x.preco||0,cod:x.ref,info:'código '+x.ref}));}
 function abrirOrc(){const o=S.orc;show('orc');
   $('orcCab').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1 style="margin:0">Orçamento</h1><span class="tag t-mute">${escA(o.num)}</span></div>
-    <p class="sub">Feito por ${escA(o.por)} em ${dataCurta(o.em)} · válido até ${dataCurta(o.validade)}. Não vira venda nem OS.</p>`;
+    <p class="sub">Feito por ${escA(o.por)} em ${dataCurta(o.em)} · válido até ${dataCurta(o.validade)}. ${o.deVenda?'Veio da venda '+escA(o.deVenda)+' (cliente não fechou).':'Não vira venda nem OS.'}</p>`;
   $('orcCli').value=o.cli||'';$('orcTel').value=o.tel||'';$('orcObs').value=o.obs||'';$('orcDesc').value=o.desc?fmtP(+o.desc):'';$('orcQ').value='';
   $('orcRes').innerHTML='';renderOrcItens();setTimeout(()=>$('orcQ').focus(),60);}
 function renderOrcItens(){const o=S.orc;if(!o)return;
   $('orcItens').innerHTML=o.itens.length?o.itens.map((i,n)=>`<div class="osrow" style="--ec:${i.t==='lente'?'#8B5CFF':i.t==='solar'?'var(--amber)':'var(--cyan)'};display:grid;grid-template-columns:1fr auto;gap:6px 10px">
       <div><b>${escA(i.d)}</b><small>${escA(i.det||'')}${i.em?' · '+escA(i.em):''}</small></div>
-      <div style="text-align:right"><b>${brl(i.p*i.q)}</b>${i.q>1?`<small>${i.q} × ${brl(i.p)}</small>`:''}</div>
-      <div class="chips" style="grid-column:1/-1;gap:6px"><button class="chip" type="button" data-oq="${n}" data-d="-1" aria-label="Menos um">−</button><span class="tag t-mute" style="padding:6px 12px">${i.q}</span><button class="chip" type="button" data-oq="${n}" data-d="1" aria-label="Mais um">+</button><button class="chip" type="button" data-orm="${n}">Tirar</button></div></div>`).join('')
+      <div style="text-align:right"><b${i.p<0?' style="color:var(--green,#3DFF9A)"':''}>${orcVal(i)}</b>${i.q>1?`<small>${i.q} × ${brl(i.p)}</small>`:''}</div>
+      <div class="chips" style="grid-column:1/-1;gap:6px">${i.p<0?'':`<button class="chip" type="button" data-oq="${n}" data-d="-1" aria-label="Menos um">−</button><span class="tag t-mute" style="padding:6px 12px">${i.q}</span><button class="chip" type="button" data-oq="${n}" data-d="1" aria-label="Mais um">+</button>`}<button class="chip" type="button" data-orm="${n}">Tirar</button></div></div>`).join('')
     :'<p class="note">Busque acima e toque em “+ Pôr no orçamento”. Pode bipar a etiqueta da armação.</p>';
   const sub=orcSub(o),tot=orcTotal(o);
   $('orcTot').innerHTML=`<div class="kv"><span>Soma dos itens</span><b>${brl(sub)}</b>${+o.desc?`<span>Desconto</span><b>− ${brl(+o.desc)}</b>`:''}<span>Total</span><b style="font-size:22px;font-family:var(--display)">${brl(tot)}</b></div>`;
@@ -1532,7 +1562,7 @@ function orcBuscaUI(){const q=val('orcQ').trim();let L=orcBusca(q);const pinta=(
   SS.orcT=setTimeout(async()=>{const C=await orcBuscaCat(q);if(val('orcQ').trim()!==q)return;L=L.concat(C);if(!L.length){$('orcRes').innerHTML='<p class="note">Nada encontrado. Confira o código ou apague uma palavra.</p>';return;}pinta();},220);}
 /* texto e página para o cliente */
 function orcTexto(o){const L=[`*Litz Armações · Orçamento ${o.num}*`];if(o.cli)L.push('Cliente: '+o.cli);L.push('');
-  o.itens.forEach(i=>L.push(`• ${i.d}${i.t==='lente'&&i.info?' · '+i.info:i.cod?' ('+i.cod+')':''}${i.q>1?' · '+i.q+' un.':''}: ${brl(i.p*i.q)}`));
+  o.itens.forEach(i=>L.push(`• ${i.d}${i.t==='lente'&&i.info?' · '+i.info:i.cod?' ('+i.cod+')':''}${i.q>1?' · '+i.q+' un.':''}: ${orcVal(i)}`));
   L.push('');if(+o.desc)L.push(`Soma: ${brl(orcSub(o))}\nDesconto: − ${brl(+o.desc)}`);L.push(`*Total: ${brl(orcTotal(o))}*`);
   if(o.obs)L.push('',o.obs);L.push('',`Válido até ${dataCurta(o.validade)}. Atendimento: ${o.por}.`);return L.join('\n');}
 function orcDocHTML(o){const e=escA;return `<!doctype html><html><head><meta charset="utf-8"><title>${e(o.num)}</title><style>body{font:14px -apple-system,Inter,Arial,sans-serif;color:#111;margin:28px}
@@ -1540,7 +1570,7 @@ function orcDocHTML(o){const e=escA;return `<!doctype html><html><head><meta cha
   .tot td{font-weight:700;font-size:17px;border:0}.top{display:flex;justify-content:space-between;align-items:center}.top img{height:44px}small{color:#666}</style></head><body>
   <div class="top"><div><h1>Orçamento ${e(o.num)}</h1><small>${dataCurta(o.em)} · válido até ${dataCurta(o.validade)} · atendimento: ${e(o.por)}</small></div><img src="${LOGO}" alt="Litz"></div>
   ${o.cli||o.tel?`<p><b>Cliente:</b> ${e(o.cli||'')}${o.tel?' · '+e(o.tel):''}</p>`:''}
-  <table><tr><th>Item</th><th class="v">Qtd.</th><th class="v">Valor</th></tr>${o.itens.map(i=>`<tr><td>${e(i.d)}${i.info?`<br><small>${e(i.info)}</small>`:''}</td><td class="v">${i.q}</td><td class="v">${brl(i.p*i.q)}</td></tr>`).join('')}
+  <table><tr><th>Item</th><th class="v">Qtd.</th><th class="v">Valor</th></tr>${o.itens.map(i=>`<tr><td>${e(i.d)}${i.info?`<br><small>${e(i.info)}</small>`:''}</td><td class="v">${i.p<0?'':i.q}</td><td class="v">${orcVal(i)}</td></tr>`).join('')}
   ${+o.desc?`<tr><td>Desconto</td><td></td><td class="v">− ${brl(+o.desc)}</td></tr>`:''}<tr class="tot"><td>Total</td><td></td><td class="v">${brl(orcTotal(o))}</td></tr></table>
   ${o.obs?`<p>${e(o.obs)}</p>`:''}<p><small>Orçamento sem compromisso. Preços válidos até ${dataCurta(o.validade)}.</small></p></body></html>`;}
 function imprimeHTML(html){if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
@@ -1556,6 +1586,7 @@ function orcVirarVenda(){const o=S.orc;const e=EQUIPE.find(x=>x[0]===o.porId)||n
   const vai=p=>{novaVenda(p);$('nome').value=o.cli||'';$('tel').value=o.tel||'';
     const arm=o.itens.find(i=>i.cod&&i.t==='armacao');if(arm&&$('armCod1')){$('armCod1').value=arm.cod;armCodigo(1);}
     status();};
+  if(S.sess){vai(S.sess);return;}
   escolher('Quem vai fazer a venda?','Escolha e digite o PIN. Cliente e armação do orçamento entram na venda; a lente você escolhe na venda.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',vai));}
 $('orcFazer').onclick=fazerOrcamento;
 $('orcQ').addEventListener('input',orcBuscaUI);
@@ -4600,7 +4631,7 @@ function parHTML(r,f){const L=f.log||[],ult=L[L.length-1],fl=faltasFicha(f);
     ${f.st>0&&r.etapa<4||f.st===3?`<button class="desf" type="button" data-desf="${esc(f.sub)}">↩ Desfazer “${['','Enviado','Voltou','Entregue'][f.st]}”</button>`:''}
     <div class="trk">${PASSOS_PAR.map((t,i)=>`<span class="${i<=f.st?'ok':''}${i===f.st+1?' nx':''}"><i></i>${t}</span>`).join('')}</div><small>${txt}</small>${garH}${btnA}${dadosHTML(f.os?f:{...f,os:r.os})}</div>`;}
 /* quem está fazendo: nome + PIN (vale por 5 minutos para bipar vários) */
-function quem(tit,cb,reusar){if(reusar&&S.leitor&&Date.now()-S.leitorT<3e5){S.leitorT=Date.now();cb(S.leitor);return;}S.leitor=null;
+function quem(tit,cb,reusar){if(S.sess){cb(S.sess);return;}if(reusar&&S.leitor&&Date.now()-S.leitorT<3e5){S.leitorT=Date.now();cb(S.leitor);return;}S.leitor=null;
   if(opAtual()){const o=opAtual();cb(o);return;}
   escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado quem fez.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',p=>{S.leitor=p;S.leitorT=Date.now();cb(p);}));}
 function lerQR(continua){quem('Quem está bipando?',p=>{
