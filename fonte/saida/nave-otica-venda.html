@@ -42,12 +42,14 @@ button{cursor:pointer}
 #sairBt[hidden]{display:none}
 /* ===== IA das meninas ===== */
 #iaOrb{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:38;width:30px;height:96px;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#iaOrb::before{content:"✦";position:absolute;right:0;top:6px;bottom:6px;width:16px;border-radius:10px 0 0 10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;line-height:1;background:linear-gradient(#7CF0FF,#22A8FF 50%,#3D2BFF);box-shadow:0 0 12px rgba(34,229,255,.8),0 0 26px rgba(61,43,255,.45);animation:iaRisco 2.6s ease-in-out infinite}
+#iaOrb::before{content:"‹";position:absolute;right:0;top:4px;bottom:4px;width:20px;border-radius:12px 0 0 12px;display:flex;align-items:center;justify-content:center;color:#fff;font:800 18px/1 Inter,sans-serif;padding-right:2px;background:linear-gradient(#7CF0FF,#22A8FF 50%,#3D2BFF);box-shadow:0 0 12px rgba(34,229,255,.8),0 0 26px rgba(61,43,255,.45);animation:iaRisco 2.6s ease-in-out infinite}
+#iaOrb::after{content:"";position:absolute;right:20px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#7CF0FF;box-shadow:0 0 8px #22E5FF;opacity:.0}
+#iaBox.puxando{transition:none!important;visibility:visible!important}
 @keyframes iaRisco{0%,100%{opacity:.75}50%{opacity:1;box-shadow:0 0 16px rgba(34,229,255,.95)}}
 #iaOrb[hidden]{display:none}
 @keyframes iaPulsa{0%,100%{box-shadow:0 0 0 5px rgba(34,229,255,.14),0 0 26px rgba(34,229,255,.6),0 0 60px rgba(61,43,255,.4)}50%{box-shadow:0 0 0 9px rgba(34,229,255,.08),0 0 34px rgba(34,229,255,.85),0 0 80px rgba(61,43,255,.55)}}
 #iaBox{position:fixed;right:0;top:0;bottom:0;left:auto;width:min(94vw,460px);z-index:40;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);background:rgba(5,12,30,.97);border-left:1px solid rgba(34,229,255,.45);border-radius:24px 0 0 24px;box-shadow:-12px 0 50px rgba(0,0,0,.55),-2px 0 30px rgba(34,229,255,.12);transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.85,.25,1),visibility 0s;will-change:transform;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-#iaBox[hidden]{display:flex;transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .25s ease-in,visibility 0s .25s}
+#iaBox[hidden]{display:flex!important;transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .25s ease-in,visibility 0s .25s}
 
 .iahd{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}.iahd .mini{width:38px;height:38px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff 0,#7CF0FF 18%,#22A8FF 45%,#3D2BFF 82%);box-shadow:0 0 16px rgba(34,229,255,.6)}
 .iahd .iapill{font:800 12.5px Inter,sans-serif!important;padding:7px 11px!important;margin-left:4px!important;border-radius:999px!important;border:1px solid rgba(37,211,102,.55)!important;color:#7CF5A8!important;background:rgba(37,211,102,.10)!important;white-space:nowrap}.iahd .iapill.viva{border-color:rgba(255,176,32,.6)!important;color:#FFD58A!important;background:rgba(255,176,32,.10)!important}.iahd b{font-size:17px;display:block}.iahd small{color:var(--muted);font-size:12.5px}.iahd button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:26px;cursor:pointer;padding:4px 8px}
@@ -2866,8 +2868,12 @@ $('iaOrb').onclick=()=>{$('iaBox').hidden?iaAbre():iaMin();};
 (()=>{let x0=null,y0=0;const box=$('iaBox');
   box.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;},{passive:true});
   box.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=Math.abs(t.clientY-y0);x0=null;if(dx>70&&dy<50)iaMin();},{passive:true});
-  let o0=null;$('iaOrb').addEventListener('touchstart',e=>{o0=e.touches[0].clientX;},{passive:true});
-  $('iaOrb').addEventListener('touchend',e=>{if(o0!==null&&o0-e.changedTouches[0].clientX>15&&box.hidden){e.preventDefault();iaAbre();}o0=null;});})();
+  let o0=null,ox=0,mov=false;const W=()=>box.getBoundingClientRect().width||Math.min(innerWidth*.94,460);
+  $('iaOrb').addEventListener('touchstart',e=>{if(!box.hidden)return;o0=e.touches[0].clientX;ox=0;mov=false;},{passive:true});
+  $('iaOrb').addEventListener('touchmove',e=>{if(o0===null)return;ox=Math.max(0,o0-e.touches[0].clientX);if(ox>6&&!mov){mov=true;box.classList.add('puxando');box.style.transform=`translateX(${W()}px)`;}
+    if(mov){e.preventDefault();box.style.transform=`translateX(${Math.max(0,W()-ox)}px)`;$('iaOrb').style.transform=`translate(${-Math.min(ox,W())}px,-50%)`;}},{passive:false});
+  $('iaOrb').addEventListener('touchend',e=>{if(o0===null)return;o0=null;if(!mov)return;e.preventDefault();box.classList.remove('puxando');const abre=ox>W()*.25;$('iaOrb').style.transform='';
+    box.style.transform='';if(abre)iaAbre();});})();
 $('iaFecha').onclick=iaMin;
 $('iaNome').onclick=()=>{if(!$('iaNomeIn'))iaPedeNome();};
 $('iaEnv').onclick=()=>iaEnvia(val('iaTxt'),'texto');
