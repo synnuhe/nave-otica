@@ -28,6 +28,18 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 120px}
 .brand{display:flex;justify-content:center;padding:6px 0 10px}
+/* 13/12/2026: entrada com PIN (sessão por aparelho) */
+#entrada{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;
+  background:radial-gradient(900px 520px at 50% -10%,rgba(30,90,220,.5),transparent 60%),radial-gradient(600px 400px at 50% 110%,rgba(34,229,255,.12),transparent 60%),linear-gradient(180deg,#03060F,#071431)}
+#entrada[hidden]{display:none}
+#entrada .elogo{height:44px;filter:drop-shadow(0 0 18px rgba(34,229,255,.35))}
+#entrada h1{margin:0;font:800 34px 'Space Grotesk',Inter,sans-serif;letter-spacing:8px;color:#BFF6FF;text-shadow:0 0 22px rgba(34,229,255,.6)}
+#entrada .esub{margin:-8px 0 6px;color:var(--muted,#9DB0D0);font-size:15px}
+#entrada .ebt{min-width:260px;min-height:64px;border:0;border-radius:20px;background:#22E5FF;color:#04122B;font:800 19px Inter,sans-serif;box-shadow:0 0 0 8px rgba(34,229,255,.12),0 0 40px rgba(34,229,255,.55);cursor:pointer}
+#entrada .kp{width:min(300px,82vw)}#entrada .emsg{min-height:20px;color:var(--muted,#9DB0D0);font-size:14px;margin:0}
+#entrada .emsg.err{color:#FF8A9E}
+#sairBt{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:30;display:flex;align-items:center;gap:7px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid rgba(120,170,255,.3);background:rgba(4,9,22,.85);color:var(--ink,#EAF1FF);font:700 13px Inter,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer}
+#sairBt[hidden]{display:none}#sairBt .av{width:28px;height:28px;font-size:13px}#sairBt em{font-style:normal;color:#FF8A9E;border-left:1px solid rgba(120,170,255,.25);padding-left:8px}
 .brand img{height:24px;opacity:.92;filter:drop-shadow(0 0 10px rgba(34,229,255,.45))}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
 h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
@@ -783,13 +795,22 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 .rxt{margin:0;font-size:14px;color:var(--ink)}
 </style>
 
+<div id="entrada" role="dialog" aria-label="Entrar com PIN">
+  <img class="elogo" alt="litz" src="data:image/png;base64,__LOGO__">
+  <h1>NAVE</h1>
+  <p class="esub" id="enSub">Toque para entrar com o seu PIN</p>
+  <button class="ebt" type="button" id="enBt">Entrar com PIN</button>
+  <div id="enPin" hidden><div class="dots" id="enDots" style="justify-content:center;margin:4px 0 14px"><i></i><i></i><i></i><i></i></div><div class="kp" id="enKp"></div></div>
+  <p class="emsg" id="enMsg"></p>
+</div>
+<button type="button" id="sairBt" hidden aria-label="Sair"><span class="av" id="sairAv">—</span><span id="sairNome"></span><em>Sair</em></button>
 <div class="wrap" id="app">
   <div class="brand"><img alt="litz" src="data:image/png;base64,__LOGO__"></div>
 
   <!-- FILA -->
   <section class="screen" id="s-fila">
     <h1>Fila de atendimento</h1>
-    <p class="sub">Toque no seu nome e digite o PIN para assumir a vez</p>
+    <p class="sub">Toque no seu nome para atender. Se for outra pessoa, ela digita o PIN dela.</p>
     <button class="vez" id="vez" type="button"></button>
     <div class="eqhd"><span class="lbl">Equipe</span><span class="leg"><i class="c-livre"></i>Livre<i class="c-mais"></i>Pega +1<i class="c-ocupada"></i>Ocupada<i class="c-pausa"></i>Pausa</span></div>
     <div class="lista" id="fila"></div>
@@ -1125,7 +1146,7 @@ function renderFila(){
   const vez=vezDe();
   if(vez){const p=pessoa(vez),mais=situacao(vez)==='mais';
     $('vez').innerHTML=`<div class="av">${p[1][0]}</div><div><small>É A VEZ DE</small><b>${p[1]}</b><span>${mais?'Já está atendendo, mas avisou que pega mais um':'Toque para assumir o próximo cliente'}</span></div>`;
-    $('vez').onclick=()=>{S.pinVez=true;abrirPin(p[0]);};$('vez').classList.remove('cheia');$('vez').classList.toggle('mais',mais);}
+    $('vez').onclick=()=>comoPessoa(p[0],e=>{S.pinVez=true;posPin(e);});$('vez').classList.remove('cheia');$('vez').classList.toggle('mais',mais);}
   else{$('vez').innerHTML=`<div><small>FILA</small><b style="font-size:26px">Ninguém disponível</b><span>Todas ocupadas ou em pausa. Quem puder pegar mais um, toque na etiqueta.</span></div>`;$('vez').onclick=null;$('vez').classList.add('cheia');$('vez').classList.remove('mais');}
   let pos=0;
   $('fila').innerHTML=S.fila.map(id=>{const e=pessoa(id),st=situacao(id),C=clientesDe(id),nv=id===vez;
@@ -1146,12 +1167,56 @@ function renderFila(){
 function folha(tit,msg,itens){$('shAv').hidden=true;$('shDots').hidden=true;$('shKp').hidden=true;$('shTit').textContent=tit;$('shMsg').textContent=msg;
   $('shLista').innerHTML=itens.map((x,k)=>`<button class="pess" type="button" data-fi="${k}">${x.html}</button>`).join('');
   $('shLista').querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>itens[+b.dataset.fi].on());$('sheet').hidden=false;}
-function tocaPessoa(id){const e=pessoa(id),C=clientesDe(id);
-  if(!C.length){S.pinVez=id===vezDe();abrirPin(id);return;}
+/* ===== Sessão do aparelho (13/12/2026) =====
+   Abre o app → "Entrar com PIN". O PIN diz quem está com o aparelho. Tudo (venda, OS, pagamento, bipes) fica no nome dela
+   sem pedir PIN de novo. Tocar no nome de OUTRA pessoa na fila pede o PIN dela e o aparelho passa a ser dela.
+   "Sair" (canto de cima) guarda a venda onde parou e volta para a entrada. */
+S.sess=null;
+const TODOS=()=>EQUIPE.concat(Object.values(GER));
+function sessUI(){const e=S.sess;$('sairBt').hidden=!e;if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
+function abreEntrada(){fechaSheet();S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
+  $('enMsg').textContent='';$('enMsg').className='emsg';$('entrada').hidden=false;sessUI();}
+function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();}
+function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
+  const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
+  if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda guardada. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas guardadas. Qual quer continuar?',[
+    ...minhas.map(x=>({html:`<div class="av">${(x.cliente||'?')[0]}</div><div><b>${esc(x.cliente||'Cliente sem nome')}</b><small>${x.os} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,
+      on:()=>{fechaSheet();guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));}})),
+    {html:'<div class="av">☰</div><div><b>Ir para a fila</b><small>As vendas continuam guardadas</small></div>',on:fechaSheet}]);}
+function sairSess(){if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S.sess=null;S.ger=null;S.pessoa=null;S.dona=null;topo();renderFila();show('fila');abreEntrada();}
+/* quem vai mexer: a dona da sessão segue direto; outra pessoa digita o PIN e o aparelho passa a ser dela */
+function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e=pessoa(id);
+  pedirPin(e,'Olá, '+e[1].replace(/ \(.*\)/,''),(S.sess?S.sess[1].replace(/ \(.*\)/,'')+' está com o aparelho. ':'')+'Digite o PIN de '+e[1].replace(/ \(.*\)/,''),p=>{
+    if(S.sess&&S.sess[0]!==p[0]){guardaAtual();loga(p[0],'pegou o aparelho de '+S.sess[1]);}iniciaSess(p);topo();renderFila();cb(p);});}
+/* depois de identificada: volta na venda guardada dela ou começa uma nova */
+function posPin(e){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
+  if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
+    folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
+      {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
+      {html:'<div class="av">+</div><div><b>Atender outro cliente</b><small>Esta venda fica salva e você volta nela depois</small></div>',on:()=>{fechaSheet();novaVenda(e);}}]);}
+  else novaVenda(e);}
+$('enKp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<button type="button" data-k="${k}" aria-label="${k==='⌫'?'Apagar':k}">${k}</button>`:'<span></span>').join('');
+function enDots(){[...$('enDots').children].forEach((d,i)=>d.className=i<S.enPin.length?'on':'')}
+$('enBt').onclick=()=>{$('enBt').hidden=true;$('enPin').hidden=false;S.enPin='';enDots();$('enSub').textContent='Digite o seu PIN';
+  $('enMsg').textContent=semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':'';};
+$('enKp').onclick=ev=>{const k=ev.target.closest('button')?.dataset.k;if(!k)return;$('enDots').className='dots';$('enMsg').className='emsg';
+  if(k==='⌫'){S.enPin=S.enPin.slice(0,-1);enDots();return}
+  if(S.enPin.length>=4)return;S.enPin+=k;enDots();
+  if(S.enPin.length===4)setTimeout(()=>{const pin=S.enPin;const ach=TODOS().filter(e=>pinOk(e,pin));
+    if(ach.length===1){S.enPin='';entrou(ach[0]);}
+    else{$('enDots').className='dots err';$('enMsg').className='emsg err';$('enMsg').textContent=semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':ach.length>1?'Este PIN está repetido. Fale com a gerência.':'PIN não encontrado. Tente de novo.';S.enPin='';setTimeout(enDots,350);}
+  },160);};
+$('sairBt').onclick=()=>{const e=S.sess;if(!e)return;const v=temVenda();
+  folha('Sair do aparelho?',(v?'A venda de '+(val('nome')||'cliente sem nome')+' fica guardada onde parou. ':'')+'Quem pegar o aparelho entra com o PIN dela.',[
+    {html:'<div class="av" style="--c:#FF5A6E">⏻</div><div><b>Sair</b><small>Volta para "Entrar com PIN"</small></div>',on:()=>{fechaSheet();sairSess();}},
+    {html:'<div class="av">‹</div><div><b>Continuar</b><small>'+esc(e[1].replace(/ \(.*\)/,''))+' segue com o aparelho</small></div>',on:fechaSheet}]);};
+function tocaPessoa(id){comoPessoa(id,()=>tocaPessoa2(id));}
+function tocaPessoa2(id){const e=pessoa(id),C=clientesDe(id);
+  if(!C.length){S.pinVez=id===vezDe();posPin(S.sess);return;}
   folha(e[1],'Escolha o cliente ou comece um novo atendimento.',[
     ...C.map(c=>({html:`<div class="av" style="--c:var(--sc,var(--cyan))">${(c.cli||'?')[0]}</div><div><b>${c.cli||'Cliente sem nome'}</b><small>${c.fase||'em atendimento'} · ${ha(c.ini||c.t)}</small></div><span class="tag t-mute">Continuar</span>`,
-      on:()=>{fechaSheet();if(!c.salva){show('venda');return;}const x=S.salvas[c.os];pedirPin(x.dona,'Continuar a venda','Venda de '+x.dona[1]+'. Digite o PIN',p=>{guardaAtual();delete S.salvas[x.os];restore(x,p);loga(id,'voltou ao cliente '+(x.cliente||'sem nome'));});}})),
-    {html:`<div class="av">+</div><div><b>Novo cliente</b><small>${situacao(id)==='ocupada'?'Ela está marcada como ocupada':'Atender mais um'}</small></div>`,on:()=>{fechaSheet();S.pinVez=id===vezDe();abrirPin(id);}}]);
+      on:()=>{fechaSheet();if(!c.salva){show('venda');return;}const x=S.salvas[c.os];guardaAtual();delete S.salvas[x.os];restore(x,S.sess);loga(id,'voltou ao cliente '+(x.cliente||'sem nome'));}})),
+    {html:`<div class="av">+</div><div><b>Novo cliente</b><small>${situacao(id)==='ocupada'?'Ela está marcada como ocupada':'Atender mais um'}</small></div>`,on:()=>{fechaSheet();S.pinVez=id===vezDe();novaVenda(S.sess);}}]);
 }
 function abrirPin(id){S.pinDe=id;S.pin='';const e=pessoa(id);$('pinAv').textContent=e[1][0];$('pinNome').textContent='Olá, '+e[1];$('pinMsg').textContent=semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':'Digite seu PIN pessoal';$('dots').className='dots';dots();show('pin');}
 function dots(){[...$('dots').children].forEach((d,i)=>d.className=i<S.pin.length?'on':'')}
@@ -1219,7 +1284,7 @@ $('shKp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return
 /* TROCAR PESSOA: outra pega o aparelho; a venda atual fica salva e NÃO muda de dona */
 $('btTrocar').onclick=()=>escolher('Trocar pessoa','Quem vai usar o aparelho agora? A venda atual fica salva onde parou.',EQUIPE.filter(e=>e[0]!==S.pessoa?.[0]),p=>
   pedirPin(p,'Olá, '+p[1],'Digite seu PIN',p=>{
-    guardaAtual();
+    guardaAtual();iniciaSess(p);
     const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===p[0]).sort((a,b)=>b.t-a.t);
     if(minhas.length){const x=minhas[0];delete S.salvas[x.os];restore(x,p);}
     else{S.pessoa=p;S.dona=null;topo();renderFila();show('fila');}
@@ -1231,7 +1296,7 @@ $('btOps').onclick=()=>folha('Esta venda','Trocar quem está no aparelho ou pass
 $('btPassar').onclick=()=>{if(!temVenda())return;
   escolher('Passar esta venda','Para quem a venda vai? A pessoa aceita com o PIN e continua exatamente esta venda. O crédito continua de quem começou.',EQUIPE.concat(Object.values(GER)).filter(e=>e[0]!==S.pessoa[0]),q=>
     pedirPin(q,'Pedido para '+q[1],`${S.pessoa[1]} está passando a venda de ${val('nome')||'cliente sem nome'} (${S.os}). Aceite com seu PIN`,q=>{
-      S.hist.push(`${S.pessoa[1]} passou para ${q[1]}`);S.pessoa=q;topo();status();}));};
+      S.hist.push(`${S.pessoa[1]} passou para ${q[1]}`);iniciaSess(q);topo();status();}));};
 function renderSalvas(){
   $('aparelho').hidden=!S.pessoa||temVenda();$('aparelho').innerHTML=S.pessoa?`Aparelho com <b>${S.pessoa[1]}</b>.`:'';
 }
@@ -2112,7 +2177,7 @@ document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x
 ['pointerup','pointercancel','scroll'].forEach(t=>document.addEventListener(t,cancelaHold,true));
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input'))e.preventDefault()});
 
-renderFila();render();
+renderFila();render();abreEntrada();
 /* ================= PASTAS: OS, Clientes, Mais ================= */
 const ETAPAS=['Para enviar ao laboratório','No laboratório','Voltou: arrumar','Aguardando retirada','Entregue'];
 const ETCOR=['var(--amber)','var(--magenta)','var(--cyan)','var(--green)','var(--faint)'];
@@ -2307,7 +2372,7 @@ function zapMsg(r){const n=(r.cli.nome||'').split(/\s+/)[0];const sd=saldoDe(r);
   return `Olá, ${n}! Aqui é da Litz Armações. Seus óculos (OS ${r.os}) estão prontos para retirada.${sd>0?` Saldo a pagar na retirada: ${brl(sd)}.`:''} Esperamos por você!`;}
 /* Regra do PIN (12/12/2026): olhar é livre; gravar pede o PIN só na hora de salvar, num quadrinho por cima da mesma tela.
    A ação fica com quem digitou o PIN. Só a gerência (Synnuhê/Rúbia) fica conectada. */
-function opAtual(){if(S.ger)return [S.ger[0],S.ger[1].replace(/ \(.*\)/,'')];return null;}
+function opAtual(){const e=S.sess||S.ger;return e?[e[0],e[1].replace(/ \(.*\)/,'')]:null;}
 function porPin(tit,cb){const g=opAtual();if(g){cb(g);return;}
   escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado com o seu nome.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN para salvar',cb));}
 document.addEventListener('pointerdown',e=>{if(S.opOS&&e.target.closest&&e.target.closest('#s-osd,#s-os,#sheet,#qrBox'))S.opOS.t=Date.now();},true);
@@ -2317,7 +2382,7 @@ function abrirOS(os){
   const F=r.fichas||[],vol=F.filter(f=>f.st>=2).length;const FL=faltasOS(r);
   $('osd').innerHTML=`
   <div class="sec">
-    ${op?`<div class="opchip"><span class="av" style="--c:var(--cyan)">${op[1][0]}</span><span><small>Gerência</small><b>${op[1]}</b></span></div>`:`<div class="opchip"><span class="av" style="--c:var(--mute,#8a94a8)">👁</span><span><small>Consulta livre</small><b>O PIN é pedido só ao salvar</b></span></div>`}
+    ${op?`<div class="opchip"><span class="av" style="--c:var(--cyan)">${op[1][0]}</span><span><small>${ehGer(op[0])?'Gerência':'Com o aparelho'}</small><b>${op[1]}</b></span></div>`:`<div class="opchip"><span class="av" style="--c:var(--mute,#8a94a8)">👁</span><span><small>Consulta livre</small><b>O PIN é pedido só ao salvar</b></span></div>`}
     <header><h2 style="font-size:26px">${r.os}</h2><span class="tag" style="color:${ETCOR[r.etapa]};border-color:currentColor">${ETAPAS[r.etapa]}</span></header>
     ${(r.avulsos||[]).filter(a=>a.cod!==r.os).length?`<div class="chips">${(r.avulsos||[]).filter(a=>a.cod!==r.os).map(a=>`<span class="tag t-mute" title="${a.tipo}">${a.cod} · ${a.tipo}</span>`).join('')}</div>`:''}
     ${r.ex?'<p class="note">OS de exemplo, para ver como a tela funciona.</p>':''}
@@ -2846,7 +2911,7 @@ function fichaCli(k){
 }
 
 /* ---------- Mais: gerência, dashboard, cadastros, configurações ---------- */
-document.querySelectorAll('[data-ger]').forEach(b=>b.onclick=()=>{const g=GER[b.dataset.ger];pedirPin(g,'Gerência · '+g[1],'Digite o PIN da gerência',()=>{S.ger=g;renderMais();});});
+document.querySelectorAll('[data-ger]').forEach(b=>b.onclick=()=>{const g=GER[b.dataset.ger];if(S.sess&&S.sess[0]===g[0]){S.ger=g;renderMais();return;}pedirPin(g,'Gerência · '+g[1],'Digite o PIN da gerência',()=>{if(S.sess&&S.sess[0]!==g[0])guardaAtual();iniciaSess(g);renderMais();});});
 function barras(lista,cor){const max=Math.max(1,...lista.map(x=>x.v));const tot=lista.reduce((s,x)=>s+x.v,0)||1;
   return `<div class="hb">${lista.map(x=>`<div class="hbr" title="${x.n}: ${brl(x.v)} (${Math.round(x.v/tot*100)}%)"><span class="n">${x.n}</span><span class="t"><i style="width:${x.v/max*100}%;background:${cor}"></i></span><span class="v">${brl(x.v)} <em>${Math.round(x.v/tot*100)}%</em></span></div>`).join('')}</div>`;}
 function dashboard(){
@@ -2905,7 +2970,7 @@ function renderMais(){
     $('ger').querySelectorAll('[data-osg]').forEach(b=>b.onclick=()=>{S.aba='os';abrirOS(b.dataset.osg);});
     if(S.gerAba==='prazos')ligaPrazos();
     clearInterval(S.gerT);S.gerT=setInterval(()=>{if(S.tela==='mais'&&S.ger&&S.gerAba==='vivo'&&$('gerCorpo'))$('gerCorpo').innerHTML=aoVivo();else if(S.tela!=='mais')clearInterval(S.gerT);},20000);}
-  if(S.ger){$('gerSair').onclick=()=>{S.ger=null;renderMais();};$('gerVenda').onclick=()=>{const g=S.ger;S.aba='inicio';novaVenda(g);};}
+  if(S.ger){$('gerSair').onclick=()=>{if(S.sess&&ehGer(S.sess[0]))sairSess();else{S.ger=null;renderMais();}};$('gerVenda').onclick=()=>{const g=S.ger;S.aba='inicio';novaVenda(g);};}
   const cnt=f=>LENTES.filter(o=>o.fab===f).length;
   $('cads').innerHTML=[
     ['Equipe e PINs',EQUIPE.map(e=>e[1]).join(', ')+' · gerência: Pai e Mãe','ok'],
