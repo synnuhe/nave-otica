@@ -34,6 +34,8 @@ Deno.serve(async (req) => {
   const c = (cfg?.valor ?? {}) as any;
   if (!c.ligada && quem !== "pai" && quem !== "mae") return json({ erro: "desligada" }, 403);
 
+  if (b.acao === "diag") { console.log("voz_diag", quem, JSON.stringify(b.d ?? {}).slice(0, 1500)); return json({ ok: true }); }
+
   if (b.acao === "token") {
     const r = await fetch("https://api.elevenlabs.io/v1/single-use-token/realtime_scribe?max_session_duration_seconds=900", {
       method: "POST", headers: { "xi-api-key": chave },
