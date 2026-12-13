@@ -2516,7 +2516,7 @@ function iaTela(){const t={tela:{fila:'Fila de atendimento',venda:'Venda',os:'Li
   return t;}
 /* ---------- ferramentas da NAVE ---------- */
 const IA_ACAO={buscar_lentes:'procurou na tabela de lentes',montar_orcamento:'montou um orçamento',virar_orcamento_e_desistir:'virou a venda em orçamento',desistir_da_venda:'desistiu da venda',criar_lembrete:'criou um lembrete',pergunta_para_chefe:'mandou uma pergunta para o chefe',lembrar_sobre_ela:'anotou algo sobre ela'};
-async function iaFerramenta(nome,x){const r=await iaFerramentaFaz(nome,x);
+async function iaFerramenta(nome,x){const r=await iaFerramentaFaz(nome,x);if(r&&!r.erro&&nome!=='buscar_lentes')(IA.acoesTurno=IA.acoesTurno||[]).push(IA_ACAO[nome]||nome);
   try{const det=nome==='buscar_lentes'?x.texto:nome==='montar_orcamento'?((x.cliente||'')+' · '+(x.itens||[]).map(i=>i.descricao).join(', ')+(r&&r.total?' · '+r.total:'')):nome==='criar_lembrete'?x.texto:nome==='pergunta_para_chefe'?x.pergunta:nome==='lembrar_sobre_ela'?x.fato:(x.motivo||'');
     iaRegistra('acao',(IA_ACAO[nome]||nome)+(det?': '+String(det).slice(0,400):'')+(r&&r.erro?' (não deu: '+r.erro+')':''),'acao','acao');}catch(e){}
   return r;}
@@ -2545,7 +2545,7 @@ async function iaChama(msgs){const tk=await NaveNuvem.token(),api=NaveNuvem.chav
 /* modo rápido: o texto aparece enquanto a IA escreve (SSE da API, repassado pela função) */
 async function iaChamaRapido(msgs,naLetra){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();IA.ctrl=new AbortController();
   const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',signal:IA.ctrl.signal,headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},
-    body:JSON.stringify({quem:iaQuem(),nome_ia:IA.nome[iaQuem()]||'',mensagens:msgs,tela:iaTela(),stream:true,rapido:!!IA.naLigacao})});
+    body:JSON.stringify({quem:iaQuem(),nome_ia:IA.nome[iaQuem()]||'',mensagens:msgs,tela:iaTela(),stream:true,rapido:!!IA.naLigacao,refaz:!!IA.refez})});
   if(!r.ok||!/event-stream/.test(r.headers.get('content-type')||'')||!r.body){const d=await r.json().catch(()=>({erro:'resposta'}));if(!r.ok)throw Object.assign(new Error(d.msg||d.erro||('erro '+r.status)),{cod:d.erro});return d;}
   const B=[],js={};let stop=null,buf='';const rd=r.body.getReader(),dec=new TextDecoder();
   const trata=ev=>{switch(ev.type){
@@ -2578,7 +2578,7 @@ const haT=t=>{const m=Math.round((Date.now()-new Date(t).getTime())/6e4);return 
 const IA_ETQ={chefe:['JEITO DO CHEFE · Manual','t-chefe'],geral:['EXPLICAÇÃO GERAL','t-geral'],acao:['FEITO','t-acao']};
 async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=String(texto||'').trim();const foto=IA.foto;
   if(!texto&&!foto)return;if(!texto)texto='O que você vê nesta foto? Me ajuda com ela.';
-  IA.fila=true;IA.ultimaFala='';IA.refez=false;IA.usouFerr=false;$('iaTxt').value='';iaCresce();iaFotoLimpa();
+  IA.fila=true;IA.ultimaFala='';IA.refez=false;IA.usouFerr=false;IA.acoesTurno=[];$('iaTxt').value='';iaCresce();iaFotoLimpa();
   IA.bolhaUser=iaBolha('user',`<small>${tipo==='voz'?'🎙️ falado':foto?'📷 foto':'✍️ digitado'}</small>${foto?`<img src="data:image/jpeg;base64,${foto}" alt="foto enviada">`:''}${iaFmt(texto)}`);
   iaRegistra('user',(foto?'[foto] ':'')+texto,foto?'foto':tipo);
   const H=await iaHistorico(q);H.push({role:'user',content:foto?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:foto}},{type:'text',text:texto}]:texto});
@@ -2601,12 +2601,14 @@ async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=
           const r=await iaFerramenta(u.name,u.input||{});res.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(r)});}
         IA.usouFerr=true;H.push({role:'user',content:res});continue;}
       const {modo,texto:t}=iaTag(iaTxt(d.content));
-      if(!t&&!IA.usouFerr&&!IA.refez){IA.refez=true;H.pop();if(viva){viva.remove();viva=null;}esp.hidden=false;continue;}
+      /* nunca fica sem resposta: veio vazia? pede de novo na hora (o servidor responde direto, sem pensar) */
+      if(!t&&!IA.refez){IA.refez=true;H.pop();if(viva){viva.remove();viva=null;}esp.hidden=false;continue;}
+      const tf=t||((IA.acoesTurno||[]).length?'Feito: '+IA.acoesTurno.join(', ')+'. Confere na tela.':'Não entendi direito. Pode repetir de outro jeito?');
       esp.remove();const e=IA_ETQ[modo];
       const fontes=(d.content||[]).filter(b=>b.type==='web_search_tool_result').length;
-      const fim=`${e?`<span class="iatag ${e[1]}">${e[0]}</span>`:''}${iaFmt(t||(IA.usouFerr?'Pronto, fiz o que você pediu.':'Não consegui montar a resposta agora. Pode repetir a pergunta?'))}${fontes?'<small class="iasrc">🔎 conferi na internet</small>':''}`;
+      const fim=`${e?`<span class="iatag ${e[1]}">${e[0]}</span>`:''}${iaFmt(tf)}${fontes?'<small class="iasrc">🔎 conferi na internet</small>':''}`;
       if(viva){viva.innerHTML=fim;$('iaMsgs').scrollTop=1e9;}else iaBolha('ai',fim);
-      iaRegistra('assistant',t,'texto',modo);if(IA.naLigacao){IA.ultimaFala=iaTxt(d.content);}else if(IA.voz&&t)iaFala(t);break;}
+      iaRegistra('assistant',tf,'texto',modo);if(IA.naLigacao){IA.ultimaFala=t?iaTxt(d.content):tf;}else if(IA.voz&&tf)iaFala(tf);break;}
   }catch(err){esp.remove();
     if(err.name==='AbortError'||IA.abortado){const ja=iaTag(IA.ultimaFala||'').texto;
       if(ja){H.push({role:'assistant',content:ja+' …'});iaRegistra('assistant',ja+' (interrompida)','texto','');}else{H.pop();IA.bolhaUser&&IA.bolhaUser.remove();}return;}
