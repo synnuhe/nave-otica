@@ -2393,24 +2393,35 @@ async function vzComeca(modo){if(VZ.modo)return vzPara();
   const ctx=vzCtx();
   try{VZ.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch(e){vzPara();iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Toque em "Permitir" quando o aparelho perguntar (ou libere em Ajustes › Safari › Microfone).'),'err');return;}
+  try{if(ctx.state!=='running')await ctx.resume();}catch(e){}
+  VZ.dg={ctx0:ctx.state,sr:ctx.sampleRate,env:0,pico:0,msgs:{},ws:null,ua:navigator.userAgent.slice(0,120)};
   let tok;try{const r=await iaVozApi({acao:'token'});const d=await r.json();if(!r.ok||!d.token)throw new Error(d.erro||'token');tok=d.token;}
   catch(e){vzPara();if(modo==='ditado'){iaOuvirAparelho();}else iaBolha('ai',iaFmt('Não consegui ligar agora. Tenta de novo em instantes.'),'err');return;}
   if(!VZ.modo)return;
   const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&language_code=pt&commit_strategy=vad&vad_silence_threshold_secs='+(modo==='ligacao'?'0.9':'1.2')+'&token='+encodeURIComponent(tok));VZ.ws=ws;
-  ws.onopen=()=>{if(modo==='ligacao')vzEstado('Pode falar, estou ouvindo');
+  clearTimeout(VZ.dgT);VZ.dgT=setTimeout(()=>vzDiag(modo),6000);
+  ws.onopen=()=>{VZ.dg.ws='aberto';if(modo==='ligacao')vzEstado('Pode falar, estou ouvindo');try{if(ctx.state!=='running')ctx.resume();}catch(e){}
     VZ.src=ctx.createMediaStreamSource(VZ.stream);VZ.proc=ctx.createScriptProcessor(4096,1,1);
-    VZ.proc.onaudioprocess=ev=>{if(VZ.mudo||!VZ.ws||VZ.ws.readyState!==1)return;VZ.ws.send(JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(ev.inputBuffer.getChannelData(0),ctx.sampleRate),commit:false,sample_rate:16000}));};
+    VZ.proc.onaudioprocess=ev=>{if(VZ.mudo||!VZ.ws||VZ.ws.readyState!==1)return;const d=ev.inputBuffer.getChannelData(0);let pk=0;for(let i=0;i<d.length;i+=16)pk=Math.max(pk,Math.abs(d[i]));VZ.dg.env++;VZ.dg.pico=Math.max(VZ.dg.pico,pk);
+      if(VZ.modo==='ditado')$('iaMic').style.boxShadow=`0 0 0 ${Math.round(4+pk*40)}px rgba(255,90,110,.25)`;
+      VZ.ws.send(JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(d,ctx.sampleRate),commit:false,sample_rate:16000}));};
     const g=ctx.createGain();g.gain.value=0;VZ.src.connect(VZ.proc);VZ.proc.connect(g);g.connect(ctx.destination);};
-  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}VZ.dg.msgs[m.message_type]=(VZ.dg.msgs[m.message_type]||0)+1;if(/error/i.test(m.message_type||''))VZ.dg.erro=JSON.stringify(m).slice(0,300);
     if(m.message_type==='partial_transcript'){VZ.parcial=m.text||'';vzTexto();}
     else if(m.message_type==='committed_transcript'){const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
     else if(/error/i.test(m.message_type||'')){const q=/quota/i.test(m.message_type);vzPara();iaBolha('ai',iaFmt(q?'Acabaram os créditos de voz do mês. Avise o chefe; enquanto isso, escreva.':'A conexão de voz caiu. Toque de novo para falar.'),'err');}};
-  ws.onclose=()=>{if(VZ.ws===ws&&VZ.modo)vzPara();};}
+  ws.onclose=ev=>{VZ.dg.ws='fechou '+ev.code+' '+(ev.reason||'').slice(0,120);if(VZ.ws===ws&&VZ.modo){vzDiag(modo,true);vzPara();}};}
+/* se em 6 s nada foi entendido, registra o motivo (para o suporte) e mostra o que houve */
+function vzDiag(modo,caiu){const g=VZ.dg;if(!g||g.enviado)return;const ouviu=g.msgs.partial_transcript||g.msgs.committed_transcript;if(ouviu&&!caiu)return;g.enviado=1;g.ctx=VZ.ctx&&VZ.ctx.state;
+  try{NaveNuvem.evento('voz_diag',null,g,iaQuem());}catch(e){}
+  if(!VZ.modo&&!caiu)return;
+  const msg=!g.env?'O microfone não está mandando som (o aparelho bloqueou). Feche o app, abra de novo e toque no 🎙️.':g.pico<0.01?'O microfone está mudo. Confira se nada está usando o microfone e tente de novo.':caiu?'A conexão de voz caiu. Toque de novo no 🎙️.':'Ainda não entendi nada. Fale mais perto do aparelho.';
+  if(caiu||!g.env||g.pico<0.01){vzPara(true);iaBolha('ai',iaFmt(msg),'err');}else if(modo==='ditado')$('iaTxt').placeholder=msg;}
 function vzTurno(){const t=VZ.base.trim();if(!t||IA.fila)return;VZ.base='';
   if(VZ.modo==='ditado'){vzPara(true);iaEnvia(t,'voz');return;}
   VZ.mudo=true;VZ.silencio=false;$('iaCallTxt').textContent=t;vzEstado('Pensando…');VZ.falados=0;IA.naLigacao=true;
   iaEnvia(t,'voz').finally(()=>{IA.naLigacao=false;vzFalaParcial(IA.ultimaFala||'',true);vzQuandoCalar(()=>{if(VZ.modo!=='ligacao')return;VZ.mudo=false;$('iaCallTxt').textContent='';vzEstado('Pode falar, estou ouvindo');});});}
-function vzPara(manterTexto){const ws=VZ.ws;VZ.ws=null;VZ.modo=null;try{ws&&ws.readyState===1&&ws.close();}catch(e){}
+function vzPara(manterTexto){clearTimeout(VZ.dgT);$('iaMic').style.boxShadow='';const ws=VZ.ws;VZ.ws=null;VZ.modo=null;try{ws&&ws.readyState===1&&ws.close();}catch(e){}
   try{VZ.proc&&VZ.proc.disconnect();VZ.src&&VZ.src.disconnect();}catch(e){}VZ.proc=VZ.src=null;
   try{VZ.stream&&VZ.stream.getTracks().forEach(t=>t.stop());}catch(e){}VZ.stream=null;
   vzCala();$('iaBox').classList.remove('ouvindo','ligando');$('iaCall').hidden=true;$('iaTxt').placeholder='Escreva ou fale';if(!manterTexto&&VZ.base)$('iaTxt').value=VZ.base;}

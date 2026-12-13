@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const r = await fetch("https://api.elevenlabs.io/v1/single-use-token/realtime_scribe?max_session_duration_seconds=900", {
       method: "POST", headers: { "xi-api-key": chave },
     });
-    if (!r.ok) return json({ erro: "api", status: r.status, msg: (await r.text()).slice(0, 300) }, 502);
+    if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error("token", r.status, t); return json({ erro: "api", status: r.status, msg: t }, 502); }
     const d = await r.json();
     return json({ token: d.token });
   }
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     });
     let r = await falar(c.voz_id || VOZ_PADRAO);
     if (!r.ok && r.status !== 429 && r.status !== 401) r = await falar(VOZ_RESERVA);
-    if (!r.ok) return json({ erro: "api", status: r.status, msg: (await r.text()).slice(0, 300) }, 502);
+    if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error("falar", r.status, t); return json({ erro: "api", status: r.status, msg: t }, 502); }
     return new Response(r.body, { headers: { ...CORS, "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   }
   return json({ erro: "acao" }, 400);
