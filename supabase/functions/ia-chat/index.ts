@@ -8,6 +8,7 @@ const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Expose-Headers": "x-nome-ia",
 };
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -136,6 +137,7 @@ Deno.serve(async (req) => {
         user_location: { type: "approximate", city: "Curitiba", region: "Paraná", country: "BR", timezone: "America/Sao_Paulo" } }]),
     ],
     messages: mensagens,
+    ...(b.stream ? { stream: true } : {}),
   };
   const chamar = (x: any) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -149,6 +151,8 @@ Deno.serve(async (req) => {
     else return json({ erro: "api", status: 400, msg: t.slice(0, 500) }, 502);
   }
   if (!r.ok) return json({ erro: "api", status: r.status, msg: (await r.text()).slice(0, 500) }, 502);
+  // modo rápido: repassa o texto enquanto a IA escreve (igual ao chat do Claude)
+  if (corpo.stream) return new Response(r.body, { headers: { ...CORS, "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Nome-IA": encodeURIComponent(nomeIA) } });
   const d = await r.json();
   return json({ content: d.content, stop_reason: d.stop_reason, usage: d.usage, nome_ia: nomeIA });
 });
