@@ -1,7 +1,8 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v12 (13/12/2026)
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v13 (13/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v13: economia sem perder nada: a parte fixa (regras, Manual, orientações) e o histórico da conversa vão guardados em cache; só a hora e a tela vão à parte.
 // v12: Opus em tudo (decisão do Synnuhê); na ligação o Opus vai com esforço "low" para responder rápido; rede de segurança "refaz":
 //      se uma resposta vier sem texto, o app pede de novo e aqui vai direto no Sonnet sem pensar — nunca fica sem resposta.
 // v11: ligação usa o mesmo Claude do chat (Sonnet), sem a etapa de pensar e com espaço de sobra — nunca mais resposta vazia.
@@ -76,10 +77,8 @@ const FERRAMENTAS = [
   },
 ];
 
-function sistema(p: { nome: string; nomeIA: string; conhecimento: string; memoria: string[]; tela: unknown; agora: string; gerencia: boolean; orient: string[]; respostas: string[] }) {
+function sistema(p: { nome: string; nomeIA: string; conhecimento: string; memoria: string[]; gerencia: boolean; orient: string[]; respostas: string[] }) {
   return `Você é ${p.nomeIA}, a assistente pessoal de ${p.nome} na Litz Armações (ótica em Curitiba, R. Des. Westphalen 295, sala 55), dentro do app NAVE. ${p.gerencia ? "Quem fala com você é da gerência." : `Você é a IA da ${p.nome}: fala com ela pelo nome, de colega para colega, e vai ficando cada vez mais do jeito dela.`}
-Agora: ${p.agora} (horário de Curitiba).
-
 COMO RESPONDER
 - Português do Brasil, curto, direto e prático: ela está atendendo cliente. Uma ideia por frase. Sem enrolação. Se ela falou por voz, responda de um jeito bom de ouvir.
 - A PRIMEIRA linha da resposta é só uma etiqueta: "#chefe" quando a resposta vem do Manual/regras da loja (jeito do chefe), "#geral" para explicação de ótica, lentes ou venda em geral, "#acao" quando você fez algo com ferramenta. Depois, a resposta.
@@ -105,12 +104,12 @@ ${p.respostas.length ? p.respostas.join("\n") : "- (nenhuma ainda)"}
 O QUE VOCÊ JÁ SABE SOBRE ${p.nome.toUpperCase()}
 ${p.memoria.length ? p.memoria.map((m) => "- " + m).join("\n") : "- (ainda nada: vá aprendendo)"}
 
-TELA ATUAL DO APP (o que ela está fazendo agora)
-${JSON.stringify(p.tela ?? {}, null, 0).slice(0, 6000)}
-
 CONHECIMENTO DA LOJA
 ${p.conhecimento}`;
 }
+// parte que muda a cada pergunta (vai no fim da pergunta atual, fora do cache)
+const agoraTela = (agora: string, tela: unknown) =>
+  `AGORA: ${agora} (horário de Curitiba).\n\nTELA ATUAL DO APP (o que ela está fazendo agora)\n${JSON.stringify(tela ?? {}, null, 0).slice(0, 6000)}`;
 
 // Arruma a conversa para a API nunca recusar: tira vazios, junta falas seguidas do mesmo lado,
 // começa sempre pela pessoa e termina sempre na pessoa.
@@ -173,6 +172,9 @@ Deno.serve(async (req) => {
   const refaz = b.refaz === true; // a resposta anterior veio vazia: agora tem que sair texto, custe o que custar
   const mensagens = arrumar(b.rapido === true || refaz ? semPensar(brutas) : brutas);
   if (!mensagens.length) return json({ erro: "vazio" }, 400);
+  // cache também do histórico: marca o último bloco da última fala; na próxima pergunta o que já foi lido sai mais barato e mais rápido
+  { const u = mensagens[mensagens.length - 1]; const k = u.content.length - 1;
+    if (k >= 0 && u.content[k].type !== "thinking" && u.content[k].type !== "redacted_thinking") u.content[k] = { ...u.content[k], cache_control: { type: "ephemeral" } }; }
   if (JSON.stringify(mensagens).length > 6_000_000) return json({ erro: "grande" }, 413);
 
   const [{ data: cfg }, { data: con }, { data: perfil }, { data: ori }, { data: resp }] = await Promise.all([
@@ -197,12 +199,15 @@ Deno.serve(async (req) => {
   const LIGACAO = "\n\nVOCÊ ESTÁ NUMA LIGAÇÃO DE VOZ: responda em 1 a 3 frases curtas, do jeito que se fala ao telefone. Nada de listas, títulos, emojis ou símbolos. Se a pessoa te interromper, a frase anterior pode ter ficado pela metade: continue a partir do que ela disse agora.";
   const modelo = refaz ? MODELO_PADRAO : rapido ? (c.modelo_voz || c.modelo || MODELO_PADRAO) : (c.modelo || MODELO_PADRAO);
   const opus = /opus/.test(modelo);
+  // hora, tela e modo ligação vão no fim da pergunta atual, DEPOIS da marca do cache: o que já foi lido continua em cache
+  { const u = mensagens[mensagens.length - 1];
+    u.content = [...u.content, { type: "text", text: "[Informação do app, não é fala dela]\n" + agoraTela(agora, b.tela) + (rapido ? LIGACAO : "") }]; }
   const corpo: any = {
     model: modelo,
     max_tokens: rapido ? 3000 : 6000,
     // Opus não deixa desligar o pensar: na ligação vai com esforço mínimo (rápido). Sonnet na ligação ou no "refaz": sem pensar.
     ...(opus ? (rapido ? { output_config: { effort: "low" } } : {}) : (rapido || refaz ? { thinking: { type: "disabled" } } : {})),
-    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, tela: b.tela, agora, gerencia, orient, respostas }) + (rapido ? LIGACAO : ""), cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, gerencia, orient, respostas }), cache_control: { type: "ephemeral" } }],
     tools: [
       ...FERRAMENTAS,
       ...(c.internet === false || rapido ? [] : [{ type: "web_search_20250305", name: "web_search", max_uses: 3,
@@ -229,6 +234,7 @@ Deno.serve(async (req) => {
     if (r.status === 400 && /web_search/i.test(ultimoErro) && corpo.tools.length > FERRAMENTAS.length) { corpo.tools = FERRAMENTAS; continue; }
     if (r.status === 400 && /thinking/i.test(ultimoErro) && corpo.thinking) { delete corpo.thinking; continue; } // modelo não aceitou desligar o pensar: segue sem
     if (r.status === 400 && /effort|output_config/i.test(ultimoErro) && corpo.output_config) { delete corpo.output_config; continue; }
+    if (r.status === 400 && /cache_control|cache/i.test(ultimoErro) && corpo.messages.some((m: any) => m.content.some((x: any) => x.cache_control))) { corpo.messages = corpo.messages.map((m: any) => ({ ...m, content: m.content.map(({ cache_control, ...x }: any) => x) })); continue; }
     if (r.status === 400 && /thinking|signature/i.test(ultimoErro)) { // pensamento antigo com defeito: tira todos e tenta de novo
       corpo.messages = arrumar(corpo.messages.map((m: any) => ({ ...m, content: m.content.filter((x: any) => x.type !== "thinking" && x.type !== "redacted_thinking") })));
       continue;
