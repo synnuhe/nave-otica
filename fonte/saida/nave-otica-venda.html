@@ -50,7 +50,9 @@ button{cursor:pointer}
 @media(min-width:760px){#iaBox{left:auto;right:16px;width:440px;top:auto;height:min(78vh,720px);bottom:16px;border-radius:24px;border:1px solid rgba(34,229,255,.45)}}
 .iahd{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}.iahd .mini{width:38px;height:38px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff 0,#7CF0FF 18%,#22A8FF 45%,#3D2BFF 82%);box-shadow:0 0 16px rgba(34,229,255,.6)}
 .iahd b{font-size:17px;display:block}.iahd small{color:var(--muted);font-size:12.5px}.iahd button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:26px;cursor:pointer;padding:4px 8px}
-.iahd #iaVoz{margin-left:auto;font-size:20px}.iahd #iaVoz+button{margin-left:0}
+.iahd #iaLiga{margin-left:auto;font-size:20px}.iahd #iaVoz{margin-left:0;font-size:20px}.iahd #iaVoz+button{margin-left:0}
+#iaCall{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 16px);border-top:1px solid rgba(34,229,255,.25)}#iaCall[hidden]{display:none}#iaBox.ligando .iabar,#iaBox.ligando #iaChips{display:none}
+#iaCall .corb{width:84px;height:84px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#fff 0,#7CF0FF 18%,#22A8FF 45%,#3D2BFF 82%);box-shadow:0 0 30px rgba(34,229,255,.7);animation:iaPulsa 1.6s infinite}#iaCallSt{margin:0;color:#7CF0FF;font:700 14px Inter,sans-serif}#iaCallTxt{margin:0;min-height:22px;max-height:24vh;overflow:auto;text-align:center;font-size:17px;line-height:1.4}#iaDesliga{margin-top:4px;padding:12px 34px;border-radius:999px;border:0;background:#FF5A6E;color:#fff;font:800 16px Inter,sans-serif}
 #iaChips{display:flex;gap:7px;overflow-x:auto;padding:0 14px 8px;scrollbar-width:none}#iaChips button{flex:none;padding:5px 10px;font-size:12px!important;border-radius:999px;border:1px solid rgba(120,170,255,.3);background:rgba(255,255,255,.04);color:var(--ink);font:700 12.5px Inter,sans-serif;cursor:pointer}
 #iaMsgs{flex:1;overflow-y:auto;padding:6px 14px 10px;display:flex;flex-direction:column;gap:9px;-webkit-overflow-scrolling:touch}
 .iam{max-width:86%;padding:10px 12px;font-size:15px;line-height:1.45;border-radius:18px;word-wrap:break-word}
@@ -839,10 +841,11 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 <button type="button" id="sairBt" hidden aria-label="Sair"><span class="av" id="sairAv">—</span><span id="sairNome"></span><em>Sair</em></button>
 <button type="button" id="iaOrb" hidden aria-label="Abrir a IA"></button>
 <div id="iaBox" hidden role="dialog" aria-label="IA">
-  <div class="iahd"><span class="mini"></span><div><b id="iaNome">Sua IA</b><small>com <span id="iaQuem"></span> · conversa vira relatório da gerência</small></div><button type="button" id="iaVoz" aria-label="Ler as respostas em voz alta">🔈</button><button type="button" id="iaFecha" aria-label="Fechar">⌄</button></div>
+  <div class="iahd"><span class="mini"></span><div><b id="iaNome">Sua IA</b><small>com <span id="iaQuem"></span> · conversa vira relatório da gerência</small></div><button type="button" id="iaLiga" aria-label="Ligar para a IA">📞</button><button type="button" id="iaVoz" aria-label="Ler as respostas em voz alta">🔈</button><button type="button" id="iaFecha" aria-label="Fechar">⌄</button></div>
   <div id="iaChips"><button type="button" data-iac="chefe">💬 Pergunta pro chefe</button><button type="button" data-iac="lente">👓 Dúvida de lente</button><button type="button" data-iac="orc">📄 Orçamento</button><button type="button" data-iac="venda">🧾 Esta venda</button><button type="button" data-iac="lem">⏰ Lembrete</button></div>
   <div id="iaMsgs"></div>
   <div id="iaFotoPrev" hidden></div>
+  <div id="iaCall" hidden><button type="button" class="corb" id="iaCallOrb" aria-label="Interromper"></button><p id="iaCallSt">Conectando…</p><p id="iaCallTxt"></p><button type="button" id="iaDesliga">Desligar</button></div>
   <div class="iabar"><label class="ib" aria-label="Mandar foto">📷<input type="file" id="iaFotoIn" accept="image/*" hidden></label><textarea id="iaTxt" rows="1" placeholder="Escreva ou fale" autocomplete="off"></textarea><button type="button" class="ib" id="iaEnv" aria-label="Enviar">➤</button><button type="button" class="ib" id="iaMic" aria-label="Falar">🎙️</button></div>
 </div>
 <div class="wrap" id="app">
@@ -2540,7 +2543,7 @@ const haT=t=>{const m=Math.round((Date.now()-new Date(t).getTime())/6e4);return 
 const IA_ETQ={chefe:['JEITO DO CHEFE · Manual','t-chefe'],geral:['EXPLICAÇÃO GERAL','t-geral'],acao:['FEITO','t-acao']};
 async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=String(texto||'').trim();const foto=IA.foto;
   if(!texto&&!foto)return;if(!texto)texto='O que você vê nesta foto? Me ajuda com ela.';
-  IA.fila=true;$('iaTxt').value='';iaCresce();iaFotoLimpa();
+  IA.fila=true;IA.ultimaFala='';$('iaTxt').value='';iaCresce();iaFotoLimpa();
   iaBolha('user',`<small>${tipo==='voz'?'🎙️ falado':foto?'📷 foto':'✍️ digitado'}</small>${foto?`<img src="data:image/jpeg;base64,${foto}" alt="foto enviada">`:''}${iaFmt(texto)}`);
   iaRegistra('user',(foto?'[foto] ':'')+texto,foto?'foto':tipo);
   const H=await iaHistorico(q);H.push({role:'user',content:foto?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:foto}},{type:'text',text:texto}]:texto});
@@ -2549,7 +2552,8 @@ async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=
       const msgs=H.map(m=>({role:m.role,content:m.content}));let viva=null;
       const d=await iaChamaRapido(msgs,txt=>{const {modo,texto}=iaTag(txt);if(/^\s*#\w*$/.test(txt))return;const e=IA_ETQ[modo];
         if(!viva){viva=document.createElement('div');viva.className='iam ai';$('iaMsgs').insertBefore(viva,esp);esp.hidden=true;}
-        viva.innerHTML=(e?`<span class="iatag ${e[1]}">${e[0]}</span>`:'')+iaFmt(texto);$('iaMsgs').scrollTop=1e9;});
+        viva.innerHTML=(e?`<span class="iatag ${e[1]}">${e[0]}</span>`:'')+iaFmt(texto);$('iaMsgs').scrollTop=1e9;if(IA.naLigacao){IA.ultimaFala=txt;vzFalaParcial(txt);}});
+      if(IA.naLigacao&&d.stop_reason!=='end_turn'&&d.stop_reason!=='max_tokens'){vzFalaParcial(IA.ultimaFala||'',true);VZ.falados=0;IA.ultimaFala='';}
       esp.hidden=false;
       H.push({role:'assistant',content:d.content});if(d.nome_ia&&!IA.nome[q])IA.nome[q]=d.nome_ia;
       if(d.stop_reason==='pause_turn')continue;
@@ -2561,13 +2565,13 @@ async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=
       const fontes=(d.content||[]).filter(b=>b.type==='web_search_tool_result').length;
       const fim=`${e?`<span class="iatag ${e[1]}">${e[0]}</span>`:''}${iaFmt(t||'Pronto.')}${fontes?'<small class="iasrc">🔎 conferi na internet</small>':''}`;
       if(viva){viva.innerHTML=fim;$('iaMsgs').scrollTop=1e9;}else iaBolha('ai',fim);
-      iaRegistra('assistant',t,'texto',modo);if(IA.voz&&t)iaFala(t);break;}
+      iaRegistra('assistant',t,'texto',modo);if(IA.naLigacao){IA.ultimaFala=iaTxt(d.content);}else if(IA.voz&&t)iaFala(t);break;}
   }catch(err){esp.remove();const m=err.cod==='sem_chave'?'A IA ainda não foi ligada: falta o chefe colocar a chave. Assim que ele ligar, eu funciono.':err.cod==='desligada'?'A IA ainda está em teste com a gerência. Logo libera para você!':!navigator.onLine?'Sem internet agora. Tenta de novo quando voltar.':'Não consegui responder agora. Tenta de novo em instantes.';
     iaBolha('ai',iaFmt(m),'err');H.pop();}
   finally{iaLimpaFotos(H);if(H.length>40)H.splice(0,H.length-40);while(H.length&&(H[0].role!=='user'||Array.isArray(H[0].content)&&H[0].content.some(b=>b.type==='tool_result')))H.shift();IA.fila=false;}}
 /* ---------- voz (reconhecimento do próprio aparelho) ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function iaOuvir(){try{if(localStorage.getItem('ia-mic-teclado')){iaTeclado();return;}}catch(e){}if(!SR){iaBolha('ai',iaFmt('Neste aparelho o microfone do app não funciona. Toque no campo de texto e use o microfone do teclado.'),'err');return;}
+function iaOuvirAparelho(){if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)){iaTeclado();return;}if(!SR){iaBolha('ai',iaFmt('Neste aparelho o microfone do app não funciona. Toque no campo de texto e use o microfone do teclado.'),'err');return;}
   if(IA.ouvindo){IA.rec&&IA.rec.stop();return;}
   const r=new SR();IA.rec=r;r.lang='pt-BR';r.interimResults=true;r.continuous=false;let fim='';
   r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++){t+=ev.results[i][0].transcript;if(ev.results[i].isFinal)fim=t;}$('iaTxt').value=t;iaCresce();clearTimeout(IA.vigia);};
@@ -2578,7 +2582,65 @@ function iaOuvir(){try{if(localStorage.getItem('ia-mic-teclado')){iaTeclado();re
     if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent))try{localStorage.setItem('ia-mic-teclado','1');}catch(e){}iaTeclado();},6000);}
 function iaTeclado(){const t=$('iaTxt');t.focus();t.placeholder='Toque no 🎙️ do teclado e fale';
   if(!IA.dicaMic){IA.dicaMic=1;const d=document.createElement('div');d.className='iadica';d.textContent='Fale pelo 🎙️ do teclado (embaixo, à direita). Depois toque em ➤.';$('iaBox').appendChild(d);setTimeout(()=>d.remove(),5000);}}
-function iaFala(t){try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[*#]/g,''));u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u);}catch(e){}}
+/* ---------- ouvido e voz ao vivo (ElevenLabs pela função ia-voz; a chave fica no Supabase) ----------
+   🎙️ microfone: o texto aparece enquanto ela fala; quando ela para de falar, já vai para a IA.
+   📞 ligar: conversa por voz — ela fala, a IA responde falando (frase por frase, sem esperar terminar), e volta a ouvir. */
+async function iaVozApi(corpo){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
+  return fetch(api.url+'/functions/v1/ia-voz',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},body:JSON.stringify({quem:iaQuem(),...corpo})});}
+const VZ={ws:null,ctx:null,src:null,proc:null,stream:null,modo:null,mudo:false,base:'',parcial:'',fila:[],tocando:null,falados:0,gen:0};
+function vzCtx(){if(!VZ.ctx){const C=window.AudioContext||window.webkitAudioContext;VZ.ctx=new C();}if(VZ.ctx.state==='suspended')VZ.ctx.resume();return VZ.ctx;}
+function vzEstado(t){$('iaCallSt').textContent=t;}
+function vzTexto(){const t=(VZ.base+' '+VZ.parcial).replace(/\s+/g,' ').trim();if(VZ.modo==='ditado'){$('iaTxt').value=t;iaCresce();}else $('iaCallTxt').textContent=t||'…';}
+function b64pcm(f32,de){const k=de/16000,n=Math.floor(f32.length/k),o=new Int16Array(n);
+  for(let i=0;i<n;i++){let s=0,a=Math.floor(i*k),z=Math.min(f32.length,Math.floor((i+1)*k));for(let j=a;j<z;j++)s+=f32[j];s/=Math.max(1,z-a);o[i]=Math.max(-1,Math.min(1,s))*0x7fff;}
+  let b='';const u=new Uint8Array(o.buffer);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b);}
+async function vzComeca(modo){if(VZ.modo)return vzPara();
+  if(!navigator.mediaDevices||!window.WebSocket){iaOuvirAparelho();return;}
+  VZ.modo=modo;VZ.base='';VZ.parcial='';VZ.mudo=false;$('iaBox').classList.add(modo==='ligacao'?'ligando':'ouvindo');
+  if(modo==='ligacao'){$('iaCall').hidden=false;vzEstado('Conectando…');$('iaCallTxt').textContent='';}else{$('iaTxt').value='';$('iaTxt').placeholder='ouvindo… pode falar';}
+  const ctx=vzCtx();
+  try{VZ.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){vzPara();iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Toque em "Permitir" quando o aparelho perguntar (ou libere em Ajustes › Safari › Microfone).'),'err');return;}
+  let tok;try{const r=await iaVozApi({acao:'token'});const d=await r.json();if(!r.ok||!d.token)throw new Error(d.erro||'token');tok=d.token;}
+  catch(e){vzPara();if(modo==='ditado'){iaOuvirAparelho();}else iaBolha('ai',iaFmt('Não consegui ligar agora. Tenta de novo em instantes.'),'err');return;}
+  if(!VZ.modo)return;
+  const ws=new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&audio_format=pcm_16000&language_code=pt&commit_strategy=vad&vad_silence_threshold_secs='+(modo==='ligacao'?'0.9':'1.2')+'&token='+encodeURIComponent(tok));VZ.ws=ws;
+  ws.onopen=()=>{if(modo==='ligacao')vzEstado('Pode falar, estou ouvindo');
+    VZ.src=ctx.createMediaStreamSource(VZ.stream);VZ.proc=ctx.createScriptProcessor(4096,1,1);
+    VZ.proc.onaudioprocess=ev=>{if(VZ.mudo||!VZ.ws||VZ.ws.readyState!==1)return;VZ.ws.send(JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(ev.inputBuffer.getChannelData(0),ctx.sampleRate),commit:false,sample_rate:16000}));};
+    const g=ctx.createGain();g.gain.value=0;VZ.src.connect(VZ.proc);VZ.proc.connect(g);g.connect(ctx.destination);};
+  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+    if(m.message_type==='partial_transcript'){VZ.parcial=m.text||'';vzTexto();}
+    else if(m.message_type==='committed_transcript'){const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
+    else if(/error/i.test(m.message_type||'')){const q=/quota/i.test(m.message_type);vzPara();iaBolha('ai',iaFmt(q?'Acabaram os créditos de voz do mês. Avise o chefe; enquanto isso, escreva.':'A conexão de voz caiu. Toque de novo para falar.'),'err');}};
+  ws.onclose=()=>{if(VZ.ws===ws&&VZ.modo)vzPara();};}
+function vzTurno(){const t=VZ.base.trim();if(!t||IA.fila)return;VZ.base='';
+  if(VZ.modo==='ditado'){vzPara(true);iaEnvia(t,'voz');return;}
+  VZ.mudo=true;VZ.silencio=false;$('iaCallTxt').textContent=t;vzEstado('Pensando…');VZ.falados=0;IA.naLigacao=true;
+  iaEnvia(t,'voz').finally(()=>{IA.naLigacao=false;vzFalaParcial(IA.ultimaFala||'',true);vzQuandoCalar(()=>{if(VZ.modo!=='ligacao')return;VZ.mudo=false;$('iaCallTxt').textContent='';vzEstado('Pode falar, estou ouvindo');});});}
+function vzPara(manterTexto){const ws=VZ.ws;VZ.ws=null;VZ.modo=null;try{ws&&ws.readyState===1&&ws.close();}catch(e){}
+  try{VZ.proc&&VZ.proc.disconnect();VZ.src&&VZ.src.disconnect();}catch(e){}VZ.proc=VZ.src=null;
+  try{VZ.stream&&VZ.stream.getTracks().forEach(t=>t.stop());}catch(e){}VZ.stream=null;
+  vzCala();$('iaBox').classList.remove('ouvindo','ligando');$('iaCall').hidden=true;$('iaTxt').placeholder='Escreva ou fale';if(!manterTexto&&VZ.base)$('iaTxt').value=VZ.base;}
+/* voz da IA: fala cada frase assim que ela fica pronta, em ordem */
+const vzLimpa=t=>String(t||'').replace(/^\s*#\w+\s*/,'').replace(/\*\*|[*#_`>]/g,'').replace(/R\$\s?/g,'R$ ').replace(/\s+/g,' ').trim();
+function vzFalaParcial(txt,fim){const t=vzLimpa(txt);if(t.length<=VZ.falados)return;let resto=t.slice(VZ.falados),corte=-1;
+  if(fim)corte=resto.length;else{const re=/[.!?…:;](\s|$)/g;let m;while((m=re.exec(resto)))if(m.index>=25)corte=m.index+1;if(corte<0&&resto.length>220){const sp=resto.lastIndexOf(' ',200);corte=sp>40?sp:-1;}}
+  if(corte<=0)return;const frase=resto.slice(0,corte).trim();VZ.falados+=corte;if(frase)vzEnfileira(frase);}
+function vzEnfileira(frase){if(VZ.silencio)return;const gen=VZ.gen;const p=iaVozApi({acao:'falar',texto:frase}).then(r=>{if(!r.ok)throw new Error('voz');return r.arrayBuffer();})
+    .then(b=>new Promise((ok,no)=>vzCtx().decodeAudioData(b,ok,no))).catch(()=>({erro:true,frase}));
+  VZ.fila.push({p,gen});if(!VZ.tocando)vzToca();}
+async function vzToca(){const it=VZ.fila.shift();if(!it){VZ.tocando=null;const f=VZ.aoCalar;VZ.aoCalar=null;f&&f();return;}
+  VZ.tocando=it;const buf=await it.p;if(it.gen!==VZ.gen)return vzToca();
+  if(VZ.modo==='ligacao')vzEstado('Falando… (toque na bolinha para interromper)');
+  if(buf.erro){iaFalaAparelho(buf.frase);setTimeout(vzToca,Math.min(9000,buf.frase.length*70));return;}
+  const s=vzCtx().createBufferSource();s.buffer=buf;s.connect(VZ.ctx.destination);VZ.som=s;s.onended=()=>{VZ.som=null;vzToca();};s.start();}
+function vzQuandoCalar(f){if(!VZ.tocando&&!VZ.fila.length)f();else VZ.aoCalar=f;}
+function vzCala(){VZ.gen++;VZ.fila=[];try{VZ.som&&VZ.som.stop();}catch(e){}VZ.som=null;VZ.tocando=null;const f=VZ.aoCalar;VZ.aoCalar=null;f&&f();try{speechSynthesis.cancel();}catch(e){}}
+function iaFala(t){VZ.silencio=false;VZ.falados=0;vzCala();VZ.falados=0;vzFalaParcial(t,true);}
+function iaFalaAparelho(t){try{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u);}catch(e){}}
+function iaOuvir(){vzCtx();vzComeca('ditado');}
+function iaLigar(){vzCtx();if(VZ.modo==='ligacao'){vzPara(true);return;}if(VZ.modo)vzPara(true);vzComeca('ligacao');}
 /* ---------- foto ---------- */
 function iaFotoLimpa(){IA.foto=null;$('iaFotoPrev').hidden=true;$('iaFotoPrev').innerHTML='';}
 $('iaFotoIn').addEventListener('change',ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;const img=new Image(),u=URL.createObjectURL(f);
@@ -2587,7 +2649,7 @@ $('iaFotoIn').addEventListener('change',ev=>{const f=ev.target.files&&ev.target.
     $('iaFotoPrev').innerHTML=`<img src="data:image/jpeg;base64,${IA.foto}" alt=""><span>Foto pronta. Escreva ou fale o que quer saber.</span><button type="button" aria-label="Tirar foto">✕</button>`;$('iaFotoPrev').hidden=false;
     $('iaFotoPrev').querySelector('button').onclick=iaFotoLimpa;};img.src=u;});
 /* ---------- abrir / fechar / nome da IA ---------- */
-function iaMin(){$('iaBox').hidden=true;}
+function iaMin(){if(VZ.modo)vzPara(true);$('iaBox').hidden=true;}
 async function iaAbre(){const q=iaQuem();if(!q)return;$('iaBox').hidden=false;$('iaQuem').textContent=iaNomePessoa();
   if(!IA.dbOk[q]){IA.dbOk[q]=1;try{const r=await iaApi('GET','ia_perfil?select=nome_ia&quem=eq.'+q);if(r&&r[0]&&r[0].nome_ia)IA.nome[q]=r[0].nome_ia;}catch(e){}}
   $('iaNome').textContent=IA.nome[q]||'Sua IA';
@@ -2606,7 +2668,9 @@ function iaCresce(){const t=$('iaTxt');t.style.height='auto';t.style.height=Math
 $('iaTxt').addEventListener('input',iaCresce);
 $('iaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();iaEnvia(val('iaTxt'),'texto');}});
 $('iaMic').onclick=iaOuvir;
-$('iaVoz').onclick=()=>{IA.voz=!IA.voz;$('iaVoz').classList.toggle('on',IA.voz);$('iaVoz').textContent=IA.voz?'🔊':'🔈';if(!IA.voz)try{speechSynthesis.cancel();}catch(e){}};
+$('iaLiga').onclick=iaLigar;$('iaDesliga').onclick=()=>vzPara(true);
+$('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();}};
+$('iaVoz').onclick=()=>{vzCtx();IA.voz=!IA.voz;$('iaVoz').classList.toggle('on',IA.voz);$('iaVoz').textContent=IA.voz?'🔊':'🔈';if(!IA.voz)vzCala();};
 document.querySelectorAll('#iaChips [data-iac]').forEach(b=>b.onclick=()=>{const t={chefe:'Chefe, ',lente:'Dúvida de lente: ',orc:'Monta um orçamento: ',venda:'Me ajuda nesta venda: o que você sugere?',lem:'Me lembra de '}[b.dataset.iac];
   if(b.dataset.iac==='venda'){iaEnvia(t,'texto');return;}$('iaTxt').value=t;$('iaTxt').focus();});
 /* ---------- lembretes: aviso na hora + pasta ---------- */
