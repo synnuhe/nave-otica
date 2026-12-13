@@ -2370,7 +2370,7 @@ const haT=t=>{const m=Math.round((Date.now()-new Date(t).getTime())/6e4);return 
 const IA_ETQ={chefe:['JEITO DO CHEFE · Manual','t-chefe'],geral:['EXPLICAÇÃO GERAL','t-geral'],acao:['FEITO','t-acao']};
 async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=String(texto||'').trim();const foto=IA.foto;
   if(!texto&&!foto)return;if(!texto)texto='O que você vê nesta foto? Me ajuda com ela.';
-  IA.fila=true;IA.ultimaFala='';$('iaTxt').value='';iaCresce();iaFotoLimpa();
+  IA.fila=true;IA.ultimaFala='';IA.refez=false;IA.usouFerr=false;$('iaTxt').value='';iaCresce();iaFotoLimpa();
   IA.bolhaUser=iaBolha('user',`<small>${tipo==='voz'?'🎙️ falado':foto?'📷 foto':'✍️ digitado'}</small>${foto?`<img src="data:image/jpeg;base64,${foto}" alt="foto enviada">`:''}${iaFmt(texto)}`);
   iaRegistra('user',(foto?'[foto] ':'')+texto,foto?'foto':tipo);
   const H=await iaHistorico(q);H.push({role:'user',content:foto?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:foto}},{type:'text',text:texto}]:texto});
@@ -2391,10 +2391,12 @@ async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=
       const usos=(d.content||[]).filter(b=>b.type==='tool_use');
       if(d.stop_reason==='tool_use'&&usos.length){const res=[];for(const u of usos){esp.innerHTML=`<span class="iadots"><i></i><i></i><i></i></span> <small>${{buscar_lentes:'procurando na tabela',montar_orcamento:'montando o orçamento',criar_lembrete:'criando o lembrete',pergunta_para_chefe:'mandando para o chefe',virar_orcamento_e_desistir:'virando orçamento',desistir_da_venda:'desistindo da venda',lembrar_sobre_ela:'anotando'}[u.name]||'trabalhando'}…</small>`;
           const r=await iaFerramenta(u.name,u.input||{});res.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(r)});}
-        H.push({role:'user',content:res});continue;}
-      const {modo,texto:t}=iaTag(iaTxt(d.content));esp.remove();const e=IA_ETQ[modo];
+        IA.usouFerr=true;H.push({role:'user',content:res});continue;}
+      const {modo,texto:t}=iaTag(iaTxt(d.content));
+      if(!t&&!IA.usouFerr&&!IA.refez){IA.refez=true;H.pop();if(viva){viva.remove();viva=null;}esp.hidden=false;continue;}
+      esp.remove();const e=IA_ETQ[modo];
       const fontes=(d.content||[]).filter(b=>b.type==='web_search_tool_result').length;
-      const fim=`${e?`<span class="iatag ${e[1]}">${e[0]}</span>`:''}${iaFmt(t||'Pronto.')}${fontes?'<small class="iasrc">🔎 conferi na internet</small>':''}`;
+      const fim=`${e?`<span class="iatag ${e[1]}">${e[0]}</span>`:''}${iaFmt(t||(IA.usouFerr?'Pronto, fiz o que você pediu.':'Não consegui montar a resposta agora. Pode repetir a pergunta?'))}${fontes?'<small class="iasrc">🔎 conferi na internet</small>':''}`;
       if(viva){viva.innerHTML=fim;$('iaMsgs').scrollTop=1e9;}else iaBolha('ai',fim);
       iaRegistra('assistant',t,'texto',modo);if(IA.naLigacao){IA.ultimaFala=iaTxt(d.content);}else if(IA.voz&&t)iaFala(t);break;}
   }catch(err){esp.remove();
@@ -2475,7 +2477,7 @@ async function vzComeca(modo){if(VZ.modo){if(VZ.modo==='ditado'&&vzJa())return;r
     if(v3&&!VZ.dg.msgs.session_started){IA.vzV2=true;vzPara(true);vzComeca(modo);return;}
     vzDiag(modo,true);vzPara();};}
 /* 13/12 · ouvido mais forte: Scribe v3 Live + vocabulário da loja + previsão de fim de fala (não corta a frase no meio de uma pausa) */
-const VZ_TERMOS=['Hoya','Rodenstock','Zeiss','Essilor','Varilux','Haytek','Prime','Ultra Form','Litz Lab','Crizal','Transitions','Hoyalux','MyoSmart','Stellest','Sensity','Blue Control','Lifestyle','multifocal','monofocal','bifocal','ocupacional','antirreflexo','fotossensível','policarbonato','Trivex','índice 1.67','índice 1.74','promoção em dobro','dobro família','armação','orçamento','ordem de serviço','laboratório','Clarence','adição','cilíndrico','esférico','eixo','DNP','altura de montagem','distância pupilar','Ray-Ban','Oakley','Prada','Synnuhê','Rúbia','Juliana','Gláucia','Nicoly','Sandy','Gabriele','Simone','NAVE','Litz'];
+const VZ_TERMOS=['Hoya','Rodenstock','Zeiss','Essilor','Varilux','Haytek','Prime','Ultra Form','Litz Lab','Crizal','Transitions','Hoyalux','MyoSmart','Stellest','Sensity','Blue Control','Lifestyle','multifocal','monofocal','bifocal','ocupacional','antirreflexo','fotossensível','policarbonato','Trivex','índice 1.67','índice 1.74','promoção em dobro','dobro família','armação','orçamento','ordem de serviço','laboratório','Clarence','adição','cilíndrico','esférico','eixo','DNP','altura de montagem','distância pupilar','Ray-Ban','Oakley','Prada','NAVE','Litz'];
 function vzUrl(v3,tok){const q=new URLSearchParams({model_id:v3?'scribe_v3_live':'scribe_v2_realtime',audio_format:'pcm_16000',language_code:'pt'});
   if(v3)q.set('commit_strategy','turn_prediction');else{q.set('commit_strategy','vad');q.set('vad_silence_threshold_secs','1.2');}
   let n=0,c=0;for(const k of VZ_TERMOS){if(n+k.length>950||c>=(v3?100:50))break;if(!v3&&k.length>20)continue;n+=k.length;c++;q.append('keyterms',k);}
@@ -2491,17 +2493,22 @@ function vzTurno(){let t=VZ.base.trim();if(!t)return;if(IA.fila){if(VZ.modo==='l
   if(VZ.retomar&&VZ.ultimoUser)t=VZ.ultimoUser+' '+t;VZ.retomar=false;VZ.porCima=false;VZ.ultimoUser=t;VZ.oiTxt='';
   VZ.silencio=false;$('iaCallTxt').textContent=t;vzEstado('Pensando… (pode falar por cima)');VZ.falados=0;IA.naLigacao=true;IA.abortado=false;
   iaEnvia(t,'voz').finally(()=>{IA.naLigacao=false;if(IA.abortado){IA.abortado=false;return;}vzFalaParcial(IA.ultimaFala||'',true);vzQuandoCalar(()=>{if(VZ.modo!=='ligacao')return;VZ.mudo=false;$('iaCallTxt').textContent='';vzEstado('Pode falar · toque na bolinha para mandar já');});});}
-function vzPara(manterTexto){clearTimeout(VZ.dgT);vzToqueFim();try{if(navigator.audioSession)navigator.audioSession.type='auto';}catch(e){}$('iaMic').style.boxShadow='';const ws=VZ.ws;VZ.ws=null;VZ.modo=null;try{ws&&ws.readyState===1&&ws.close();}catch(e){}
+function vzPara(manterTexto){clearTimeout(VZ.dgT);vzToqueFim();try{if(VZ.foneEl){VZ.foneEl.pause();VZ.foneEl.srcObject=null;}VZ.fone=null;}catch(e){}$('iaMic').style.boxShadow='';const ws=VZ.ws;VZ.ws=null;VZ.modo=null;try{ws&&ws.readyState===1&&ws.close();}catch(e){}
   try{VZ.proc&&VZ.proc.disconnect();VZ.src&&VZ.src.disconnect();}catch(e){}VZ.proc=VZ.src=null;
   try{VZ.stream&&VZ.stream.getTracks().forEach(t=>t.stop());}catch(e){}VZ.stream=null;
   vzCala();$('iaBox').classList.remove('ouvindo','ligando');$('iaCall').hidden=true;$('iaTxt').placeholder='Escreva ou fale';if(!manterTexto&&VZ.base)$('iaTxt').value=VZ.base;}
 /* 13/12 · ligação de verdade: toca o telefone, atende pelo nome, sai no fone do ouvido e aceita interrupção */
-function vzSaida(viva){VZ.viva=!!viva;try{if(navigator.audioSession)navigator.audioSession.type=viva?'auto':'play-and-record';}catch(e){}
+function vzSaida(viva){VZ.viva=!!viva;
   const b=$('iaViva');if(b)b.textContent=viva?'🔊 Viva-voz · toque para o ouvido':'🔈 No ouvido · toque para viva-voz';}
 function vzToque(){vzToqueFim();try{const C=window.AudioContext||window.webkitAudioContext,c=new C(),g=c.createGain(),o=c.createOscillator();
   g.gain.value=0.0001;o.frequency.value=425;o.connect(g);g.connect(c.destination);o.start();const t0=c.currentTime+0.05;
   for(let i=0;i<8;i++){const a=t0+i*1.6;g.gain.setValueAtTime(0.0001,a);g.gain.linearRampToValueAtTime(0.2,a+0.03);g.gain.setValueAtTime(0.2,a+0.97);g.gain.linearRampToValueAtTime(0.0001,a+1);}
   VZ.toque=c;VZ.toqueAte=Date.now()+1700;}catch(e){VZ.toqueAte=0;}}
+/* no iPhone, som tocado como fluxo de áudio (igual numa chamada) sai no fone do ouvido; o caminho normal sai no alto-falante */
+function vzDestino(){const ctx=vzCtx();if(VZ.viva||VZ.modo!=='ligacao'||!ctx.createMediaStreamDestination)return ctx.destination;
+  if(!VZ.fone||VZ.fone.ctx!==ctx){const d=ctx.createMediaStreamDestination();let el=VZ.foneEl;if(!el){el=VZ.foneEl=document.createElement('audio');el.setAttribute('playsinline','');el.autoplay=true;el.style.display='none';document.body.appendChild(el);}
+    el.srcObject=d.stream;el.play().catch(()=>{});VZ.fone={ctx,d};}
+  return VZ.fone.d;}
 function vzToqueFim(){const c=VZ.toque;VZ.toque=null;try{c&&c.close();}catch(e){}}
 function vzAtende(){setTimeout(()=>{if(VZ.modo!=='ligacao')return;vzToqueFim();const fala=VZ.oiTxt||'Oi! Tô aqui, tô te ouvindo.';
     $('iaCallTxt').textContent=fala;VZ.silencio=false;
@@ -2527,7 +2534,7 @@ async function vzToca(){const it=VZ.fila.shift();if(!it){VZ.tocando=null;const f
   VZ.tocando=it;const buf=await it.p;if(it.gen!==VZ.gen)return vzToca();
   if(VZ.modo==='ligacao')vzEstado('Falando… (toque na bolinha para interromper)');
   if(buf.erro){iaFalaAparelho(buf.frase);setTimeout(vzToca,Math.min(9000,buf.frase.length*70));return;}
-  const s=vzCtx().createBufferSource();s.buffer=buf;s.connect(VZ.ctx.destination);VZ.som=s;s.onended=()=>{VZ.som=null;vzToca();};s.start();}
+  const s=vzCtx().createBufferSource();s.buffer=buf;s.connect(vzDestino());VZ.som=s;s.onended=()=>{VZ.som=null;vzToca();};s.start();}
 function vzQuandoCalar(f){if(!VZ.tocando&&!VZ.fila.length)f();else VZ.aoCalar=f;}
 function vzCala(){VZ.gen++;VZ.fila=[];try{VZ.som&&VZ.som.stop();}catch(e){}VZ.som=null;VZ.tocando=null;const f=VZ.aoCalar;VZ.aoCalar=null;f&&f();try{speechSynthesis.cancel();}catch(e){}}
 function iaFala(t){VZ.silencio=false;VZ.falados=0;vzCala();VZ.falados=0;vzFalaParcial(t,true);}

@@ -1,7 +1,8 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v10 (13/12/2026)
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v11 (13/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v11: ligação usa o mesmo Claude do chat (Sonnet), sem a etapa de pensar e com espaço de sobra — nunca mais resposta vazia.
 // v10: segue as orientações que o chefe cadastra na Gestão (por funcionária ou para todas) e as respostas dele às perguntas; nome Nycole.
 // v9: nomes certos da equipe (Gláucia, Sandy, Nicoly); IA liberada para as funcionárias.
 // v8: ligação mais rápida — modelo rápido, resposta curta e falada, sem busca na internet (b.rapido).
@@ -165,7 +166,9 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ erro: "corpo" }, 400); }
   const quem = String(b.quem || "");
   if (!PESSOAS[quem]) return json({ erro: "quem" }, 400);
-  const mensagens = arrumar(Array.isArray(b.mensagens) ? b.mensagens.slice(-40) : []);
+  const semPensar = (L: any[]) => L.map((m: any) => Array.isArray(m?.content) ? { ...m, content: m.content.filter((x: any) => x?.type !== "thinking" && x?.type !== "redacted_thinking") } : m);
+  const brutas = Array.isArray(b.mensagens) ? b.mensagens.slice(-40) : [];
+  const mensagens = arrumar(b.rapido === true ? semPensar(brutas) : brutas);
   if (!mensagens.length) return json({ erro: "vazio" }, 400);
   if (JSON.stringify(mensagens).length > 6_000_000) return json({ erro: "grande" }, 413);
 
@@ -190,8 +193,9 @@ Deno.serve(async (req) => {
   const rapido = b.rapido === true; // ligação por voz: velocidade acima de tudo
   const LIGACAO = "\n\nVOCÊ ESTÁ NUMA LIGAÇÃO DE VOZ: responda em 1 a 3 frases curtas, do jeito que se fala ao telefone. Nada de listas, títulos, emojis ou símbolos. Se a pessoa te interromper, a frase anterior pode ter ficado pela metade: continue a partir do que ela disse agora.";
   const corpo: any = {
-    model: rapido ? (c.modelo_voz || MODELO_RESERVA) : (c.modelo || MODELO_PADRAO),
-    max_tokens: rapido ? 600 : 1500,
+    model: rapido ? (c.modelo_voz || MODELO_PADRAO) : (c.modelo || MODELO_PADRAO),
+    max_tokens: rapido ? 1500 : 4000,
+    ...(rapido ? { thinking: { type: "disabled" } } : {}),
     system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, tela: b.tela, agora, gerencia, orient, respostas }) + (rapido ? LIGACAO : ""), cache_control: { type: "ephemeral" } }],
     tools: [
       ...FERRAMENTAS,
@@ -217,6 +221,7 @@ Deno.serve(async (req) => {
     ultimoErro = (await r.text()).slice(0, 800);
     console.error("ia_api_falha", JSON.stringify({ tentativa: t + 1, status: r.status, modelo: corpo.model, msg: ultimoErro }));
     if (r.status === 400 && /web_search/i.test(ultimoErro) && corpo.tools.length > FERRAMENTAS.length) { corpo.tools = FERRAMENTAS; continue; }
+    if (r.status === 400 && /thinking/i.test(ultimoErro) && corpo.thinking) { delete corpo.thinking; continue; } // modelo não aceitou desligar o pensar: segue sem
     if (r.status === 400 && /thinking|signature/i.test(ultimoErro)) { // pensamento antigo com defeito: tira todos e tenta de novo
       corpo.messages = arrumar(corpo.messages.map((m: any) => ({ ...m, content: m.content.filter((x: any) => x.type !== "thinking" && x.type !== "redacted_thinking") })));
       continue;
