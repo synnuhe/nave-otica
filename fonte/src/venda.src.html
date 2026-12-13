@@ -39,7 +39,39 @@ button{cursor:pointer}
 #entrada .kp{width:min(300px,82vw)}#entrada .emsg{min-height:20px;color:var(--muted,#9DB0D0);font-size:14px;margin:0}
 #entrada .emsg.err{color:#FF8A9E}
 #sairBt{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:30;display:flex;align-items:center;gap:7px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid rgba(120,170,255,.3);background:rgba(4,9,22,.85);color:var(--ink,#EAF1FF);font:700 13px Inter,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer}
-#sairBt[hidden]{display:none}#sairBt .av{width:28px;height:28px;font-size:13px}#sairBt em{font-style:normal;color:#FF8A9E;border-left:1px solid rgba(120,170,255,.25);padding-left:8px}
+#sairBt[hidden]{display:none}
+/* ===== IA das meninas ===== */
+#iaOrb{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:38;width:58px;height:58px;border-radius:50%;border:0;cursor:pointer;
+  background:radial-gradient(circle at 35% 30%,#fff 0,#7CF0FF 18%,#22A8FF 45%,#3D2BFF 82%);box-shadow:0 0 0 5px rgba(34,229,255,.14),0 0 26px rgba(34,229,255,.65),0 0 60px rgba(61,43,255,.45);animation:iaPulsa 3.2s ease-in-out infinite}
+#iaOrb[hidden]{display:none}
+@keyframes iaPulsa{0%,100%{box-shadow:0 0 0 5px rgba(34,229,255,.14),0 0 26px rgba(34,229,255,.6),0 0 60px rgba(61,43,255,.4)}50%{box-shadow:0 0 0 9px rgba(34,229,255,.08),0 0 34px rgba(34,229,255,.85),0 0 80px rgba(61,43,255,.55)}}
+#iaBox{position:fixed;left:0;right:0;bottom:0;top:max(64px,14vh);z-index:40;display:flex;flex-direction:column;background:rgba(5,12,30,.97);border-top:1px solid rgba(34,229,255,.45);border-radius:26px 26px 0 0;box-shadow:0 -10px 50px rgba(34,229,255,.15);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#iaBox[hidden]{display:none}
+@media(min-width:760px){#iaBox{left:auto;right:16px;width:440px;top:auto;height:min(78vh,720px);bottom:16px;border-radius:24px;border:1px solid rgba(34,229,255,.45)}}
+.iahd{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}.iahd .mini{width:38px;height:38px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff 0,#7CF0FF 18%,#22A8FF 45%,#3D2BFF 82%);box-shadow:0 0 16px rgba(34,229,255,.6)}
+.iahd b{font-size:17px;display:block}.iahd small{color:var(--muted);font-size:12.5px}.iahd button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:26px;cursor:pointer;padding:4px 8px}
+.iahd #iaVoz{margin-left:auto;font-size:20px}.iahd #iaVoz+button{margin-left:0}
+#iaChips{display:flex;gap:7px;overflow-x:auto;padding:0 14px 8px;scrollbar-width:none}#iaChips button{flex:none;padding:7px 11px;border-radius:999px;border:1px solid rgba(120,170,255,.3);background:rgba(255,255,255,.04);color:var(--ink);font:700 12.5px Inter,sans-serif;cursor:pointer}
+#iaMsgs{flex:1;overflow-y:auto;padding:6px 14px 10px;display:flex;flex-direction:column;gap:9px;-webkit-overflow-scrolling:touch}
+.iam{max-width:86%;padding:10px 12px;font-size:15px;line-height:1.45;border-radius:18px;word-wrap:break-word}
+.iam.me{align-self:flex-end;background:rgba(34,229,255,.15);border:1px solid rgba(34,229,255,.4);border-radius:18px 18px 4px 18px}
+.iam.ai{align-self:flex-start;background:rgba(255,255,255,.05);border:1px solid rgba(120,170,255,.22);border-radius:18px 18px 18px 4px}
+.iam.err{border-color:rgba(255,90,110,.5);color:#FFC2CB}.iam.velha{opacity:.7}
+.iam small{display:block;color:#7CF0FF;font-size:11px;margin-bottom:3px}.iam img{display:block;max-width:100%;max-height:200px;border-radius:10px;margin:4px 0 6px}
+.iam .iasrc{color:var(--muted);margin:6px 0 0}
+.iatag{display:table;font:800 10.5px Inter,sans-serif;letter-spacing:.4px;padding:3px 8px;border-radius:999px;margin-bottom:6px}
+.t-chefe{background:rgba(255,208,48,.16);color:#FFD030;border:1px solid rgba(255,208,48,.5)}.t-geral{background:rgba(34,229,255,.12);color:#7CF0FF;border:1px solid rgba(34,229,255,.4)}.t-acao{background:rgba(61,255,154,.12);color:#3DFF9A;border:1px solid rgba(61,255,154,.45)}
+.iadots{display:inline-flex;gap:4px}.iadots i{width:7px;height:7px;border-radius:50%;background:#7CF0FF;animation:iaD 1s infinite}.iadots i:nth-child(2){animation-delay:.15s}.iadots i:nth-child(3){animation-delay:.3s}
+@keyframes iaD{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+.ianome{display:flex;gap:8px;margin-top:8px}.ianome input{flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid rgba(120,170,255,.35);background:rgba(255,255,255,.05);color:var(--ink);font-size:15px}.ianome button{padding:0 14px;border-radius:12px;border:0;background:#22E5FF;color:#04122B;font-weight:800}
+#iaFotoPrev{display:flex;align-items:center;gap:10px;margin:0 14px 6px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.05);font-size:13px;color:var(--muted)}#iaFotoPrev[hidden]{display:none}#iaFotoPrev img{width:44px;height:44px;object-fit:cover;border-radius:8px}#iaFotoPrev button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:18px}
+.iabar{display:flex;gap:8px;align-items:center;padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.iabar input[type=text]{flex:1;min-width:0;height:48px;border-radius:24px;border:1px solid rgba(120,170,255,.3);background:rgba(255,255,255,.05);color:var(--ink);padding:0 16px;font-size:16px}
+.iabar .ib{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(120,170,255,.3);background:rgba(255,255,255,.05);color:var(--ink);font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.iabar #iaMic{width:52px;height:52px;background:#22E5FF;color:#04122B;border:0;box-shadow:0 0 22px rgba(34,229,255,.5)}
+#gerIA{max-width:100%;overflow:hidden}#gerIA .osrow{max-width:100%;box-sizing:border-box}#gerIA .osrow small{white-space:normal;overflow-wrap:anywhere}#gerIA .in{width:100%;box-sizing:border-box}
+#iaBox.ouvindo #iaMic{background:#FF5A6E;color:#fff;box-shadow:0 0 0 8px rgba(255,90,110,.18),0 0 26px rgba(255,90,110,.6);animation:iaPulsa 1.2s infinite}
+#sairBt .av{width:28px;height:28px;font-size:13px}#sairBt em{font-style:normal;color:#FF8A9E;border-left:1px solid rgba(120,170,255,.25);padding-left:8px}
 .brand img{height:24px;opacity:.92;filter:drop-shadow(0 0 10px rgba(34,229,255,.45))}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
 h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
@@ -804,6 +836,14 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <p class="emsg" id="enMsg"></p>
 </div>
 <button type="button" id="sairBt" hidden aria-label="Sair"><span class="av" id="sairAv">—</span><span id="sairNome"></span><em>Sair</em></button>
+<button type="button" id="iaOrb" hidden aria-label="Abrir a IA"></button>
+<div id="iaBox" hidden role="dialog" aria-label="IA">
+  <div class="iahd"><span class="mini"></span><div><b id="iaNome">Sua IA</b><small>com <span id="iaQuem"></span> · conversa vira relatório da gerência</small></div><button type="button" id="iaVoz" aria-label="Ler as respostas em voz alta">🔈</button><button type="button" id="iaFecha" aria-label="Fechar">⌄</button></div>
+  <div id="iaChips"><button type="button" data-iac="chefe">💬 Pergunta pro chefe</button><button type="button" data-iac="lente">👓 Dúvida de lente</button><button type="button" data-iac="orc">📄 Orçamento</button><button type="button" data-iac="venda">🧾 Esta venda</button><button type="button" data-iac="lem">⏰ Lembrete</button></div>
+  <div id="iaMsgs"></div>
+  <div id="iaFotoPrev" hidden></div>
+  <div class="iabar"><label class="ib" aria-label="Mandar foto">📷<input type="file" id="iaFotoIn" accept="image/*" hidden></label><input type="text" id="iaTxt" placeholder="Escreva ou toque no microfone" autocomplete="off"><button type="button" class="ib" id="iaEnv" aria-label="Enviar">➤</button><button type="button" class="ib" id="iaMic" aria-label="Falar">🎙️</button></div>
+</div>
 <div class="wrap" id="app">
   <div class="brand"><img alt="litz" src="data:image/png;base64,__LOGO__"></div>
 
@@ -914,6 +954,10 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
       <div id="gerLock"><p class="note">Dashboard do mês, vendas ao vivo e vendas passadas para a gerência. Só para o Pai e a Mãe.</p>
         <div class="chips"><button class="chip" type="button" data-ger="pai">Entrar como Pai</button><button class="chip" type="button" data-ger="mae">Entrar como Mãe</button></div></div>
       <div id="ger" hidden></div>
+    </div>
+    <div class="sec" id="pastaSec" hidden>
+      <header><h2 id="pastaTit">Minha pasta</h2><span class="tag t-mute">lembretes da IA</span></header>
+      <div class="lista" id="pasta"><p class="note">Carregando…</p></div>
     </div>
     <div class="sec">
       <header><h2>Cadastros</h2></header>
@@ -1173,7 +1217,7 @@ function folha(tit,msg,itens){$('shAv').hidden=true;$('shDots').hidden=true;$('s
    "Sair" (canto de cima) guarda a venda onde parou e volta para a entrada. */
 S.sess=null;
 const TODOS=()=>EQUIPE.concat(Object.values(GER));
-function sessUI(){const e=S.sess;$('sairBt').hidden=!e;if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
+function sessUI(){const e=S.sess;$('sairBt').hidden=!e;if(typeof iaUI==='function'){if(!e)$('iaBox').hidden=true;iaUI();if(e&&!IA.cfg)iaCarregaCfg();}if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
 function abreEntrada(){fechaSheet();S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
   $('enMsg').textContent='';$('enMsg').className='emsg';$('entrada').hidden=false;sessUI();}
 function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();}
@@ -2208,6 +2252,156 @@ document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x
 ['pointerup','pointercancel','scroll'].forEach(t=>document.addEventListener(t,cancelaHold,true));
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input'))e.preventDefault()});
 
+/* ===================== NAVE 12 · IA das meninas (Fase 1) =====================
+   Bolinha da IA (depois do PIN) → chat por texto, voz e foto. A IA sabe quem é pela sessão do PIN.
+   Fala pelo servidor (função ia-chat no Supabase; a chave da API fica lá). As ferramentas rodam aqui no app:
+   lentes da tabela, orçamento, virar orçamento/desistir, lembrete, pergunta para o chefe, memória dela.
+   Tudo o que é conversado fica em ia_conversas (relatório da gerência). */
+const IA={cfg:null,hist:{},nome:{},fila:false,foto:null,rec:null,ouvindo:false,avisados:new Set(),dbOk:{}};
+const iaQuem=()=>S.sess&&S.sess[0];
+const iaNomePessoa=()=>S.sess?S.sess[1].replace(/ \(.*\)/,''):'';
+async function iaApi(m,c,b,x){if(!window.NaveNuvem)throw new Error('sem nuvem');return NaveNuvem.api(m,c,b,x);}
+async function iaCarregaCfg(){try{const r=await iaApi('GET','nave_config?select=valor&chave=eq.ia');IA.cfg=(r&&r[0]&&r[0].valor)||{ligada:false};}catch(e){IA.cfg=IA.cfg||null;}iaUI();}
+function iaPode(){const q=iaQuem();return !!(q&&IA.cfg&&(IA.cfg.ligada||ehGer(q)));}
+function iaUI(){const ok=iaPode();$('iaOrb').hidden=!ok;if(!ok)$('iaBox').hidden=true;
+  const n=IA.nome[iaQuem()];$('iaOrb').setAttribute('aria-label','Abrir '+(n||'a IA'));}
+/* ---------- tela atual (contexto para a IA) ---------- */
+function iaTela(){const t={tela:{fila:'Fila de atendimento',venda:'Venda',os:'Lista de OS',osd:'OS aberta',cli:'Clientes',prod:'Produtos',orc:'Orçamento',mais:'Mais'}[S.tela]||S.tela,pessoa:iaNomePessoa()};
+  try{if(temVenda()){totais();const R=S.res||{L:[]},limpa=x=>String(x||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+    t.venda={os:S.os,dona:S.dona&&S.dona[1],cliente:val('nome')||'',cpf:val('cpf')||'',canal:S.canal,promocao:S.promo,receita:rxDaVenda()||'(sem receita ainda)',
+      lente1:S.lens[0].sel?`${FAB[S.lens[0].sel.fab].nome} ${S.lens[0].sel.produto} ${S.lens[0].sel.indice} · tabela ${brl(S.lens[0].sel.preco)}`:'',
+      itens:R.L.filter(([k,v,tp])=>tp!=='h'&&v!=null).map(([k,v])=>limpa(k)+': '+brl(v)).slice(0,30),total:brl(R.tot||0),pago:brl(S.pags.reduce((s,p)=>s+p.valor,0))};}
+  if(S.tela==='orc'&&S.orc)t.orcamento={num:S.orc.num,cliente:S.orc.cli,itens:S.orc.itens.map(i=>i.d+': '+brl(i.p*i.q)),total:brl(orcTotal(S.orc))};
+  if(S.tela==='osd'&&S.osAberta)t.os_aberta=S.osAberta;}catch(e){}
+  return t;}
+/* ---------- ferramentas da NAVE ---------- */
+async function iaFerramenta(nome,x){const q=iaQuem();
+  try{switch(nome){
+    case 'buscar_lentes':{const L=orcBusca(String(x.texto||'')).filter(i=>i.t==='lente').slice(0,12);
+      return L.length?L.map(i=>({lente:i.d,detalhe:i.det,info:i.info||'',preco_tabela:i.p})):{resultado:'nenhuma lente encontrada com esse texto; tente outras palavras (fabricante + linha + índice)'};}
+    case 'montar_orcamento':{const o=novoOrc(S.sess);o.cli=x.cliente||'';o.tel=x.telefone||'';o.obs=[x.observacao||'',x.cpf?'CPF '+x.cpf:''].filter(Boolean).join(' · ');
+      o.itens=(x.itens||[]).filter(i=>i&&i.descricao).map(i=>({t:/lente/i.test(i.descricao)?'lente':'armacao',d:String(i.descricao),det:'',p:Math.round((+i.preco||0)*100)/100,q:Math.max(1,+i.qtd||1),cod:'',em:''}));
+      o.desc=Math.max(0,+x.desconto_reais||0);o.porIA=true;if(!o.itens.length)return {erro:'sem itens'};
+      S.orcs[o.id]=o;S.orc=o;orcGrava(true);S.aba='produtos';abrirOrc();iaMin();
+      return {ok:true,orcamento:o.num,total:brl(orcTotal(o)),aberto_na_tela:'ela confere e manda por WhatsApp, PDF ou imprime'};}
+    case 'virar_orcamento_e_desistir':if(!temVenda())return {erro:'não tem venda aberta agora'};iaMin();vendaVirarOrc();return {ok:true,aguardando:'confirmação dela na tela'};
+    case 'desistir_da_venda':if(!temVenda())return {erro:'não tem venda aberta agora'};iaMin();confirmaDesistir();return {ok:true,aguardando:'confirmação dela na tela'};
+    case 'criar_lembrete':{const l={quem:q,texto:String(x.texto||'').slice(0,500),quando:x.quando||null,os:x.os||null};await iaApi('POST','ia_lembretes',l,{Prefer:'return=minimal'});iaPasta();return {ok:true,na_pasta_de:iaNomePessoa()};}
+    case 'pergunta_para_chefe':await iaApi('POST','ia_perguntas_chefe',{quem:q,pergunta:String(x.pergunta||'').slice(0,1000),contexto:String(x.contexto||'').slice(0,1000)},{Prefer:'return=minimal'});return {ok:true,enviada:'para o Synnuhê; a resposta entra no Manual'};
+    case 'lembrar_sobre_ela':{const r=await iaApi('GET','ia_perfil?select=memoria,nome_ia&quem=eq.'+q);const m=(r&&r[0]&&r[0].memoria)||[];m.push({fato:String(x.fato||'').slice(0,300),em:new Date().toISOString()});
+      await iaApi('POST','ia_perfil?on_conflict=quem',{quem:q,memoria:m.slice(-60),nome_ia:(r&&r[0]&&r[0].nome_ia)||IA.nome[q]||null,atualizado_em:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'});return {ok:true};}
+  }}catch(e){return {erro:'não consegui agora ('+(e.message||e)+')'};}
+  return {erro:'ferramenta desconhecida'};}
+/* ---------- conversa ---------- */
+async function iaChama(msgs){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
+  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},
+    body:JSON.stringify({quem:iaQuem(),nome_ia:IA.nome[iaQuem()]||'',mensagens:msgs,tela:iaTela()})});
+  const d=await r.json().catch(()=>({erro:'resposta'}));if(!r.ok)throw Object.assign(new Error(d.msg||d.erro||('erro '+r.status)),{cod:d.erro});return d;}
+const iaTxt=c=>(c||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+function iaTag(t){const m=/^\s*#(chefe|geral|acao)\s*\n?/i.exec(t||'');return m?{modo:m[1].toLowerCase(),texto:t.slice(m[0].length).trim()}:{modo:'',texto:(t||'').trim()};}
+function iaLimpaFotos(h){h.forEach(m=>{if(Array.isArray(m.content))m.content=m.content.map(b=>b.type==='image'?{type:'text',text:'[foto enviada antes]'}:b);});}
+async function iaHistorico(q){if(IA.hist[q])return IA.hist[q];IA.hist[q]=[];
+  try{const r=await iaApi('GET',`ia_conversas?select=papel,texto,tipo,modo,em&quem=eq.${q}&order=em.desc&limit=16`);const L=(r||[]).reverse();
+    while(L.length&&L[0].papel!=='user')L.shift();const H=[];L.forEach(x=>{const last=H[H.length-1];if(last&&last.role===x.papel){last.content+='\n'+x.texto;return;}H.push({role:x.papel,content:x.texto,_v:x});});
+    if(H.length&&H[H.length-1].role==='user')H.pop();IA.hist[q]=H;}catch(e){}
+  return IA.hist[q];}
+function iaRegistra(papel,texto,tipo,modo){if(!window.NaveNuvem||!texto)return;iaApi('POST','ia_conversas',{quem:iaQuem(),papel,texto:String(texto).slice(0,8000),tipo:tipo||'texto',modo:modo||null,contexto:papel==='user'?iaTela():null},{Prefer:'return=minimal'}).catch(()=>{});}
+function iaBolha(papel,html,extra){const d=document.createElement('div');d.className='iam '+(papel==='user'?'me':'ai')+(extra?' '+extra:'');d.innerHTML=html;$('iaMsgs').appendChild(d);$('iaMsgs').scrollTop=1e9;return d;}
+const iaFmt=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+const haT=t=>{const m=Math.round((Date.now()-new Date(t).getTime())/6e4);return m<1?'agora':m<60?'há '+m+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.round(m/1440)+' dias';};
+const IA_ETQ={chefe:['JEITO DO CHEFE · Manual','t-chefe'],geral:['EXPLICAÇÃO GERAL','t-geral'],acao:['FEITO','t-acao']};
+async function iaEnvia(texto,tipo){const q=iaQuem();if(!q||IA.fila)return;texto=String(texto||'').trim();const foto=IA.foto;
+  if(!texto&&!foto)return;if(!texto)texto='O que você vê nesta foto? Me ajuda com ela.';
+  IA.fila=true;$('iaTxt').value='';iaFotoLimpa();
+  iaBolha('user',`<small>${tipo==='voz'?'🎙️ falado':foto?'📷 foto':'✍️ digitado'}</small>${foto?`<img src="data:image/jpeg;base64,${foto}" alt="foto enviada">`:''}${iaFmt(texto)}`);
+  iaRegistra('user',(foto?'[foto] ':'')+texto,foto?'foto':tipo);
+  const H=await iaHistorico(q);H.push({role:'user',content:foto?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:foto}},{type:'text',text:texto}]:texto});
+  const esp=iaBolha('ai','<span class="iadots"><i></i><i></i><i></i></span>','esp');
+  try{for(let volta=0;volta<8;volta++){
+      const msgs=H.map(m=>({role:m.role,content:m.content}));const d=await iaChama(msgs);
+      H.push({role:'assistant',content:d.content});if(d.nome_ia&&!IA.nome[q])IA.nome[q]=d.nome_ia;
+      if(d.stop_reason==='pause_turn')continue;
+      const usos=(d.content||[]).filter(b=>b.type==='tool_use');
+      if(d.stop_reason==='tool_use'&&usos.length){const res=[];for(const u of usos){esp.innerHTML=`<span class="iadots"><i></i><i></i><i></i></span> <small>${{buscar_lentes:'procurando na tabela',montar_orcamento:'montando o orçamento',criar_lembrete:'criando o lembrete',pergunta_para_chefe:'mandando para o chefe',virar_orcamento_e_desistir:'virando orçamento',desistir_da_venda:'desistindo da venda',lembrar_sobre_ela:'anotando'}[u.name]||'trabalhando'}…</small>`;
+          const r=await iaFerramenta(u.name,u.input||{});res.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(r)});}
+        H.push({role:'user',content:res});continue;}
+      const {modo,texto:t}=iaTag(iaTxt(d.content));esp.remove();const e=IA_ETQ[modo];
+      const fontes=(d.content||[]).filter(b=>b.type==='web_search_tool_result').length;
+      iaBolha('ai',`${e?`<span class="iatag ${e[1]}">${e[0]}</span>`:''}${iaFmt(t||'Pronto.')}${fontes?'<small class="iasrc">🔎 conferi na internet</small>':''}`);
+      iaRegistra('assistant',t,'texto',modo);if(IA.voz&&t)iaFala(t);break;}
+  }catch(err){esp.remove();const m=err.cod==='sem_chave'?'A IA ainda não foi ligada: falta o chefe colocar a chave. Assim que ele ligar, eu funciono.':err.cod==='desligada'?'A IA ainda está em teste com a gerência. Logo libera para você!':!navigator.onLine?'Sem internet agora. Tenta de novo quando voltar.':'Não consegui responder agora. Tenta de novo em instantes.';
+    iaBolha('ai',iaFmt(m),'err');H.pop();}
+  finally{iaLimpaFotos(H);if(H.length>40)H.splice(0,H.length-40);while(H.length&&(H[0].role!=='user'||Array.isArray(H[0].content)&&H[0].content.some(b=>b.type==='tool_result')))H.shift();IA.fila=false;}}
+/* ---------- voz (reconhecimento do próprio aparelho) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function iaOuvir(){if(!SR){iaBolha('ai',iaFmt('Neste aparelho o microfone do app não funciona. Toque no campo de texto e use o microfone do teclado.'),'err');return;}
+  if(IA.ouvindo){IA.rec&&IA.rec.stop();return;}
+  const r=new SR();IA.rec=r;r.lang='pt-BR';r.interimResults=true;r.continuous=false;let fim='';
+  r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++){t+=ev.results[i][0].transcript;if(ev.results[i].isFinal)fim=t;}$('iaTxt').value=t;};
+  r.onend=()=>{IA.ouvindo=false;$('iaBox').classList.remove('ouvindo');const t=(fim||val('iaTxt')).trim();if(t)iaEnvia(t,'voz');};
+  r.onerror=e=>{IA.ouvindo=false;$('iaBox').classList.remove('ouvindo');if(e.error==='not-allowed')iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Libere nas configurações do aparelho.'),'err');};
+  try{r.start();IA.ouvindo=true;$('iaBox').classList.add('ouvindo');$('iaTxt').value='';$('iaTxt').placeholder='ouvindo…';}catch(e){}}
+function iaFala(t){try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[*#]/g,''));u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u);}catch(e){}}
+/* ---------- foto ---------- */
+function iaFotoLimpa(){IA.foto=null;$('iaFotoPrev').hidden=true;$('iaFotoPrev').innerHTML='';}
+$('iaFotoIn').addEventListener('change',ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{const M=1400,k=Math.min(1,M/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);IA.foto=c.toDataURL('image/jpeg',.82).split(',')[1];URL.revokeObjectURL(u);
+    $('iaFotoPrev').innerHTML=`<img src="data:image/jpeg;base64,${IA.foto}" alt=""><span>Foto pronta. Escreva ou fale o que quer saber.</span><button type="button" aria-label="Tirar foto">✕</button>`;$('iaFotoPrev').hidden=false;
+    $('iaFotoPrev').querySelector('button').onclick=iaFotoLimpa;};img.src=u;});
+/* ---------- abrir / fechar / nome da IA ---------- */
+function iaMin(){$('iaBox').hidden=true;}
+async function iaAbre(){const q=iaQuem();if(!q)return;$('iaBox').hidden=false;$('iaQuem').textContent=iaNomePessoa();
+  if(!IA.dbOk[q]){IA.dbOk[q]=1;try{const r=await iaApi('GET','ia_perfil?select=nome_ia&quem=eq.'+q);if(r&&r[0]&&r[0].nome_ia)IA.nome[q]=r[0].nome_ia;}catch(e){}}
+  $('iaNome').textContent=IA.nome[q]||'Sua IA';
+  if($('iaMsgs').dataset.q!==q){$('iaMsgs').dataset.q=q;$('iaMsgs').innerHTML='';
+    iaBolha('ai',iaFmt(`Oi, ${iaNomePessoa()}! Pode escrever, apertar o 🎙️ e falar, ou mandar uma 📷 foto (receita, orçamento de outra ótica…). Se quiser a regra da loja, fala "chefe".`));
+    if(!IA.nome[q])iaPedeNome();
+    const H=await iaHistorico(q);H.slice(-6).forEach(m=>typeof m.content==='string'&&iaBolha(m.role,m.role==='user'?iaFmt(m.content):(()=>{const {modo,texto}=iaTag(m.content),e=IA_ETQ[modo];return (e?`<span class="iatag ${e[1]}">${e[0]}</span>`:'')+iaFmt(texto);})(),'velha'));}
+  setTimeout(()=>$('iaTxt').focus(),80);}
+function iaPedeNome(){const d=iaBolha('ai',`Que nome você quer dar para a sua IA? <div class="ianome"><input id="iaNomeIn" maxlength="30" placeholder="Ex.: Abreu" autocomplete="off"><button type="button" id="iaNomeOk">Salvar</button></div>`);
+  $('iaNomeOk').onclick=async()=>{const n=val('iaNomeIn').trim();if(!n)return;const q=iaQuem();IA.nome[q]=n;$('iaNome').textContent=n;d.innerHTML=iaFmt(`Prazer, ${iaNomePessoa()}! Agora eu sou ${n}, a sua IA. 😊`);
+    try{const r=await iaApi('GET','ia_perfil?select=memoria&quem=eq.'+q);await iaApi('POST','ia_perfil?on_conflict=quem',{quem:q,nome_ia:n,memoria:(r&&r[0]&&r[0].memoria)||[],atualizado_em:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'});}catch(e){}};}
+$('iaOrb').onclick=()=>{$('iaBox').hidden?iaAbre():iaMin();};
+$('iaFecha').onclick=iaMin;
+$('iaEnv').onclick=()=>iaEnvia(val('iaTxt'),'texto');
+$('iaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();iaEnvia(val('iaTxt'),'texto');}});
+$('iaMic').onclick=iaOuvir;
+$('iaVoz').onclick=()=>{IA.voz=!IA.voz;$('iaVoz').classList.toggle('on',IA.voz);$('iaVoz').textContent=IA.voz?'🔊':'🔈';if(!IA.voz)try{speechSynthesis.cancel();}catch(e){}};
+document.querySelectorAll('#iaChips [data-iac]').forEach(b=>b.onclick=()=>{const t={chefe:'Chefe, ',lente:'Dúvida de lente: ',orc:'Monta um orçamento: ',venda:'Me ajuda nesta venda: o que você sugere?',lem:'Me lembra de '}[b.dataset.iac];
+  if(b.dataset.iac==='venda'){iaEnvia(t,'texto');return;}$('iaTxt').value=t;$('iaTxt').focus();});
+/* ---------- lembretes: aviso na hora + pasta ---------- */
+async function iaLembretesDevidos(){const q=iaQuem();if(!q||!window.NaveNuvem||!$('sheet').hidden)return;
+  try{const L=await iaApi('GET',`ia_lembretes?select=id,texto,quando,os&quem=eq.${q}&feito=is.false&quando=lte.${new Date().toISOString()}&order=quando.asc&limit=5`);
+    const n=(L||[]).find(l=>!IA.avisados.has(l.id));if(!n)return;IA.avisados.add(n.id);
+    folha('⏰ Lembrete',n.texto+(n.os?' · '+n.os:''),[{html:'<div class="av" style="--c:#3DFF9A">✓</div><div><b>Feito</b></div>',on:()=>{fechaSheet();iaApi('PATCH','ia_lembretes?id=eq.'+n.id,{feito:true,feito_em:new Date().toISOString()},{Prefer:'return=minimal'}).then(iaPasta).catch(()=>{});}},
+      {html:'<div class="av">⏱</div><div><b>Lembrar de novo em 1 hora</b></div>',on:()=>{fechaSheet();IA.avisados.delete(n.id);iaApi('PATCH','ia_lembretes?id=eq.'+n.id,{quando:new Date(Date.now()+36e5).toISOString()},{Prefer:'return=minimal'}).catch(()=>{});}}]);}catch(e){}}
+setInterval(iaLembretesDevidos,60000);
+async function iaPasta(){const box=$('pasta');if(!box)return;const q=iaQuem();$('pastaSec').hidden=!q||!iaPode();if(!q||!iaPode())return;
+  $('pastaTit').textContent='Pasta da '+iaNomePessoa();
+  try{const [L,P]=await Promise.all([iaApi('GET',`ia_lembretes?select=id,texto,quando,os,feito,feito_em&quem=eq.${q}&order=feito.asc,quando.asc.nullslast&limit=30`),
+      iaApi('GET',`ia_perguntas_chefe?select=pergunta,resposta,criado_em&quem=eq.${q}&order=criado_em.desc&limit=10`)]);
+    const dia=t=>t?new Date(t).toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace('.',''):'sem hora';
+    box.innerHTML=`<div class="lbl">Meus lembretes</div>${(L||[]).length?(L||[]).map(l=>`<button class="osrow" type="button" data-lem="${l.id}" style="--ec:${l.feito?'var(--faint)':'#3DFF9A'};${l.feito?'opacity:.55':''}"><div><b style="${l.feito?'text-decoration:line-through':''}">${esc(l.texto)}</b><small>${dia(l.quando)}${l.os?' · '+esc(l.os):''}</small></div><span class="r">${l.feito?'feito':'✓'}</span></button>`).join(''):'<p class="note">Nenhum lembrete. Peça para a IA: "me lembra de…"</p>'}
+      ${(P||[]).length?`<div class="lbl" style="margin-top:12px">Perguntas para o chefe</div>${P.map(p=>`<div class="osrow" style="--ec:${p.resposta?'var(--cyan)':'var(--amber)'}"><div><b>${esc(p.pergunta)}</b><small>${p.resposta?'Chefe: '+esc(p.resposta):'esperando resposta'}</small></div></div>`).join('')}`:''}`;
+    box.querySelectorAll('[data-lem]').forEach(b=>b.onclick=()=>{const l=(L||[]).find(x=>x.id===b.dataset.lem);if(!l||l.feito)return;iaApi('PATCH','ia_lembretes?id=eq.'+l.id,{feito:true,feito_em:new Date().toISOString()},{Prefer:'return=minimal'}).then(iaPasta).catch(()=>{});});
+  }catch(e){box.innerHTML='<p class="note">Sem internet para abrir a pasta agora.</p>';}}
+/* ---------- gerência: IA da equipe ---------- */
+function gerIA(){setTimeout(gerIACarrega,0);return '<div id="gerIA"><p class="note">Carregando…</p></div>';}
+async function gerIACarrega(){const box=$('gerIA');if(!box)return;
+  try{const [C,P]=await Promise.all([iaApi('GET','ia_conversas?select=quem,papel,texto,tipo,modo,em&order=em.desc&limit=400'),iaApi('GET','ia_perguntas_chefe?select=id,quem,pergunta,contexto,resposta,criado_em&order=criado_em.desc&limit=40')]);
+    const por={};(C||[]).forEach(c=>{(por[c.quem]=por[c.quem]||[]).push(c);});
+    const abertas=(P||[]).filter(p=>!p.resposta);
+    box.innerHTML=`${abertas.length?`<div class="lbl">Perguntas para você responder (${abertas.length})</div>${abertas.map(p=>`<div class="osrow" style="--ec:var(--amber);display:block"><div><b>${esc(p.pergunta)}</b><small>${esc(((pessoa(p.quem)||[,p.quem])[1]||'').replace(/ \(.*\)/,''))} · ${haT(p.criado_em)}${p.contexto?' · '+esc(p.contexto):''}</small></div>
+        <div class="f" style="margin-top:8px"><input class="in" data-rsp="${p.id}" placeholder="Sua resposta (entra no Manual)"></div><button class="chip" type="button" data-rok="${p.id}">Responder</button></div>`).join('')}`:'<p class="note">Nenhuma pergunta esperando você.</p>'}
+      <div class="lbl" style="margin-top:12px">Conversas por funcionária</div>${TODOS().map(e=>{const L=por[e[0]]||[];const perg=L.filter(x=>x.papel==='user');
+        return `<button class="osrow" type="button" data-iaq="${e[0]}" style="--ec:var(--cyan)"><div><b>${esc(e[1].replace(/ \(.*\)/,''))}</b><small>${perg.length?perg.length+(perg.length===1?' pergunta recente':' perguntas recentes')+' · última '+haT(perg[0].em)+' · '+esc(perg[0].texto.slice(0,70)):'ainda não usou a IA'}</small></div><span class="r">›</span></button>`;}).join('')}`;
+    box.querySelectorAll('[data-rok]').forEach(b=>b.onclick=async()=>{const id=b.dataset.rok,t=(box.querySelector(`[data-rsp="${id}"]`)||{}).value||'';if(!t.trim())return;b.disabled=true;
+      try{await iaApi('POST','rpc/ia_responder_chefe',{p_id:+id,p_resposta:t.trim(),p_por:S.ger?S.ger[1]:''});gerIACarrega();}catch(e){b.disabled=false;}});
+    box.querySelectorAll('[data-iaq]').forEach(b=>b.onclick=()=>{const L=(por[b.dataset.iaq]||[]).slice(0,40).reverse();const e=pessoa(b.dataset.iaq);
+      folha('IA · '+e[1].replace(/ \(.*\)/,''),L.length?'Últimas conversas (mais antigas em cima).':'Ainda não usou a IA.',L.map(x=>({html:`<div class="av" style="--c:${x.papel==='user'?'var(--cyan)':'#8B5CFF'}">${x.papel==='user'?e[1][0]:'IA'}</div><div><b style="font-weight:600">${esc(x.texto.slice(0,400))}</b><small>${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.tipo&&x.tipo!=='texto'?' · '+x.tipo:''}${x.modo?' · '+x.modo:''}</small></div>`,on:()=>{}})));});
+  }catch(e){box.innerHTML='<p class="note">Sem internet para carregar a IA da equipe.</p>';}}
+
 renderFila();render();abreEntrada();
 /* ================= PASTAS: OS, Clientes, Mais ================= */
 const ETAPAS=['Para enviar ao laboratório','No laboratório','Voltou: arrumar','Aguardando retirada','Entregue'];
@@ -2270,7 +2464,7 @@ try{if(localStorage.getItem('nave-nuvem-inicio')!==NUVEM_ID){const old=localStor
   localStorage.removeItem(BASE);localStorage.setItem('nave-nuvem-inicio',NUVEM_ID);}}catch(_){}
 carrega();S.regs.forEach(migra);
 S.regs.forEach(r=>{NV.os[r.os]=JSON.stringify(r);});NV.loja=JSON.stringify(nvLoja());
-if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]).concat(Object.values(GER).map(g=>g[3])));NaveNuvem.iniciar({aoMudar:nuvemRecebe});let _nvP=false;NaveNuvem.aoStatus(st=>{if(st.pronto&&!_nvP){_nvP=true;nuvemEnvia();carregaPins();}});}S.minhas=false;S.ger=null;
+if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]).concat(Object.values(GER).map(g=>g[3])));NaveNuvem.iniciar({aoMudar:nuvemRecebe});let _nvP=false;NaveNuvem.aoStatus(st=>{if(st.pronto&&!_nvP){_nvP=true;nuvemEnvia();carregaPins();setTimeout(()=>{try{iaCarregaCfg();}catch(e){}},0);}});}S.minhas=false;S.ger=null;
 const fmtData=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const pagoDe=r=>r.pags.reduce((s,p)=>s+p.valor,0);
 const saldoDe=r=>Math.round((r.total-pagoDe(r))*100)/100;
@@ -2991,9 +3185,10 @@ function aoVivo(){
 }
 const confirmaZera={ok:false};
 function renderMais(){
+  iaPasta();
   $('gerLock').hidden=!!S.ger;$('ger').hidden=!S.ger;$('gerTag').className='tag '+(S.ger?'t-green':'t-mute');$('gerTag').textContent=S.ger?S.ger[1]:'Bloqueado';
-  if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
-    <div id="gerCorpo">${S.gerAba==='vivo'?aoVivo():S.gerAba==='mes'?dashboard():S.gerAba==='prazos'?telaPrazos():osAtrasadas()}</div>
+  if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos'],['ia','✨ IA da equipe']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
+    <div id="gerCorpo">${S.gerAba==='vivo'?aoVivo():S.gerAba==='mes'?dashboard():S.gerAba==='prazos'?telaPrazos():S.gerAba==='ia'?gerIA():osAtrasadas()}</div>
     <a class="btn alt" href="gestao/" target="_blank" rel="noopener" style="margin-top:14px;display:flex;align-items:center;justify-content:center;text-decoration:none">🏢 Abrir a NAVE Gestão (melhor no computador)</a>
     <button class="btn" type="button" id="gerVenda" style="margin-top:14px">Nova venda da gerência</button><p class="note">Venda feita só por ${S.ger[1].replace(/ \(.*\)/,'')}: fica no nome da gerência e não gera comissão.</p>
     <button class="link" type="button" id="gerSair">Sair da gerência</button>`;
