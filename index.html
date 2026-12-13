@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 16:09';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 16:15';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2691,8 +2691,23 @@ function vzGrafo(){const ctx=VZ.ctx;if(!ctx||!VZ.stream)return;try{if(ctx.state!
     if(VZ.modo==='ditado')$('iaMic').style.boxShadow=`0 0 0 ${Math.round(4+pk*40)}px rgba(255,90,110,.25)`;
     if(VZ.modo!=='ligacao'&&VZ.jeito===1&&VZ.envJeito>=28&&VZ.pkJeito<0.004&&!VZ.trocando){VZ.trocando=1;VZ.dg.mudo1=VZ.pkJeito;
       vzAbreMic(2).then(()=>{VZ.trocando=0;try{localStorage.setItem('vz-jeito','2');}catch(e){}vzGrafo();}).catch(()=>{VZ.trocando=0;});return;}
+    if(VZ.modo==='ligacao')vzVoz(d);
     VZ.ws.send(JSON.stringify({message_type:'input_audio_chunk',audio_base_64:b64pcm(d,ctx.sampleRate),commit:false,sample_rate:16000}));};
   const g=ctx.createGain();g.gain.value=0;VZ.src.connect(VZ.proc);VZ.proc.connect(g);g.connect(ctx.destination);}
+/* 13/12 · "falou, interrompe": mede o volume do microfone enquanto a IA fala. O eco que sobra depois do cancelamento do iPhone é baixo e
+   constante; a voz da pessoa perto do celular é bem mais alta. Aprende o nível do eco nesta ligação e, quando o som passa de ~3x esse nível
+   por ~0,25 s, corta a IA na hora e passa a ouvir. */
+function vzVoz(d){let q=0;for(let i=0;i<d.length;i+=8)q+=d[i]*d[i];const rms=Math.sqrt(q/(d.length/8));
+  const falando=!!VZ.tocando||VZ.fila.length>0;if(!falando){VZ.alto=0;VZ.falaQ=0;return;}
+  VZ.falaQ=(VZ.falaQ||0)+1;const h=VZ.ecoNiv||(VZ.ecoNiv=[]);
+  const base=h.length>=6?h.slice().sort((a,b)=>a-b)[Math.floor(h.length*0.6)]:0.012;
+  if(VZ.falaQ>3&&rms>Math.max(0.03,base*3.2)){VZ.alto=(VZ.alto||0)+1;if(VZ.alto>=3){VZ.alto=0;VZ.dg.corteVol=(VZ.dg.corteVol||0)+1;vzInterrompe();}return;}
+  VZ.alto=0;h.push(rms);if(h.length>120)h.shift();}
+/* tira do começo da frase as palavras que eram a própria IA (eco) e devolve só o que a pessoa falou */
+function vzTiraEco(txt){const nz=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'').replace(/y/g,'i').replace(/(.)\1+/g,'$1');
+  const b=new Set((vzLimpa((VZ.oiTxt||'')+' '+(IA.ultimaFala||'')+' '+(VZ.ecoTxt||'')+' '+(iaNomePessoa()||'')).match(/\S+/g)||[]).map(nz).filter(Boolean));
+  const ws=(txt||'').match(/\S+/g)||[];let i=0;while(i<ws.length&&(!nz(ws[i])||b.has(nz(ws[i]))))i++;
+  const resto=ws.slice(i);return resto.length&&resto.some(w=>!b.has(nz(w)))?resto.join(' '):'';}
 function vzJa(){const t=(VZ.base+' '+VZ.parcial).replace(/\s+/g,' ').trim();if(!t)return false;VZ.base=t;VZ.parcial='';vzTurno();return true;}
 async function vzComeca(modo){if(VZ.modo){if(VZ.modo==='ditado'&&vzJa())return;return vzPara();}
   if(!navigator.mediaDevices||!window.WebSocket){iaOuvirAparelho();return;}
@@ -2712,8 +2727,12 @@ async function vzComeca(modo){if(VZ.modo){if(VZ.modo==='ditado'&&vzJa())return;r
   ws.onopen=()=>{VZ.dg.ws='aberto';micP.then(()=>{if(VZ.ws!==ws)return;VZ.dg.ctx0=VZ.ctx.state;VZ.dg.sr=VZ.ctx.sampleRate;if(modo==='ligacao'){vzEstado('Chamando…');vzAtende();}else $('iaTxt').placeholder='ouvindo… toque no 🎙️ para mandar já';vzGrafo();})
     .catch(()=>{vzPara();iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Toque em "Permitir" quando o aparelho perguntar (ou libere em Ajustes › Safari › Microfone).'),'err');});};
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}VZ.dg.msgs[m.message_type]=(VZ.dg.msgs[m.message_type]||0)+1;if(/error/i.test(m.message_type||''))VZ.dg.erro=JSON.stringify(m).slice(0,300);
-    if(m.message_type==='partial_transcript'){if(vzSurda()){if(m.text)VZ.segSujo=true;return;}if(VZ.segSujo)return;if(vzRecente()&&!VZ.porCima){if(vzEco(m.text))return;if(vzOcupada())vzInterrompe();}VZ.parcial=m.text||'';vzTexto();}
-    else if(m.message_type==='committed_transcript'){if(vzSurda()||VZ.segSujo){VZ.segSujo=false;VZ.parcial='';vzTexto();return;}if(vzRecente()&&!VZ.porCima){if(vzEco(m.text)){VZ.parcial='';vzTexto();return;}if(vzOcupada())vzInterrompe();}const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
+    if(m.message_type==='partial_transcript'){const fal=!!VZ.tocando||VZ.fila.length>0;if(fal&&m.text)VZ.segSujo=true;
+      const lim=VZ.segSujo?vzTiraEco(m.text):(vzRecente()&&!VZ.porCima&&vzEco(m.text)?'':(m.text||''));
+      if(fal){if(lim.split(/\s+/).filter(Boolean).length>=3)vzInterrompe();else return;}else if(IA.fila&&lim&&!VZ.porCima)vzInterrompe();
+      VZ.parcial=lim;vzTexto();}
+    else if(m.message_type==='committed_transcript'){let t0=m.text||'';if(VZ.segSujo){t0=vzTiraEco(t0);VZ.segSujo=false;}else if(vzRecente()&&!VZ.porCima&&vzEco(t0))t0='';
+      if(t0.trim()&&vzOcupada())vzInterrompe();const t=t0.trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
     else if(/error/i.test(m.message_type||'')){const q=/quota/i.test(m.message_type);vzPara();iaBolha('ai',iaFmt(q?'Acabaram os créditos de voz do mês. Avise o chefe; enquanto isso, escreva.':'A conexão de voz caiu. Toque de novo para falar.'),'err');}};
   ws.onclose=ev=>{VZ.dg.ws='fechou '+ev.code+' '+(ev.reason||'').slice(0,120);if(VZ.ws!==ws||!VZ.modo)return;
     /* 13/12: se o modelo novo (v3) recusar a conexão, volta sozinho para o anterior (v2) e religa — ela nem percebe */
@@ -2788,7 +2807,7 @@ function vzEnfileira(frase){if(VZ.silencio)return;const gen=VZ.gen;const p=iaVoz
   VZ.fila.push({p,gen});if(!VZ.tocando)vzToca();}
 async function vzToca(){const it=VZ.fila.shift();if(!it){if(VZ.tocando)VZ.fimFala=Date.now();VZ.tocando=null;const f=VZ.aoCalar;VZ.aoCalar=null;f&&f();return;}
   VZ.tocando=it;const buf=await it.p;if(it.gen!==VZ.gen)return vzToca();
-  if(VZ.modo==='ligacao')vzEstado('Falando… (toque na bolinha para interromper)');
+  if(VZ.modo==='ligacao')vzEstado('Falando… (é só falar para interromper)');
   if(buf.erro){iaFalaAparelho(buf.frase);setTimeout(vzToca,Math.min(9000,buf.frase.length*70));return;}
   const s=vzCtx().createBufferSource();s.buffer=buf;s.connect(vzDestino());VZ.som=s;s.onended=()=>{VZ.som=null;vzToca();};s.start();}
 function vzQuandoCalar(f){if(!VZ.tocando&&!VZ.fila.length)f();else VZ.aoCalar=f;}
@@ -2830,7 +2849,7 @@ $('iaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pre
 $('iaMic').onclick=iaOuvir;
 $('iaLiga').onclick=iaLigar;
 $('iaDesliga').onclick=()=>vzPara(true);
-$('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();VZ.fimFala=0;VZ.segSujo=false;vzEstado('Te ouvindo…');return;}if(VZ.modo==='ligacao'&&!VZ.mudo)vzJa();};
+$('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();VZ.fimFala=0;vzEstado('Te ouvindo…');return;}if(VZ.modo==='ligacao'&&!VZ.mudo)vzJa();};
 $('iaVoz').onclick=()=>{vzCtx();IA.voz=!IA.voz;$('iaVoz').classList.toggle('on',IA.voz);$('iaVoz').textContent=IA.voz?'🔊':'🔈';if(!IA.voz)vzCala();};
 document.querySelectorAll('#iaChips [data-iac]').forEach(b=>b.onclick=()=>{const t={ajuda:'Estou com dificuldade aqui no app: ',chefe:'Chefe, ',lente:'Dúvida de lente: ',orc:'Monta um orçamento: ',venda:'Me ajuda nesta venda: o que você sugere?',lem:'Me lembra de '}[b.dataset.iac];
   if(b.dataset.iac==='venda'){iaEnvia(t,'texto');return;}$('iaTxt').value=t;$('iaTxt').focus();});
