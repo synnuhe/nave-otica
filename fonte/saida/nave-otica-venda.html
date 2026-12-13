@@ -1325,6 +1325,30 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sincronizar(); });
     };
     document.body ? vai() : addEventListener('DOMContentLoaded', vai);
+
+  // Atualização automática: ao voltar para a tela (e a cada 2 min) vê se saiu versão nova e recarrega — sem interromper ligação/IA/digitação.
+  (function () {
+    if (!window.NAVE_VERSAO || location.protocol !== 'https:') return;
+    var ocupado = function () {
+      try { if (typeof VZ !== 'undefined' && VZ.modo) return true; } catch (e) {}
+      var b = document.getElementById('iaBox'); if (b && !b.hidden) return true; // painel da IA aberto: espera fechar
+      var a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value);
+    };
+    var vendo = false;
+    var ve = function () {
+      if (vendo || document.hidden) return; vendo = true;
+      fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+        v = (v || '').trim(); vendo = false;
+        if (!v || v === window.NAVE_VERSAO) return;
+        if (ocupado()) { setTimeout(ve, 20000); return; }
+        try { if (sessionStorage.getItem('nave-recarregou') === v) return; sessionStorage.setItem('nave-recarregou', v); } catch (e) {}
+        location.reload();
+      }).catch(function () { vendo = false; });
+    };
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) ve(); });
+    window.addEventListener('pageshow', ve); window.addEventListener('focus', ve);
+    setInterval(ve, 120000); setTimeout(ve, 3000);
+  })();
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 

@@ -14,7 +14,7 @@ html=html.replace('<!--NAVE-NUVEM-->','<script>\n'+nuvem+'\n</script>',1)
 os.makedirs(os.path.join(R,'saida'),exist_ok=True)
 open(os.path.join(R,'saida','nave-otica-venda.html'),'w',encoding='utf8').write(html)
 site=os.path.join(os.path.dirname(R),'') if os.environ.get('NAVE_REPO') else os.path.join(R,'site'); os.makedirs(site,exist_ok=True)
-pagina=('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
+pagina=('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='+repr(versao)+';</script>'
   '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">'
   + cab + '</head><body>' + html + '</body></html>')
 open(os.path.join(site,'index.html'),'w',encoding='utf8').write(pagina)
@@ -22,4 +22,5 @@ for f in os.listdir(os.path.join(R,'publico')): shutil.copy(os.path.join(R,'publ
 open(os.path.join(site,'nave-nuvem.js'),'w',encoding='utf8').write(nuvem)  # usado pela página da impressora (impressora.html)
 sw=open(os.path.join(site,'sw.js'),encoding='utf8').read().replace('__VERSAO__',hashlib.md5(html.encode()).hexdigest()[:8])
 open(os.path.join(site,'sw.js'),'w',encoding='utf8').write(sw)
+open(os.path.join(site,'versao.txt'),'w',encoding='utf8').write(versao)  # o app compara e se atualiza sozinho
 print('ok', versao, len(html)//1024, 'KB')
