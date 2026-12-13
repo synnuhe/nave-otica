@@ -193,7 +193,7 @@
     if (!window.NAVE_VERSAO || location.protocol !== 'https:') return;
     var ocupado = function () {
       try { if (typeof VZ !== 'undefined' && VZ.modo) return true; } catch (e) {}
-      var b = document.getElementById('iaBox'); if (b && !b.hidden) return true; // painel da IA aberto: espera fechar
+      try { if (typeof IA !== 'undefined' && IA.fila) return true; } catch (e) {} // IA respondendo: espera
       var a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value);
     };
     var vendo = false;

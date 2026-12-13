@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 15:59';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-13 16:04';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1339,7 +1339,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     if (!window.NAVE_VERSAO || location.protocol !== 'https:') return;
     var ocupado = function () {
       try { if (typeof VZ !== 'undefined' && VZ.modo) return true; } catch (e) {}
-      var b = document.getElementById('iaBox'); if (b && !b.hidden) return true; // painel da IA aberto: espera fechar
+      try { if (typeof IA !== 'undefined' && IA.fila) return true; } catch (e) {} // IA respondendo: espera
       var a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value);
     };
     var vendo = false;
@@ -2712,8 +2712,8 @@ async function vzComeca(modo){if(VZ.modo){if(VZ.modo==='ditado'&&vzJa())return;r
   ws.onopen=()=>{VZ.dg.ws='aberto';micP.then(()=>{if(VZ.ws!==ws)return;VZ.dg.ctx0=VZ.ctx.state;VZ.dg.sr=VZ.ctx.sampleRate;if(modo==='ligacao'){vzEstado('Chamando…');vzAtende();}else $('iaTxt').placeholder='ouvindo… toque no 🎙️ para mandar já';vzGrafo();})
     .catch(()=>{vzPara();iaBolha('ai',iaFmt('Preciso de permissão para o microfone. Toque em "Permitir" quando o aparelho perguntar (ou libere em Ajustes › Safari › Microfone).'),'err');});};
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}VZ.dg.msgs[m.message_type]=(VZ.dg.msgs[m.message_type]||0)+1;if(/error/i.test(m.message_type||''))VZ.dg.erro=JSON.stringify(m).slice(0,300);
-    if(m.message_type==='partial_transcript'){if(vzRecente()&&!VZ.porCima){if(vzEco(m.text))return;if(vzOcupada())vzInterrompe();}VZ.parcial=m.text||'';vzTexto();}
-    else if(m.message_type==='committed_transcript'){if(vzRecente()&&!VZ.porCima){if(vzEco(m.text)){VZ.parcial='';vzTexto();return;}if(vzOcupada())vzInterrompe();}const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
+    if(m.message_type==='partial_transcript'){if(vzSurda())return;if(vzRecente()&&!VZ.porCima){if(vzEco(m.text))return;if(vzOcupada())vzInterrompe();}VZ.parcial=m.text||'';vzTexto();}
+    else if(m.message_type==='committed_transcript'){if(vzSurda()){VZ.parcial='';return;}if(vzRecente()&&!VZ.porCima){if(vzEco(m.text)){VZ.parcial='';vzTexto();return;}if(vzOcupada())vzInterrompe();}const t=(m.text||'').trim();VZ.parcial='';if(!t){vzTexto();return;}VZ.base=(VZ.base+' '+t).trim();vzTexto();vzTurno();}
     else if(/error/i.test(m.message_type||'')){const q=/quota/i.test(m.message_type);vzPara();iaBolha('ai',iaFmt(q?'Acabaram os créditos de voz do mês. Avise o chefe; enquanto isso, escreva.':'A conexão de voz caiu. Toque de novo para falar.'),'err');}};
   ws.onclose=ev=>{VZ.dg.ws='fechou '+ev.code+' '+(ev.reason||'').slice(0,120);if(VZ.ws!==ws||!VZ.modo)return;
     /* 13/12: se o modelo novo (v3) recusar a conexão, volta sozinho para o anterior (v2) e religa — ela nem percebe */
@@ -2773,9 +2773,11 @@ function vzEco(txt){const nz=x=>x.replace(/y/g,'i').replace(/(.)\1+/g,'$1');cons
   const a=w(txt);if(!a.length)return true;if(a.length<2&&vzOcupada())return true;
   const b=new Set(w((VZ.oiTxt||'')+' '+(IA.ultimaFala||'')+' '+(VZ.ecoTxt||'')+' '+(iaNomePessoa()||'')));const f=a.filter(x=>b.has(x)).length/a.length;
   return a.length<3?f>0:f>=0.5;}
+/* no viva-voz o iPhone não segura o eco: enquanto a IA fala e logo depois, nada do microfone entra (nem gasta) */
+function vzSurda(){return VZ.modo==='ligacao'&&(!!VZ.tocando||VZ.fila.length>0||Date.now()-(VZ.fimFala||0)<2500);}
 function vzRecente(){return vzOcupada()||Date.now()-(VZ.fimFala||0)<3000;}
 function vzInterrompe(){VZ.porCima=true;if(IA.fila){VZ.retomar=!iaTag(IA.ultimaFala||'').texto;IA.abortado=true;try{IA.ctrl&&IA.ctrl.abort();}catch(e){}}
-  vzCala();vzEstado('Te ouvindo…');$('iaCallTxt').textContent='';}
+  vzCala();VZ.fimFala=0;vzEstado('Te ouvindo…');$('iaCallTxt').textContent='';}
 /* voz da IA: fala cada frase assim que ela fica pronta, em ordem */
 const vzLimpa=t=>String(t||'').replace(/^\s*#\w+\s*/,'').replace(/\*\*|[*#_`>]/g,'').replace(/R\$\s?/g,'R$ ').replace(/\s+/g,' ').trim();
 function vzFalaParcial(txt,fim){if(VZ.desligada)return;const t=vzLimpa(txt);if(VZ.modo==='ligacao'&&t)VZ.ecoTxt=((VZ.ecoTxt||'')+' '+t).slice(-600);if(t.length<=VZ.falados)return;let resto=t.slice(VZ.falados),corte=-1;
@@ -2828,7 +2830,7 @@ $('iaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pre
 $('iaMic').onclick=iaOuvir;
 $('iaLiga').onclick=iaLigar;
 $('iaDesliga').onclick=()=>vzPara(true);
-$('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();return;}if(VZ.modo==='ligacao'&&!VZ.mudo)vzJa();};
+$('iaCallOrb').onclick=()=>{if(VZ.tocando||VZ.som||IA.fila){VZ.silencio=true;vzCala();VZ.fimFala=0;vzEstado('Te ouvindo…');return;}if(VZ.modo==='ligacao'&&!VZ.mudo)vzJa();};
 $('iaVoz').onclick=()=>{vzCtx();IA.voz=!IA.voz;$('iaVoz').classList.toggle('on',IA.voz);$('iaVoz').textContent=IA.voz?'🔊':'🔈';if(!IA.voz)vzCala();};
 document.querySelectorAll('#iaChips [data-iac]').forEach(b=>b.onclick=()=>{const t={ajuda:'Estou com dificuldade aqui no app: ',chefe:'Chefe, ',lente:'Dúvida de lente: ',orc:'Monta um orçamento: ',venda:'Me ajuda nesta venda: o que você sugere?',lem:'Me lembra de '}[b.dataset.iac];
   if(b.dataset.iac==='venda'){iaEnvia(t,'texto');return;}$('iaTxt').value=t;$('iaTxt').focus();});
