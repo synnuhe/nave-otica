@@ -1344,7 +1344,7 @@ function fabDoTexto(tok){const t=norm(tok).trim();if(!t)return null;const up=t.t
 function tokens(q){return norm(q).split(/\s+/).filter(Boolean).map(t=>{if(ALIAS[t])return ALIAS[t];const m=t.match(/^1?[.]?(74|67|60|59|53|50)$/);if(m)return '1.'+m[1];return t;});}
 
 /* ---------- estado ---------- */
-const EQUIPE=[['juliana','Juliana','','JU'],['glaucia','Gláucia','','GL'],['sandi','Sandy','','SA'],['nicole','Nicoly','','NI'],['gabriele','Gabriele','','GA']];
+const EQUIPE=[['juliana','Juliana','','JU'],['glaucia','Gláucia','','GL'],['sandi','Sandy','','SA'],['nicole','Nycole','','NI'],['gabriele','Gabriele','','GA']];
 /* Gerência: [id, nome, PIN, prefixo da OS]. Venda feita só pela gerência = OSSY0001 / OSRU0001, sem comissão. */
 const GER={pai:['pai','Synnuhê (Pai)','','SY'],mae:['mae','Rúbia (Mãe)','','RU']};
 /* PINs: o número não fica no código. O banco guarda só um "resumo" (hash com sal) e o aparelho guarda uma cópia para funcionar sem internet. */
@@ -2487,7 +2487,12 @@ function iaTela(){const t={tela:{fila:'Fila de atendimento',venda:'Venda',os:'Li
   if(S.tela==='osd'&&S.osAberta)t.os_aberta=S.osAberta;}catch(e){}
   return t;}
 /* ---------- ferramentas da NAVE ---------- */
-async function iaFerramenta(nome,x){const q=iaQuem();
+const IA_ACAO={buscar_lentes:'procurou na tabela de lentes',montar_orcamento:'montou um orçamento',virar_orcamento_e_desistir:'virou a venda em orçamento',desistir_da_venda:'desistiu da venda',criar_lembrete:'criou um lembrete',pergunta_para_chefe:'mandou uma pergunta para o chefe',lembrar_sobre_ela:'anotou algo sobre ela'};
+async function iaFerramenta(nome,x){const r=await iaFerramentaFaz(nome,x);
+  try{const det=nome==='buscar_lentes'?x.texto:nome==='montar_orcamento'?((x.cliente||'')+' · '+(x.itens||[]).map(i=>i.descricao).join(', ')+(r&&r.total?' · '+r.total:'')):nome==='criar_lembrete'?x.texto:nome==='pergunta_para_chefe'?x.pergunta:nome==='lembrar_sobre_ela'?x.fato:(x.motivo||'');
+    iaRegistra('acao',(IA_ACAO[nome]||nome)+(det?': '+String(det).slice(0,400):'')+(r&&r.erro?' (não deu: '+r.erro+')':''),'acao','acao');}catch(e){}
+  return r;}
+async function iaFerramentaFaz(nome,x){const q=iaQuem();
   try{switch(nome){
     case 'buscar_lentes':{const L=orcBusca(String(x.texto||'')).filter(i=>i.t==='lente').slice(0,12);
       return L.length?L.map(i=>({lente:i.d,detalhe:i.det,info:i.info||'',preco_tabela:i.p})):{resultado:'nenhuma lente encontrada com esse texto; tente outras palavras (fabricante + linha + índice)'};}
@@ -2534,7 +2539,7 @@ const iaTxt=c=>(c||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim
 function iaTag(t){const m=/^\s*#(chefe|geral|acao)\s*\n?/i.exec(t||'');return m?{modo:m[1].toLowerCase(),texto:t.slice(m[0].length).trim()}:{modo:'',texto:(t||'').trim()};}
 function iaLimpaFotos(h){h.forEach(m=>{if(Array.isArray(m.content))m.content=m.content.map(b=>b.type==='image'?{type:'text',text:'[foto enviada antes]'}:b);});}
 async function iaHistorico(q){if(IA.hist[q])return IA.hist[q];IA.hist[q]=[];
-  try{const r=await iaApi('GET',`ia_conversas?select=papel,texto,tipo,modo,em&quem=eq.${q}&order=em.desc&limit=16`);const L=(r||[]).reverse();
+  try{const r=await iaApi('GET',`ia_conversas?select=papel,texto,tipo,modo,em&quem=eq.${q}&papel=in.(user,assistant)&order=em.desc&limit=16`);const L=(r||[]).reverse();
     while(L.length&&L[0].papel!=='user')L.shift();const H=[];L.forEach(x=>{const last=H[H.length-1];if(last&&last.role===x.papel){last.content+='\n'+x.texto;return;}H.push({role:x.papel,content:x.texto,_v:x});});
     if(H.length&&H[H.length-1].role==='user')H.pop();IA.hist[q]=H;}catch(e){}
   return IA.hist[q];}

@@ -57,6 +57,9 @@ b = troca(b, '3 OS atrasadas', '{{__atras}} OS atrasadas', n=b.count('3 OS atras
 b = troca(b, 'V-1039: data prometida do laboratório vencida', '{{__alerta1}}', onde='Main')
 b = troca(b, 'OS atrasadas · <b>3</b>', 'OS atrasadas · <b>{{__atras}}</b>', onde='Main')
 H['body'] = b
+# ---- IA da equipe: botão no cartão da funcionária (13/12/2026) ----
+H['body'] = troca(H['body'], '<button type="button" onClick="{{goFila}}" style="padding: 14px;', '<button type="button" onClick="{{abreIA}}" style="padding: 14px; border-radius: 16px; border: 1px solid #00B0F0; background: #E1F4FC; color: #005A7D; font-size: 15px; font-weight: 700">🤖 Conversas com a IA · dúvidas · ensinar</button> <button type="button" onClick="{{goFila}}" style="padding: 14px;', onde='Main IA')
+H['script'] = troca(H['script'], "closeSel: () => this.setState({ sel: null }),", "closeSel: () => this.setState({ sel: null }), abreIA: () => { const nm = s.sel && s.sel.name; this.setState({ sel: null }); if (window.GESIA) window.GESIA.abrir(nm); },", onde='Main IA')
 # ---- Sede: status das salas com números reais ----
 D = S['Sede.dc.html']; sc = D['script']
 sc = troca(sc, "    const ROOMS = {", """    const GS = (window.GES && GES.sede) || {}, GH = (window.GES && GES.hoje) || null; const fmtR = (x) => 'R$ ' + Math.round(+x || 0).toLocaleString('pt-BR');
@@ -138,6 +141,7 @@ img = 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(RAIZ, 'gest
 sede = open(os.path.join(R, 'sede.js'), encoding='utf8').read()
 if 'src="sede-litz.webp"' not in sede: raise SystemExit('sede.js: imagem')
 ges += '\n' + sede.replace('src="sede-litz.webp"', 'src="' + img + '"')
+ges += '\n' + open(os.path.join(R, 'ia.js'), encoding='utf8').read()
 saida = cab + json.dumps(S, ensure_ascii=False) + resto
 saida = saida.replace('</body>', '<script>\n' + nuv + '\n</script>\n<script>\n' + ges + '\n</script>\n</body>', 1)
 os.makedirs(os.path.join(RAIZ, 'gestao'), exist_ok=True)

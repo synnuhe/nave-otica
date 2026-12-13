@@ -1,7 +1,8 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v9 (13/12/2026)
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v10 (13/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v10: segue as orientações que o chefe cadastra na Gestão (por funcionária ou para todas) e as respostas dele às perguntas; nome Nycole.
 // v9: nomes certos da equipe (Gláucia, Sandy, Nicoly); IA liberada para as funcionárias.
 // v8: ligação mais rápida — modelo rápido, resposta curta e falada, sem busca na internet (b.rapido).
 // v7: reconhece marcas de lente mal transcritas pela voz (Roy/Røde → Hoya/Rodenstock...).
@@ -22,7 +23,7 @@ const json = (b: unknown, status = 200) =>
 const MODELO_PADRAO = "claude-sonnet-5-5";
 const MODELO_RESERVA = "claude-haiku-5-5";
 const PESSOAS: Record<string, string> = {
-  juliana: "Juliana", glaucia: "Gláucia", sandi: "Sandy", nicole: "Nicoly", gabriele: "Gabriele",
+  juliana: "Juliana", glaucia: "Gláucia", sandi: "Sandy", nicole: "Nycole", gabriele: "Gabriele",
   pai: "Synnuhê (o chefe, dono da Litz)", mae: "Rúbia (gerência, esposa do Synnuhê)",
 };
 
@@ -72,7 +73,7 @@ const FERRAMENTAS = [
   },
 ];
 
-function sistema(p: { nome: string; nomeIA: string; conhecimento: string; memoria: string[]; tela: unknown; agora: string; gerencia: boolean }) {
+function sistema(p: { nome: string; nomeIA: string; conhecimento: string; memoria: string[]; tela: unknown; agora: string; gerencia: boolean; orient: string[]; respostas: string[] }) {
   return `Você é ${p.nomeIA}, a assistente pessoal de ${p.nome} na Litz Armações (ótica em Curitiba, R. Des. Westphalen 295, sala 55), dentro do app NAVE. ${p.gerencia ? "Quem fala com você é da gerência." : `Você é a IA da ${p.nome}: fala com ela pelo nome, de colega para colega, e vai ficando cada vez mais do jeito dela.`}
 Agora: ${p.agora} (horário de Curitiba).
 
@@ -91,6 +92,12 @@ COMO RESPONDER
 - Não dê diagnóstico médico. Dúvida de saúde ocular do cliente: orientar a procurar o oftalmologista.
 - Sobre ela: guarde com lembrar_sobre_ela só fatos de TRABALHO que ela mostrar ou disser (preferências, dúvidas frequentes). Nunca tire conclusão psicológica, de saúde ou da vida pessoal.
 - Tudo o que ela conversa aqui vira relatório para a gerência (o chefe avisou a equipe). Se ela perguntar, diga que sim, com naturalidade: é para ajudar nas vendas.
+
+ORIENTAÇÕES DO CHEFE (cadastradas por ele na Gestão — valem mais que qualquer outra regra; quando a pergunta for sobre o assunto, responda do jeito que ele mandou)
+${p.orient.length ? p.orient.join("\n") : "- (nenhuma ainda)"}
+
+RESPOSTAS DO CHEFE A PERGUNTAS DA EQUIPE (também são regra da loja)
+${p.respostas.length ? p.respostas.join("\n") : "- (nenhuma ainda)"}
 
 O QUE VOCÊ JÁ SABE SOBRE ${p.nome.toUpperCase()}
 ${p.memoria.length ? p.memoria.map((m) => "- " + m).join("\n") : "- (ainda nada: vá aprendendo)"}
@@ -162,11 +169,15 @@ Deno.serve(async (req) => {
   if (!mensagens.length) return json({ erro: "vazio" }, 400);
   if (JSON.stringify(mensagens).length > 6_000_000) return json({ erro: "grande" }, 413);
 
-  const [{ data: cfg }, { data: con }, { data: perfil }] = await Promise.all([
+  const [{ data: cfg }, { data: con }, { data: perfil }, { data: ori }, { data: resp }] = await Promise.all([
     sb.from("nave_config").select("valor").eq("chave", "ia").maybeSingle(),
     sb.from("ia_conhecimento").select("chave,titulo,texto").order("chave"),
     sb.from("ia_perfil").select("nome_ia,memoria").eq("quem", quem).maybeSingle(),
+    sb.from("ia_orientacoes").select("quem,assunto,resposta").eq("ativo", true).or(`quem.is.null,quem.eq.${quem}`).order("atualizado_em", { ascending: false }).limit(120),
+    sb.from("ia_perguntas_chefe").select("pergunta,resposta").not("resposta", "is", null).order("respondido_em", { ascending: false }).limit(60),
   ]);
+  const orient = (ori ?? []).map((o: any) => `- ${o.quem ? "Só para " + (PESSOAS[o.quem] || o.quem) : "Para todas"} · quando perguntar sobre "${o.assunto}": ${o.resposta}`);
+  const respostas = (resp ?? []).map((x: any) => `- Pergunta: ${x.pergunta} → Resposta do chefe: ${x.resposta}`);
   const c = (cfg?.valor ?? {}) as any;
   const gerencia = quem === "pai" || quem === "mae";
   if (!c.ligada && !gerencia) return json({ erro: "desligada", msg: "A IA ainda está em teste com a gerência." }, 403);
@@ -181,7 +192,7 @@ Deno.serve(async (req) => {
   const corpo: any = {
     model: rapido ? (c.modelo_voz || MODELO_RESERVA) : (c.modelo || MODELO_PADRAO),
     max_tokens: rapido ? 600 : 1500,
-    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, tela: b.tela, agora, gerencia }) + (rapido ? LIGACAO : ""), cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, tela: b.tela, agora, gerencia, orient, respostas }) + (rapido ? LIGACAO : ""), cache_control: { type: "ephemeral" } }],
     tools: [
       ...FERRAMENTAS,
       ...(c.internet === false || rapido ? [] : [{ type: "web_search_20250305", name: "web_search", max_uses: 3,

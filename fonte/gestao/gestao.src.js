@@ -2,7 +2,7 @@
    Lê o banco só para consulta. Não usa a sincronização do app das vendas (para não misturar o aparelho). */
 (function () {
   'use strict';
-  var EQ = [['juliana', 'Juliana', 'JU'], ['glaucia', 'Glaucia', 'GL'], ['sandi', 'Sandi', 'SA'], ['nicole', 'Nicole', 'NI'], ['gabriele', 'Gabriele', 'GA']];
+  var EQ = [['juliana', 'Juliana', 'JU'], ['glaucia', 'Gláucia', 'GL'], ['sandi', 'Sandy', 'SA'], ['nicole', 'Nycole', 'NI'], ['gabriele', 'Gabriele', 'GA']];
   var GERS = { pai: ['pai', 'Synnuhê', 'SY'], mae: ['mae', 'Rúbia', 'RU'] };
   var hoje = new Date();
   var G = window.GES = { ano: hoje.getFullYear(), mesN: hoje.getMonth() + 1, mes: null, hoje: null, sede: null, quem: null, erroMes: '' };
