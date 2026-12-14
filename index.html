@@ -3183,11 +3183,14 @@ function corridaSVG(D,alto){const W=420,H=Math.round(alto*.7),pl=80,pr=10,pt=12,
   if(D.sem){t0=D.ini;tFim=D.ini+6*864e5;marcas=['seg','ter','qua','qui','sex','sáb'].map((l,i)=>[D.ini+i*864e5+12*3600e3,l]);}
   else if(D.mes){t0=D.ini;tFim=new Date(d0.getFullYear(),d0.getMonth()+1,1).getTime();const nd=new Date(tFim-1).getDate();
     marcas=[1,5,10,15,20,25,nd].map(d=>[new Date(d0.getFullYear(),d0.getMonth(),d).getTime()+(d===nd?86399e3:0),String(d)]);}
-  else{t0=new Date(D.ini).setHours(8,30,0,0);tFim=Math.max(new Date(D.ini).setHours(19,0,0,0),Math.min(Date.now(),new Date(D.ini).setHours(23,59,0,0)));marcas=[[8.5,'8h30'],[11,'11h'],[13,'13h'],[15,'15h'],[17,'17h'],[19,'19h']].map(([hh,l])=>[new Date(D.ini).setHours(Math.floor(hh),hh%1?30:0,0,0),l]);}
+  else{/* expediente 8h30–18h30; se houver venda depois (hora extra), o gráfico estica até ela */
+    const hm=(h,m)=>new Date(D.ini).setHours(h,m,0,0),ultV=Math.max(0,...D.V.map(r=>r.data));t0=hm(8,30);tFim=Math.max(hm(18,30),ultV?ultV+20*60e3:0);
+    marcas=[[8,30,'8h30'],[10,30,'10h30'],[12,30,'12h30'],[14,30,'14h30'],[16,30,'16h30'],[18,30,'18h30']].map(([h,m,l])=>[hm(h,m),l]);
+    if(tFim>hm(18,30)+25*60e3){const f=new Date(tFim);marcas.push([tFim,f.getHours()+'h'+String(f.getMinutes()).padStart(2,'0')]);}}
   const ag=Math.min(Date.now(),tFim),bruto=Math.max(1000,...D.P.map(p=>p.tot));
   const passo=[500,1000,2000,2500,5000,10000,20000,25000,50000,100000].find(x=>bruto/x<=4)||200000,max=Math.ceil(bruto*1.08/passo)*passo;
   const X=t=>pl+(W-pl-pr)*Math.max(0,Math.min(1,(t-t0)/(tFim-t0))),Y=v=>H-pb-(H-pb-pt)*v/max;
-  let grade=marcas.map(([t,l])=>`<line x1="${X(t)}" x2="${X(t)}" y1="${pt}" y2="${H-pb}" stroke="rgba(120,170,255,.12)"/><text x="${X(t)}" y="${H-6}" fill="rgba(200,215,255,.6)" font-size="11" text-anchor="middle">${l}</text>`).join('').replace(/rgba\(120,170,255,\.12\)/g,'rgba(160,190,255,.10)').replace(/font-size="11"/g,'font-size="12"').replace(/rgba\(200,215,255,\.6\)/g,'#B9C8EE');
+  let grade=marcas.map(([t,l])=>`<line x1="${X(t)}" x2="${X(t)}" y1="${pt}" y2="${H-pb}" stroke="rgba(120,170,255,.12)"/><text x="${X(t)}" y="${H-6}" fill="rgba(200,215,255,.6)" font-size="11" text-anchor="${t>=tFim-60e3?'end':'middle'}">${l}</text>`).join('').replace(/rgba\(120,170,255,\.12\)/g,'rgba(160,190,255,.10)').replace(/font-size="11"/g,'font-size="12"').replace(/rgba\(200,215,255,\.6\)/g,'#B9C8EE');
   for(let v=0;v<=max;v+=passo)grade+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(160,190,255,${v?'.10':'.35'})"/><text x="${pl-6}" y="${Y(v)+4}" fill="#C9D6F5" font-size="12" text-anchor="end">${brl2(v)}</text>`;
   const linhas=D.P.filter(p=>p.n).map(p=>{const pts=[[X(t0),Y(0)]];let ult=0;p.pts.forEach(([t,v])=>{pts.push([X(t),Y(v)]);ult=v;});pts.push([X(ag),Y(ult)]);
     const lim=pts.filter((q,i)=>i===0||q[0]-pts[i-1][0]>0.5||i===pts.length-1);
