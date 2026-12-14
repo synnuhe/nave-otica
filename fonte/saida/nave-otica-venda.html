@@ -3842,7 +3842,8 @@ function desenhaFicha(c,f,X,Y,W,logo){
   const aa=assAberta(f);F(9,700);T((aa?'ASSISTÊNCIA / GARANTIA':'FICHA DE LABORATÓRIO')+(f.par?' · '+String(f.par).toUpperCase():''),150,18,'#555');F(22,700);T(aa?assCod(f,aa):d(f.sub),150,44);
   // QR
   const svg=f.sub?NAVEQR('NAVE:'+f.sub,62):'';const vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
-  if(vb&&pd){const q=62*k,qx=X+W-q,qy=Y+2*k;c.save();c.fillStyle='#fff';c.fillRect(qx,qy,q,q);c.translate(qx,qy);c.scale(q/vb,q/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
+  /* QR nítido: cada quadradinho com número inteiro de pixels (antes saía borrado e o leitor não pegava) */
+  if(vb&&pd){const mod=Math.max(3,Math.floor(66*k/vb)),q=mod*vb,qx=Math.round(X+W-q),qy=Math.round(Y+2*k);c.save();c.fillStyle='#fff';c.fillRect(qx-2*mod,qy-mod,q+3*mod,q+2*mod);c.translate(qx,qy);c.scale(mod,mod);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
   c.textAlign='right';F(9.5);T('OS principal',740-76,20,'#444');F(13,700);T(d(f.os),740-76,36);F(9.5);T(new Date(f.data).toLocaleDateString('pt-BR'),740-76,50,'#444');c.textAlign='left';
   c.fillStyle='#111';c.fillRect(X,Y+70*k,W,2*k);
   F(9,700);T('CLIENTE',0,92,'#555');F(14,700);T(d(f.cliente),62,93);
@@ -3863,7 +3864,11 @@ function desenhaFicha(c,f,X,Y,W,logo){
   tabela(374,yt,366,multi?['','DNP longe','DNP perto','Altura']:['','DNP','Altura'],['Od','Oe'].map(e=>multi?[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['perto'+e]),d(f.md['alt'+e])]:[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['alt'+e])]));
   let yo=yt+ht+8;if(aa){c.fillStyle='#f3f3f3';c.fillRect(X,Y+yo*k,W,30*k);c.strokeStyle='#111';c.lineWidth=2*k;c.strokeRect(X,Y+yo*k,W,30*k);c.lineWidth=k;
     F(10.5,700);T('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA',8,yo+19);const w0=c.measureText('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA').width/k;F(10.5);T('  Motivo: '+aa.motivo+(aa.det?' ('+aa.det+')':'')+(aa.obs?' · '+aa.obs:''),8+w0,yo+19);yo+=38;}
-  c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);}
+  c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);
+  /* QR grande para bipar (≈3 cm): o do cabeçalho é pequeno demais para a câmera do celular */
+  if(vb&&pd){const mod=Math.max(4,Math.floor(124*k/vb)),q=mod*vb,qx=Math.round(X+W-q-mod*2),qy=Math.round(Y+(yo+66)*k);
+    c.save();c.fillStyle='#fff';c.fillRect(qx-mod*2,qy-mod*2,q+mod*4,q+mod*4);c.translate(qx,qy);c.scale(mod,mod);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();
+    c.textAlign='right';F(10,700);T('BIPE AQUI',(qx-X)/k-16,yo+66+q/k/2-6,'#555');F(16,700);T(aa?assCod(f,aa):d(f.sub),(qx-X)/k-16,yo+66+q/k/2+14);c.textAlign='left';}}
 async function fichaCanvases(fichas){
   const PW=1240,PH=1754,M=47,HALF=803,logo=await fichaImg(LABLOGO),cvs=[];
   for(let i=0;i<fichas.length;i+=2){const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
@@ -5726,12 +5731,16 @@ let qrStream=null,qrTimer=null;
 function jsqrCarrega(){if(window.jsQR)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src='jsqr.js';s.onload=()=>ok(!!window.jsQR);s.onerror=()=>ok(false);document.head.appendChild(s);});}
 async function camStart(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!(await jsqrCarrega()))return;
-  try{qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});}
+  try{qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});}
   catch(_){$('qrQuem').textContent+=' · câmera não liberada: tire foto ou digite o código';return;}
   if($('qrBox').hidden){camStop();return;}
   const v=$('qrVid');v.srcObject=qrStream;$('qrCam').hidden=false;try{await v.play();}catch(_){}
   const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
-  qrTimer=setInterval(()=>{if(!v.videoWidth)return;const w=480,h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;x.drawImage(v,0,0,w,h);
+  let vez=0;
+  qrTimer=setInterval(()=>{if(!v.videoWidth)return;const vw=v.videoWidth,vh=v.videoHeight;let w,h;
+    /* alterna: quadro inteiro em resolução boa / centro ampliado (QR pequeno da ficha) */
+    if(vez++%2===0){w=Math.min(vw,960);h=Math.round(vh*w/vw);c.width=w;c.height=h;x.drawImage(v,0,0,w,h);}
+    else{const cw=Math.round(vw*.5),ch=Math.round(vh*.5);w=cw;h=ch;c.width=w;c.height=h;x.drawImage(v,Math.round((vw-cw)/2),Math.round((vh-ch)/2),cw,ch,0,0,w,h);}
     const r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});
     if(r&&r.data){camStop();$('qrBox').hidden=true;try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}processaQR(r.data);}},180);}
 function camStop(){clearInterval(qrTimer);qrTimer=null;if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null;}const v=$('qrVid');if(v)v.srcObject=null;if($('qrCam'))$('qrCam').hidden=true;}
