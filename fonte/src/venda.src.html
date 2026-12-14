@@ -1571,9 +1571,9 @@ function ssNomesHTML(c,q){const f=ssNomeCli(c),r=c.nome&&c.tipo==='PJ'&&c.fantas
   return {tit:destaca(f,q),raz:r?`<span class="razao">Razão social: ${destaca(r,q)}</span>`:''};}
 async function ssCpf(){atacPg();
   const box=$('ssCli');if(!box)return;const d=val('cpf').replace(/\D/g,'');
+  if(S.canal==='atacado'){atacUI();return;}
   if(S.ssCli&&S.ssCli.doc!==d&&!(S.ssCli.doc===''&&d===''))S.ssCli=null;
   if(S.ssCli){box.hidden=false;box.innerHTML=`<p class="note" style="color:var(--cyan)">✓ Cadastro antigo ligado · cliente desde ${esc(S.ssCli.desde||'—')} · ${S.ssCli.n||0} ${S.ssCli.n===1?'compra antiga':'compras antigas'}</p>`;return;}
-  if(S.canal==='atacado'){atacUI();return;}
   const ok=(d.length===11&&cpfOk(val('cpf')))||(d.length===14&&S.canal==='atacado');
   if(!ok||S.ssNao===d){box.hidden=true;box.innerHTML='';return;}
   if(!SS.cache.has('ss_busca_clientes'+JSON.stringify({q:d}))){box.hidden=false;box.innerHTML='<p class="note">Procurando no cadastro da loja…</p>';}
@@ -1621,7 +1621,7 @@ function atacUI(){const box=$('ssCli');if(!box)return;box.hidden=false;
     return;}
   if(!$('ssAtq')){box.innerHTML=`<div class="f"><label for="ssAtq">Cliente de atacado</label><input class="in" id="ssAtq" autocomplete="off" placeholder="Nome da ótica, empresa, CPF ou CNPJ"></div><div class="lista" id="ssAtL" style="margin-top:0"><p class="note">Carregando…</p></div>`;
     $('ssAtq').addEventListener('input',()=>{clearTimeout(SS.atT);SS.atT=setTimeout(atacLista,220);});
-    const d=val('cpf').replace(/\D/g,'');if(d.length>=11)$('ssAtq').value=val('cpf');}
+    const d=val('cpf').replace(/\D/g,'');if(d.length>=11)$('ssAtq').value=val('cpf');else if(val('nome').trim())$('ssAtq').value=val('nome').trim();}
   atacLista();}
 async function atacLista(){const q=val('ssAtq').trim();const L=await ssRpc('atac_busca',{q});
   if(S.canal!=='atacado'||S.atacCli||S.atacForm||!$('ssAtL')||val('ssAtq').trim()!==q)return;
@@ -2270,8 +2270,14 @@ $('cpf').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').s
 function cpfOk(v){const d=(v||'').replace(/\D/g,'');if(!d)return true;if(d.length===14)return S.canal==='atacado';if(d.length!==11||/^(\d)\1+$/.test(d))return false;
   const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);const r=s*10%11;return r===10?0:r;};return dv(9)===+d[9]&&dv(10)===+d[10];}
 document.querySelectorAll('[data-canal]').forEach(b=>b.onclick=()=>{S.canal=b.dataset.canal;if(S.canal==='varejo'&&$('cpf').value.replace(/\D/g,'').length>11){$('cpf').value='';}document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x===b));S.atacCli=null;S.atacForm=null;if($('ssCli'))$('ssCli').innerHTML='';atacPg();dotPrecosUI();render();ssCpf();});
-$('nome').addEventListener('input',()=>{if(S.canal!=='atacado'||S.atacCli||S.atacForm||!$('ssAtq'))return;const t=val('nome').trim();if(t.length>=2||!t){$('ssAtq').value=t;clearTimeout(SS.atT);SS.atT=setTimeout(atacLista,250);}});
-$('cpf').addEventListener('input',()=>{if(S.canal==='atacado'&&!S.atacCli&&!S.atacForm&&$('ssAtq')){const d=val('cpf').replace(/\D/g,'');if(d.length===11||d.length===14){$('ssAtq').value=val('cpf');clearTimeout(SS.atT);SS.atT=setTimeout(atacLista,150);}}});
+$('nome').addEventListener('input',()=>{const t0=val('nome').trim();
+  if(S.canal==='atacado'&&S.atacCli&&!S.atacForm){const a=S.atacCli,nm=(a.fantasia||a.nome||'').trim();
+    if(t0!==nm){if(val('tel')===(a.tel||''))$('tel').value='';if(val('cpf').replace(/\D/g,'')===String(a.doc||'').replace(/\D/g,''))$('cpf').value='';
+      S.atacCli=null;S.ssCli=null;atacPg();dotPrecosUI();atacUI();if($('ssAtq'))$('ssAtq').value=t0;atacLista();status();return;}}
+  if(S.canal!=='atacado'&&S.ssCli&&!t0){S.ssCli=null;$('cpf').value='';$('tel').value='';ssCpf();status();return;}
+  if(S.canal!=='atacado'||S.atacCli||S.atacForm||!$('ssAtq'))return;const t=val('nome').trim();if(t.length>=2||!t){$('ssAtq').value=t;clearTimeout(SS.atT);SS.atT=setTimeout(atacLista,250);}});
+$('cpf').addEventListener('input',()=>{if(S.canal==='atacado'&&S.atacCli&&!S.atacForm&&val('cpf').replace(/\D/g,'')!==String(S.atacCli.doc||'').replace(/\D/g,'')){S.atacCli=null;S.ssCli=null;atacPg();dotPrecosUI();atacUI();}
+  if(S.canal==='atacado'&&!S.atacCli&&!S.atacForm&&$('ssAtq')){const d=val('cpf').replace(/\D/g,'');if(d.length===11||d.length===14){$('ssAtq').value=val('cpf');clearTimeout(SS.atT);SS.atT=setTimeout(atacLista,150);}}});
 $('cpf').addEventListener('input',()=>{clearTimeout(S.dpT);S.dpT=setTimeout(dotPrecosUI,250);});
 document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const c=b.dataset.cat;S.cats.has(c)?S.cats.delete(c):S.cats.add(c);b.classList.toggle('on',S.cats.has(c));render();
   if(S.cats.has(c))setTimeout(()=>ir(c==='grau'?'arm1':c,true),60);});
