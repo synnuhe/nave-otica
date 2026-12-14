@@ -84,7 +84,7 @@
     '#gesGate .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}#gesGate .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}#gesGate .dots{font:900 30px monospace;letter-spacing:12px;text-align:center;min-height:40px;color:#2563EB}#gesGate .err{color:#D93A4A;font-weight:700;min-height:20px;font-size:14px}';
   function gate(html) { var g = document.getElementById('gesGate'); if (!g) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); g = document.createElement('div'); g.id = 'gesGate'; document.body.appendChild(g); } g.innerHTML = '<div class="cx"><h1>NAVE <b>GESTÃO</b></h1>' + html + '</div>'; return g; }
   function telaLogin(msg) {
-    gate('<p>Entre com o login da loja (o mesmo do app). Só na primeira vez neste computador.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username"><input id="gS" type="password" placeholder="Senha" autocomplete="current-password"><div class="err" id="gErr">' + (msg || '') + '</div><button class="on" id="gOk" style="width:100%">Entrar</button>');
+    gate('<p>Entre com o login da loja (o mesmo do app). Em computador de outra pessoa, saia da conta ao terminar.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username"><input id="gS" type="password" placeholder="Senha" autocomplete="current-password"><div class="err" id="gErr">' + (msg || '') + '</div><button class="on" id="gOk" style="width:100%">Entrar</button>');
     document.getElementById('gOk').onclick = async function () { try { await window.NaveNuvem.entrar(document.getElementById('gE').value.trim(), document.getElementById('gS').value); comecar(); } catch (e) { document.getElementById('gErr').textContent = 'E-mail ou senha não conferem.'; } };
   }
   var PINH = null;
@@ -98,6 +98,8 @@
       document.getElementById('gPai').onclick = function () { quem = 'pai'; pin = ''; desenha(); };
       document.getElementById('gMae').onclick = function () { quem = 'mae'; pin = ''; desenha(); };
       [].forEach.call(document.querySelectorAll('#gesGate [data-k]'), function (b) { b.onclick = function () { tecla(b.dataset.k); }; });
+      var cxG = document.querySelector('#gesGate .cx'), sc = document.createElement('a'); sc.href = '#'; sc.textContent = 'Computador de outra pessoa? Sair da conta da loja'; sc.style.cssText = 'display:block;text-align:center;margin-top:14px;font-size:13px;color:#8A95AB;text-decoration:underline';
+      sc.onclick = function (e) { e.preventDefault(); try { sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
     };
     var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { G.quem = GERS[quem]; try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });

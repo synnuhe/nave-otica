@@ -145,7 +145,7 @@ resto = troca(resto, "    patchChildren(el, v.children);\n  }", "    if (!('data
 resto = troca(resto, "return el.nodeType === 1 && el.__tag === v.tag && !!el.__svg === !!v.svg;", "return el.nodeType === 1 && el.__tag === v.tag && !!el.__svg === !!v.svg && !!(el.__attrs && 'data-keep' in el.__attrs) === ('data-keep' in v.attrs);", onde='motor')
 resto = troca(resto, "    patchChildren(app, out);\n", "    patchChildren(app, out);\n    if (window.__gesDepois) try { window.__gesDepois(current.name); } catch (e) { console.error(e); }\n", onde='motor')
 resto = troca(resto, "  go(fromHash(), false);\n})();", "  window.__naveRender = render; window.__naveStart = function () { go(fromHash(), false); };\n})();", onde='motor')
-cab = cab.replace('<title>NAVE Gestão · protótipo navegável</title>', '<title>NAVE Gestão · Litz</title>\n<meta name="robots" content="noindex">')
+cab = cab.replace('<title>NAVE Gestão · protótipo navegável</title>', '<title>NAVE Gestão</title>\n<meta name="robots" content="noindex">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="icon" href="icone-192.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="NAVE Gestão">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">\n<meta name="theme-color" content="#FFFFFF">')
 nuv = open(os.path.join(RAIZ, 'fonte', 'src', 'nave-nuvem.js'), encoding='utf8').read()
 a = "guardarSessao(await auth('token?grant_type=password', { email: email, password: senha })); avisar(); sincronizar();"
 if a not in nuv: raise SystemExit('nave-nuvem.js mudou: conferir o login da gestão')
@@ -187,4 +187,7 @@ saida = cab + json.dumps(S, ensure_ascii=False) + resto
 saida = saida.replace('</body>', '<script>\n' + nuv + '\n</script>\n<script>\n' + ges + '\n</script>\n</body>', 1)
 os.makedirs(os.path.join(RAIZ, 'gestao'), exist_ok=True)
 open(os.path.join(RAIZ, 'gestao', 'index.html'), 'w', encoding='utf8').write(saida)
+import shutil
+for _f in ('apple-touch-icon.png', 'icone-192.png', 'icone-512.png'): shutil.copy(os.path.join(RAIZ, 'fonte', 'gestao', 'pwa', _f), os.path.join(RAIZ, 'gestao', _f))
+open(os.path.join(RAIZ, 'gestao', 'manifest.webmanifest'), 'w', encoding='utf8').write(json.dumps({'name': 'NAVE Gestão', 'short_name': 'NAVE Gestão', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#FFFFFF', 'theme_color': '#FFFFFF', 'icons': [{'src': 'icone-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'}, {'src': 'icone-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'}]}, ensure_ascii=False, indent=1))
 print('ok gestao/index.html', round(len(saida.encode()) / 1024), 'KB')
