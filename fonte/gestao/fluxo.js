@@ -5,7 +5,7 @@
   'use strict';
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
-  var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'OS', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Clientes', '👥'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦']];
+  var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'OS', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Clientes', '👥'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦']];
   var api = function (m, c, b) { return window.NaveNuvem.api(m, c, b); };
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -59,7 +59,7 @@
     fx.innerHTML = '<div class="tp"><div class="tp1"><button class="bk" id="fxV">‹ Sede</button><h1>' + t[2] + ' ' + t[1] + '</h1><div class="sp"></div><div id="fxTop" class="bar"></div></div>' +
       '<nav>' + TELAS.map(function (x) { return '<a href="#fx-' + x[0] + '" class="' + (x[0] === tela ? 'on' : '') + '">' + x[2] + ' ' + x[1] + '</a>'; }).join('') + '</nav></div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ painel: tPainel, clientes: tClientes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
+    ({ painel: tPainel, clientes: tClientes, estoque: tEstoque, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
   }
   function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; }
   window.GESFX = { abre: abre, fecha: fecha };
@@ -104,6 +104,31 @@
         (L.length ? L.map(function (c) { return '<tr><td><b>' + esc(c.nome) + '</b>' + (c.pj ? ' <span class="pl x">CNPJ</span>' : '') + '</td><td class="hide-m">' + esc(c.tel || '—') + '</td><td>' + (ab[0] === 'an' ? esc(c.dia) : ab[0] === 'su' || ab[0] === 'me' ? dt(c.ult) : dt(c.val)) + '</td><td class="hide-m">' + (ab[0] === 'su' || ab[0] === 'me' ? (c.n || 0) + ' compras' : dt(c.ult)) + '</td><td class="n">' + (c.tot != null ? '<b>' + R(c.tot) + '</b>' : '') + '</td><td style="text-align:right">' + wa(c.tel, msg ? msg.replace('Olá!', 'Olá, ' + String(c.nome || '').split(' ')[0] + '!') : '') + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="vz">Ninguém nesta lista agora.</td></tr>') + '</tbody></table></div>' +
         '<p class="sub" style="margin-top:12px">O botão WhatsApp abre a conversa com uma mensagem pronta (dá para mudar antes de enviar). Lista com até 120 clientes; os dados vêm do cadastro do SS.</p></div>');
       document.querySelectorAll('#fx [data-cl]').forEach(function (b) { b.onclick = function () { F.cl = b.dataset.cl; tClientes(); }; });
+    }).catch(falha);
+  }
+
+  /* ---------- Estoque: o que está parado, o que gira e o que repor (cadastro do SS) ---------- */
+  function tEstoque() {
+    F.es = F.es || 'par'; $('fxTop').innerHTML = '';
+    Promise.all([api('POST', 'rpc/ges_estoque', {}), api('GET', 'nave_config?select=valor&chave=eq.ss_painel').catch(function () { return null; })]).then(function (r) {
+      var D = r[0] || {}, SP = (r[1] && r[1][0] && r[1][0].valor) || {}, G = D.grupos || [];
+      var cu = G.reduce(function (s, g) { return s + +g.custo; }, 0), ve = G.reduce(function (s, g) { return s + +g.venda; }, 0), un = G.reduce(function (s, g) { return s + +g.un; }, 0);
+      var k = function (t, v, sub, cor) { return '<div class="c w3 k"><small>' + t + '</small><b' + (cor ? ' style="color:' + cor + '"' : '') + '>' + v + '</b><em>' + sub + '</em></div>'; };
+      var AB = [['par', '💤 Parados +6 meses', D.parados_n], ['mar', '🏷️ Mais vendidas por marca', (D.marcas || []).length], ['top', '🔥 Mais vendidos', (D.top || []).length], ['rep', '📦 Repor', (D.repor || []).length]];
+      var corpo = '';
+      if (F.es === 'par') corpo = '<p class="sub">Armações e óculos com estoque que não vendem há mais de 6 meses, começando pelo que tem mais dinheiro parado (estoque × custo).</p><table><thead><tr><th>Produto</th><th class="hide-m">Marca</th><th style="text-align:right">Estoque</th><th style="text-align:right" class="hide-m">Custo parado</th><th style="text-align:right">Preço</th><th class="hide-m">Última venda</th></tr></thead><tbody>' +
+        (D.parados || []).map(function (x) { return '<tr><td><b>' + esc(x.d || x.ref) + '</b><br><small style="color:#8A95AB">' + esc(x.ref) + '</small></td><td class="hide-m">' + esc(x.m) + '</td><td class="n">' + (+x.est).toLocaleString('pt-BR') + '</td><td class="n hide-m">' + R((+x.est) * (+x.custo || 0)) + '</td><td class="n">' + R(x.preco, 1) + '</td><td class="hide-m">' + (x.ult ? dt(x.ult) : 'nunca') + '</td></tr>'; }).join('') + '</tbody></table>';
+      else if (F.es === 'mar') { var mx = Math.max.apply(null, (D.marcas || []).map(function (x) { return +x.t; }).concat([1]));
+        corpo = '<p class="sub">Armações e óculos vendidos nos últimos 90 dias, por marca. "Rubia Ramos/litz" é a armação da loja (bolinhas).</p><table><thead><tr><th>Marca</th><th style="text-align:right">Peças</th><th style="text-align:right">Vendido</th><th class="hide-m" style="width:35%"></th><th style="text-align:right">Em estoque</th></tr></thead><tbody>' +
+        (D.marcas || []).map(function (x) { return '<tr><td><b>' + esc(x.m) + '</b></td><td class="n">' + (+x.q).toLocaleString('pt-BR') + '</td><td class="n"><b>' + R(x.t) + '</b></td><td class="hide-m"><div style="height:8px;border-radius:8px;background:rgba(14,22,40,.06);overflow:hidden"><i style="display:block;height:100%;width:' + (x.t / mx * 100) + '%;background:linear-gradient(90deg,#2563EB,#60A5FA)"></i></div></td><td class="n">' + (+x.est).toLocaleString('pt-BR') + '</td></tr>'; }).join('') + '</tbody></table>'; }
+      else if (F.es === 'top') corpo = '<p class="sub">Os modelos que mais saíram nos últimos 90 dias.</p><table><thead><tr><th>Produto</th><th class="hide-m">Marca</th><th style="text-align:right">Peças</th><th style="text-align:right">Vendido</th><th style="text-align:right">Estoque</th></tr></thead><tbody>' +
+        (D.top || []).map(function (x) { return '<tr><td><b>' + esc(x.d || x.ref) + '</b><br><small style="color:#8A95AB">' + esc(x.ref) + '</small></td><td class="hide-m">' + esc(x.m) + '</td><td class="n">' + (+x.q) + '</td><td class="n"><b>' + R(x.t) + '</b></td><td class="n">' + (+x.est > 0 ? (+x.est) : '<span class="pl r">zerado</span>') + '</td></tr>'; }).join('') + '</tbody></table>';
+      else corpo = '<p class="sub">Venderam 2 ou mais nos últimos 90 dias e estão sem estoque: candidatos a comprar de novo.</p><table><thead><tr><th>Produto</th><th class="hide-m">Marca</th><th style="text-align:right">Vendeu (90 dias)</th><th style="text-align:right">Estoque</th></tr></thead><tbody>' +
+        (D.repor || []).map(function (x) { return '<tr><td><b>' + esc(x.d || x.ref) + '</b><br><small style="color:#8A95AB">' + esc(x.ref) + '</small></td><td class="hide-m">' + esc(x.m) + '</td><td class="n">' + (+x.q) + '</td><td class="n"><span class="pl r">' + (+x.est || 0) + '</span></td></tr>'; }).join('') + '</tbody></table>';
+      M(k('Estoque a custo', R(cu), un.toLocaleString('pt-BR') + ' peças') + k('Estoque a preço de venda', R(ve), 'se vendesse tudo') + k('Parado há +6 meses', R(D.parados_custo), (D.parados_n || 0).toLocaleString('pt-BR') + ' produtos (a custo)', '#B7791F') + k('Abaixo do estoque mínimo', SP.estoque_min != null ? Number(SP.estoque_min).toLocaleString('pt-BR') : '—', 'número do SS') +
+        '<div class="c w8"><div class="bar" style="margin-bottom:6px">' + AB.map(function (x) { return '<button class="ch' + (x[0] === F.es ? ' on' : '') + '" data-es="' + x[0] + '">' + x[1] + ' · ' + (x[2] || 0).toLocaleString('pt-BR') + '</button>'; }).join('') + '</div><div style="overflow-x:auto">' + corpo + '</div></div>' +
+        '<div class="c w4"><h2>Estoque por grupo</h2><p class="sub">Peças e valor a custo. Foto do estoque do SS de ' + dt(D.foto) + '.</p><table><tbody>' + G.map(function (g) { return '<tr><td><b>' + esc(g.g) + '</b><br><small style="color:#8A95AB">' + (+g.un).toLocaleString('pt-BR') + ' peças</small></td><td class="n"><b>' + R(g.custo) + '</b><br><small style="color:#8A95AB">venda ' + R(g.venda) + '</small></td></tr>'; }).join('') + '</tbody></table></div>');
+      document.querySelectorAll('#fx [data-es]').forEach(function (b) { b.onclick = function () { F.es = b.dataset.es; tEstoque(); }; });
     }).catch(falha);
   }
 

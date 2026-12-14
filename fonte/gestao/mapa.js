@@ -18,7 +18,7 @@
     { id: 'exp', n: 'Expedição', ic: '📦', g: 'op', u: .93, v: .57, href: '#fx-os' },
     { id: 'cli', n: 'Clientes', ic: '👥', g: 'cli', u: .18, v: .86, href: '#fx-clientes' },
     { id: 'ata', n: 'Atacado', ic: '🏢', g: 'cli', u: .39, v: .86, href: '#fx-atac' },
-    { id: 'est', n: 'Estoque', ic: '🗄️', g: 'sup', u: .61, v: .86, href: 'Produtos.dc.html' },
+    { id: 'est', n: 'Estoque', ic: '🗄️', g: 'sup', u: .61, v: .86, href: '#fx-estoque' },
     { id: 'for', n: 'Fornecedores', ic: '🚚', g: 'sup', u: .82, v: .86, href: 'Fornecedores.dc.html' }
   ];
   var por = {}; SALAS.forEach(function (s) { por[s.id] = s; s.c = COR[s.g]; s.ph = Math.random() * 6.28; });
@@ -44,7 +44,7 @@
       case 'exp': return (d.ss_a_entregar_n || 0) + ' a entregar';
       case 'cli': return (d.receitas_vencendo || 0) + ' receitas';
       case 'ata': return 'boleto e preços';
-      case 'est': return 'em breve';
+      case 'est': return 'parados e repor';
       case 'for': return 'em breve';
     }
     return '';

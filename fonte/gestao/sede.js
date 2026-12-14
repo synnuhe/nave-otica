@@ -36,7 +36,7 @@
     { id: 'ata', nome: 'Atacado', g: 'Open space', r: [[470, 302, 636, 406]], lb: [545, 310], de: 'm4', c: [[628, 355]], tela: '#fx-atac', ic: '🏢' },
     { id: 'fin', nome: 'Financeiro', g: 'Open space', r: [[690, 198, 848, 300]], lb: [780, 206], de: 'mm', c: [[696, 252]], tela: 'Financeiro.dc.html', ic: '💰' },
     { id: 'forn', nome: 'Fornecedores', g: 'Open space', r: [[690, 302, 852, 406]], lb: [782, 310], de: 'm4', c: [[696, 355]], tela: 'Fornecedores.dc.html', ic: '🚚' },
-    { id: 'est', nome: 'Estoque', g: 'Escritório', r: [[880, 105, 1125, 200]], lb: [1000, 112], de: 'tr', c: [[892, 182], [990, 176]], tela: 'Produtos.dc.html', ic: '🗄️' },
+    { id: 'est', nome: 'Estoque', g: 'Escritório', r: [[880, 105, 1125, 200]], lb: [1000, 112], de: 'tr', c: [[892, 182], [990, 176]], tela: '#fx-estoque', ic: '🗄️' },
     { id: 'aud', nome: 'Auditoria', g: 'Escritório', r: [[900, 202, 1032, 302]], lb: [966, 210], de: 'mr', c: [[908, 262], [962, 268]], tela: '#fx-mexeu', ic: '🛡️' },
     { id: 'bib', nome: 'Biblioteca', g: 'Escritório', r: [[930, 302, 1095, 410]], lb: [1012, 312], de: 'r4', c: [[912, 372], [1000, 380]], tela: '#fx-ia', ic: '📚' },
     { id: 'ent', nome: 'Entrada', g: 'Loja', r: [[452, 412, 872, 560], [440, 560, 880, 690]], lb: [662, 655], de: 'bm', c: [[815, 407], [815, 452], [745, 538]], tela: '#fx-horas', ic: '🚪' },

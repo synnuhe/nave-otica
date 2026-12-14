@@ -160,8 +160,8 @@ ges += '\n' + open(os.path.join(R, 'ia.js'), encoding='utf8').read()
 ges += '\n' + open(os.path.join(R, 'fluxo.js'), encoding='utf8').read()
 ges += '\n' + open(os.path.join(R, 'mapa.js'), encoding='utf8').read()
 # ---- 14/12/2026: o nosso fluxo dentro do kit do Vini (menu, salas do prédio e da planta) ----
-NAV_VELHO = '[["Sede.dc.html", "Sede"], ["Main.dc.html", "Hoje"], ["Mes.dc.html", "Mês"], ["Triagem.dc.html", "Triagem CNPJ"], ["#fx-clientes", "Clientes"], ["Produtos.dc.html", "Produtos"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Acesso.dc.html", "Equipe e auditoria"]]'
-NAV_NOVO = json.dumps([["Sede.dc.html", "Sede"], ["#fx-painel", "Painel"], ["#fx-corrida", "Corrida"], ["Main.dc.html", "Ao vivo"], ["#fx-fluxo", "Fluxo de vendas"], ["#fx-horas", "Horários"], ["#fx-mexeu", "Quem mexeu"], ["#fx-os", "OS"], ["#fx-wa", "WhatsApp"], ["#fx-equipe", "Equipe e metas"], ["#fx-ia", "IA da equipe"], ["#fx-atac", "Atacado"], ["Mes.dc.html", "Mês"], ["#fx-clientes", "Clientes"], ["Produtos.dc.html", "Produtos"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Triagem.dc.html", "Triagem CNPJ"], ["Acesso.dc.html", "Permissões"]], ensure_ascii=False)
+NAV_VELHO = '[["Sede.dc.html", "Sede"], ["Main.dc.html", "Hoje"], ["Mes.dc.html", "Mês"], ["Triagem.dc.html", "Triagem CNPJ"], ["#fx-clientes", "Clientes"], ["#fx-estoque", "Estoque"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Acesso.dc.html", "Equipe e auditoria"]]'
+NAV_NOVO = json.dumps([["Sede.dc.html", "Sede"], ["#fx-painel", "Painel"], ["#fx-corrida", "Corrida"], ["Main.dc.html", "Ao vivo"], ["#fx-fluxo", "Fluxo de vendas"], ["#fx-horas", "Horários"], ["#fx-mexeu", "Quem mexeu"], ["#fx-os", "OS"], ["#fx-wa", "WhatsApp"], ["#fx-equipe", "Equipe e metas"], ["#fx-ia", "IA da equipe"], ["#fx-atac", "Atacado"], ["Mes.dc.html", "Mês"], ["#fx-clientes", "Clientes"], ["#fx-estoque", "Estoque"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Triagem.dc.html", "Triagem CNPJ"], ["Acesso.dc.html", "Permissões"]], ensure_ascii=False)
 for k, v in S.items():
     sc = v['script']
     if NAV_VELHO in sc:
@@ -178,7 +178,7 @@ if CLARO:
     i2 = b.index('Clique numa sala para entrar na tela dela.</div>', i1) + len('Clique numa sala para entrar na tela dela.</div>')
     D['body'] = b[:i1] + '<div id="sedeCorrida" data-keep="1"></div>' + b[i2:]
 D = S['Sede.dc.html']; sc = D['script']
-for nome3, alvo in [('Diretoria', '#fx-painel'), ('Auditoria', '#fx-mexeu'), ('Biblioteca', '#fx-ia'), ('Sala de metas', '#fx-corrida'), ('Atacado', '#fx-atac'), ('Expedição', '#fx-os'), ('Laboratório', '#fx-os'), ('Caixa', '#fx-fluxo'), ('Clientes', '#fx-clientes')]:
+for nome3, alvo in [('Diretoria', '#fx-painel'), ('Auditoria', '#fx-mexeu'), ('Biblioteca', '#fx-ia'), ('Sala de metas', '#fx-corrida'), ('Atacado', '#fx-atac'), ('Expedição', '#fx-os'), ('Laboratório', '#fx-os'), ('Caixa', '#fx-fluxo'), ('Clientes', '#fx-clientes'), ('Estoque', '#fx-estoque')]:
     sc, n3 = re.subn(r"(\['" + nome3 + r"', (?:[^\[\]]|\[[^\[\]]*\])*?, )'[A-Za-z]+\.dc\.html'", lambda m: m.group(1) + "'" + alvo + "'", sc, count=1)
     if n3 != 1: raise SystemExit('[salas] não achei ' + nome3)
 D['script'] = sc
