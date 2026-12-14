@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-14 19:40';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-14 19:54';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1165,7 +1165,11 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 
 <div class="qrbox" id="qrBox" hidden><div class="qrc">
   <h3>Bipar ficha</h3><p class="note" id="qrQuem"></p>
-  <div id="qrCam" hidden style="position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;margin:4px 0 8px"><video id="qrVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video><div style="position:absolute;inset:16%;border:2px solid #22D3EE;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35),0 0 18px #22D3EE"></div><div style="position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#cfefff;font-size:13px">Aponte para o QR da ficha</div></div>
+  <div id="qrCam" hidden style="position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;margin:4px 0 8px"><video id="qrVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video><canvas id="qrFoto2" hidden style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></canvas><div id="qrMira" style="position:absolute;inset:16%;border:2px solid #22D3EE;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35),0 0 18px #22D3EE;transition:border-color .2s,box-shadow .2s"></div><div id="qrLinha" hidden></div><div id="qrDica" style="position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#cfefff;font-size:13px">Aponte para o QR da ficha</div></div>
+  <style>#qrLinha{position:absolute;left:10%;right:10%;height:3px;top:12%;border-radius:3px;background:#38BDF8;box-shadow:0 0 14px 4px rgba(56,189,248,.85),0 0 40px 10px rgba(56,189,248,.35);animation:qrVarre .55s ease-in-out 2 alternate}
+  @keyframes qrVarre{from{top:12%}to{top:86%}}
+  #qrCam.lido #qrMira{border-color:#38BDF8;box-shadow:0 0 0 999px rgba(0,20,40,.45),0 0 26px #38BDF8}
+  #qrCam.lido #qrDica{color:#fff;font-weight:700;font-size:15px}</style>
   <button class="btn" type="button" id="qrFoto">📷 Tirar foto do QR</button><input type="file" id="qrArq" accept="image/*" capture="environment" hidden>
   <label class="lbl" for="qrIn">Ou digite o código da ficha</label><input class="in" id="qrIn" autocomplete="off" autocapitalize="characters" placeholder="Ex.: OSGL0002PRAF">
   <div class="chips" style="justify-content:flex-end"><button class="chip" type="button" id="qrX">Cancelar</button><button class="chip on" type="button" id="qrOk">Ok</button></div>
@@ -5758,7 +5762,7 @@ async function camStart(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('qrQuem').textContent+=' · sem câmera ao vivo: tire foto ou digite o código';return;}
   const [okJ,okZ]=await Promise.all([jsqrCarrega(),zxCarrega()]);if($('qrBox').hidden)return;
   const v=$('qrVid');v.setAttribute('playsinline','');v.setAttribute('muted','');v.muted=true;$('qrCam').hidden=false;
-  let feito=false;const achou=t=>{if(feito||!t)return;feito=true;camStop();$('qrBox').hidden=true;try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}processaQR(t);};
+  let feito=false;const achou=t=>{if(feito||!t)return;feito=true;clearInterval(qrTimer);qrTimer=null;qrLido(t,v);};
   const VID={facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}};
   /* 1º caminho: o mesmo do leitor de código de barras (ZXing abre a câmera e lê) — é o que funciona nos iPhones da loja */
   let abriu=false;
@@ -5777,14 +5781,28 @@ async function camStart(){
       const r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});if(r&&r.data)achou(r.data);}catch(_){}ocupado=false;},160);}
   if(!okJ&&!okZ)$('qrQuem').textContent+=' · leitor não carregou: tire foto ou digite o código';}
 let qrZX=null;
+/* QR lido: congela a imagem, bipa, passa a linha azul do scanner e só então pede a confirmação.
+   Enquanto o efeito roda, qualquer outra leitura é ignorada (evita bipar 2, 3 vezes). */
+let qrOcupado=false;
+function qrBip(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const a=qrBip.a||(qrBip.a=new A());if(a.state==='suspended')a.resume();
+  const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=1800;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.25,a.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.16);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18);}catch(_){}
+  try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}}
+function qrLido(code,fonte){if(qrOcupado)return;qrOcupado=true;
+  const cam=$('qrCam'),cv=$('qrFoto2'),v=$('qrVid');
+  try{const w=fonte.videoWidth||fonte.width,h=fonte.videoHeight||fonte.height;cv.width=w;cv.height=h;cv.getContext('2d').drawImage(fonte,0,0,w,h);cv.hidden=false;}catch(_){}
+  try{v.pause();}catch(_){}
+  $('qrBox').hidden=false;cam.hidden=false;cam.classList.add('lido');$('qrDica').textContent='✓ QR lido · conferindo…';
+  const ln=$('qrLinha');ln.hidden=true;void ln.offsetWidth;ln.hidden=false;qrBip();
+  qrLido.t=setTimeout(()=>{ln.hidden=true;cam.classList.remove('lido');cv.hidden=true;$('qrDica').textContent='Aponte para o QR da ficha';
+    camStop();$('qrBox').hidden=true;qrOcupado=false;processaQR(code);},1300);}
 function camStop(){clearInterval(qrTimer);qrTimer=null;try{qrZX&&qrZX.reset();}catch(_){}qrZX=null;if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null;}const v=$('qrVid');if(v)v.srcObject=null;if($('qrCam'))$('qrCam').hidden=true;}
-async function qrDaFoto(fl){const bm=await createImageBitmap(fl);
+async function qrDaFoto(fl){const bm=await createImageBitmap(fl);qrDaFoto.bm=bm;
   if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(bm);if(r[0])return r[0].rawValue;}catch(_){}}
   if(await zxCarrega()){try{const u=URL.createObjectURL(fl);const t=(await new ZXing.BrowserQRCodeReader().decodeFromImageUrl(u)).getText();URL.revokeObjectURL(u);if(t)return t;}catch(_){}}
   if(!(await jsqrCarrega()))return null;const w=Math.min(1200,bm.width),h=Math.round(bm.height*w/bm.width);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bm,0,0,w,h);
   const r=jsQR(x.getImageData(0,0,w,h).data,w,h);return r?r.data:null;}
 document.addEventListener('click',e=>{if(e.target.closest('[data-lerqr]'))lerQR();});
-window.naveQR=code=>processaQR(code);
+window.naveQR=code=>{if(qrOcupado)return;qrOcupado=true;qrBip();setTimeout(()=>{qrOcupado=false;processaQR(code);},600);};
 /* 14/12/2026: com a sessão do aparelho (PIN na entrada) o S.leitor ficava vazio → o app reabria a câmera sem parar ("travava").
    Agora vale quem bipou, ou quem está com o aparelho. */
 function processaQR(raw){const p=S.leitor||S.sess||(typeof opAtual==='function'&&opAtual())||null;if(!p){lerQR();return;}S.leitor=p;S.leitorT=Date.now();
@@ -5832,10 +5850,10 @@ function processaQR(raw){const p=S.leitor||S.sess||(typeof opAtual==='function'&
   {const g=garantiaTxt(f);folha('Já entregue',f.sub+' foi entregue por '+(pessoa(f.porEnt)||['','—'])[1]+' em '+new Date(f.tEnt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'.'+(g?' '+g.t+'.':'')+' Se o cliente voltou com problema, abra a assistência.',[...assOp,abre,...mais]);}}
 $('qrOk').onclick=()=>{const v=$('qrIn').value.trim();if(!v)return;camStop();$('qrBox').hidden=true;processaQR(v);};
 $('qrIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('qrOk').click();});
-$('qrX').onclick=()=>{camStop();$('qrBox').hidden=true;};
+$('qrX').onclick=()=>{clearTimeout(qrLido.t);qrOcupado=false;$('qrCam').classList.remove('lido');$('qrLinha').hidden=true;$('qrFoto2').hidden=true;camStop();$('qrBox').hidden=true;};
 $('qrFoto').onclick=()=>$('qrArq').click();
 $('qrArq').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;try{const v=await qrDaFoto(fl);
-  if(v){camStop();$('qrBox').hidden=true;processaQR(v);}else $('qrQuem').textContent='Não achei o QR na foto. Tente de novo ou digite o código.';}catch(_){$('qrQuem').textContent='Não consegui ler. Digite o código da ficha.';}};
+  if(v){clearInterval(qrTimer);qrTimer=null;qrLido(v,qrDaFoto.bm);}else $('qrQuem').textContent='Não achei o QR na foto. Tente de novo ou digite o código.';}catch(_){$('qrQuem').textContent='Não consegui ler. Digite o código da ficha.';}};
 
 /* cores do histórico */
 function corEv(e){e=String(e);return /desfeito|desfeita/i.test(e)?'ev-desf':/assistência/i.test(e)?'ev-ass':/impressa na|· \d+ª via ·/i.test(e)?'ev-imp':/entregue ao cliente|Pedido completo/i.test(e)?'ev-ent':/recebido do laborat/i.test(e)?'ev-volta':/enviado ao laborat/i.test(e)?'ev-lab':/arrumado|WhatsApp/i.test(e)?'ev-arr':'';}
