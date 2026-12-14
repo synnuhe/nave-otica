@@ -1788,7 +1788,24 @@ function orcDocHTML(o){const e=escA;return `<!doctype html><html><head><meta cha
   <table><tr><th>Item</th><th class="v">Qtd.</th><th class="v">Valor</th></tr>${o.itens.map(i=>`<tr><td>${e(i.d)}${i.info?`<br><small>${e(i.info)}</small>`:''}</td><td class="v">${i.p<0?'':i.q}</td><td class="v">${orcVal(i)}</td></tr>`).join('')}
   ${+o.desc?`<tr><td>Desconto</td><td></td><td class="v">− ${brl(+o.desc)}</td></tr>`:''}<tr class="tot"><td>Total</td><td></td><td class="v">${brl(orcTotal(o))}</td></tr></table>
   ${o.obs?`<p>${e(o.obs)}</p>`:''}<p><small>Orçamento sem compromisso. Preços válidos até ${dataCurta(o.validade)}.</small></p></body></html>`;}
+/* 14/12/2026: no iPhone/iPad (e no app instalado na tela inicial) o iframe escondido não imprime.
+   Lá o documento abre na tela, por cima do app, com os botões Imprimir / Fechar, e imprime a própria página. */
+const ehIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||navigator.standalone===true;
+function imprimeNaTela(html){let o=$('printDoc');if(o)o.remove();o=document.createElement('div');o.id='printDoc';
+  const st=(html.match(/<style[^>]*>([\s\S]*?)<\/style>/i)||[,''])[1].replace(/(^|[},\s])body(?=[\s{,])/g,'$1.pdBody');
+  const corpo=(html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)||[,html])[1];
+  o.innerHTML='<div class="pdBar"><button type="button" id="pdImp">🖨 Imprimir ou salvar PDF</button><button type="button" id="pdX">Fechar</button></div><div class="pdPapel"></div>';
+  let css=$('printDocCss');if(!css){css=document.createElement('style');css.id='printDocCss';document.head.appendChild(css);}
+  css.textContent='#printDoc{position:fixed;inset:0;z-index:2147483000;background:#e9edf3;overflow:auto;-webkit-overflow-scrolling:touch}#printDoc .pdBar{position:sticky;top:0;display:flex;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:#0b1020}#printDoc .pdBar button{flex:1;min-height:48px;border-radius:14px;border:0;font:700 16px -apple-system,system-ui;background:#22E5FF;color:#001018}#printDoc .pdBar #pdX{flex:0 0 110px;background:#2a3350;color:#fff}#printDoc .pdPapel{background:#fff;margin:12px auto;max-width:800px;box-shadow:0 4px 20px rgba(0,0,0,.15)}'+
+    '@media print{body>*:not(#printDoc){display:none!important}#printDoc{position:static;overflow:visible;background:#fff}#printDoc .pdBar{display:none}#printDoc .pdPapel{margin:0;box-shadow:none;max-width:none}html,body{background:#fff!important;height:auto!important;overflow:visible!important}}';
+  const papel=o.querySelector('.pdPapel'),raiz=papel.attachShadow?papel.attachShadow({mode:'open'}):papel;
+  raiz.innerHTML='<style>'+st+':host{display:block;color:#111;background:#fff}</style><div class="pdBody">'+corpo+'</div>';
+  document.body.appendChild(o);
+  $('pdX').onclick=()=>o.remove();
+  $('pdImp').onclick=()=>{try{window.print();}catch(_){alert('Para salvar: toque em Compartilhar › Imprimir.');}};
+  setTimeout(()=>{try{window.print();}catch(_){}},400);}
 function imprimeHTML(html){if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
+  if(ehIOS()){imprimeNaTela(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){}};fr.srcdoc=html;}
