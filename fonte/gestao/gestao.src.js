@@ -31,7 +31,7 @@
       var L = (est && est[0] && est[0].dados) || {};
       var ini = new Date(); ini.setHours(0, 0, 0, 0); var t0 = +ini;
       var R = (regs || []).map(function (x) { return x.dados || {}; }).filter(function (r) { return !oficial || (+r.data || 0) >= oficial; });
-      var deHoje = R.filter(function (r) { return (+r.data || 0) >= t0; });
+      var deHoje = R.filter(function (r) { return (+r.data || 0) >= t0 && !r.semPag; });
       var log = (L.log || []).filter(function (x) { return +x[0] >= t0; });
       var st = L.st || {}; var fila = L.fila || EQ.map(function (e) { return e[0]; });
       var sit = function (id) { var v = st[id]; return v === 'pausa' ? 'pausa' : v === 'ocupada' ? 'atend' : v === 'pega' ? 'livre' : 'livre'; };

@@ -2507,7 +2507,7 @@ function sumUI(){
     :pa&&!S.lens[1].sel?'Falta a lente do 2º par'
     :pa&&S.armModo[2]!=='cli'&&pv('armP2')<=0?'Falta o preço da armação do 2º par':saldo<0?'Pagamento maior que o total':S.canal==='atacado'&&!val('cpf')?'Falta o CPF/CNPJ (atacado)':!cpfOk(val('cpf'))?(val('cpf').replace(/\D/g,'').length<11?'CPF incompleto':'CPF inválido: confira os números'):!S.cats.size?'Escolha o que o cliente vai levar':tot<=0?'Adicione um item para finalizar':!familiaOk()?'Confira o sobrenome do familiar':promoErros().length?(e=>`Está errado no óculos ${e.n}: o 2º par (${brl(e.vb)}) está mais caro que o 1º (${brl(e.va)}). Corrija antes de concluir`)(promoErros()[0]):'';
   $('fim').disabled=S.feito||!!falta;
-  $('fim').textContent=S.feito?'✓ Venda concluída':falta||(saldo<=0?'Concluir venda':S.pags.length?`Concluir com ${brl(saldo)} para a entrega`:`Concluir sem entrada · ${brl(saldo)} na entrega`);
+  $('fim').textContent=S.feito?'✓ Venda concluída':falta||(saldo<=0?'Concluir venda':S.pags.length?`Concluir com ${brl(saldo)} para a entrega`:`Cliente ainda não pagou · guardar a venda`);
   $('fim').classList.toggle('alt',!falta&&saldo>0);
   return {tot,pago,saldo};
 }
@@ -2566,11 +2566,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-arm]');if(
 $('copiaRx').onclick=()=>{['OD','OE'].forEach(o=>['esf','cil','eixo','add'].forEach(c=>{$(`rx2-${o}-${c}`).value=val(`rx1-${o}-${c}`);
   if(c==='esf'){const a=`rx1-${o}-esf`,b=`rx2-${o}-esf`;S.sinal[b]=S.sinal[a]||'-';const bt=document.querySelector(`[data-sg="${b}"]`);bt.textContent=S.sinal[b]==='-'?'−':'+';bt.classList.toggle('pos',S.sinal[b]==='+');}}));status();};
 $('copiaMed').onclick=()=>{['dnpOd','dnpOe','pertoOd','pertoOe','altOd','altOe','h','v','dv','curv','panto','d','p'].forEach(k=>$(`m2-${k}`).value=val(`m1-${k}`));status();};
-$('fim').onclick=()=>{const {saldo}=totais();if(S.canal==='atacado'&&!S.atacCli&&val('nome').trim().length>=2){const d=val('cpf').replace(/\D/g,'');if(d.length===11||d.length===14)NaveNuvem.api('POST','rpc/atac_salvar_cliente',{p:{doc:docFmt(d),nome:val('nome').trim(),tel:val('tel').trim()},p_quem:(S.pessoa||S.dona)[0]}).catch(()=>{});}S.feito=true;registraVenda();loga(S.dona[0],`concluiu a venda de ${val('nome')||'cliente'} · ${brl(totais().tot)}`+(S.dona[0]!==S.pessoa[0]?' (finalizada por '+S.pessoa[1]+')':''),'var(--green)');const ajuda=S.dona[0]!==S.pessoa[0];const r0=S.regs[0]||{sub:[],avulsos:[]};
+$('fim').onclick=()=>{const {saldo}=totais();
+  if(!S.pags.length&&saldo>0&&!S.fimSemPagOk){folha('Cliente ainda não pagou','A venda fica guardada com tudo (receita, medidas, armação e lente) como “aguardando pagamento”. Não conta como venda e a ficha do laboratório só libera quando o cliente pagar. Qual o motivo?',
+    ['Cartão não passou','Vai pensar','Volta outro dia','Foi buscar o dinheiro'].map(m=>({html:'<div class="av">⏳</div><div><b>'+m+'</b><small>Guardar a venda aguardando pagamento</small></div>',on:()=>{fechaSheet();S.fimSemPagOk=m;$('fim').click();}})));return;}
+  const motivoSP=S.fimSemPagOk;S.fimSemPagOk=null;if(S.canal==='atacado'&&!S.atacCli&&val('nome').trim().length>=2){const d=val('cpf').replace(/\D/g,'');if(d.length===11||d.length===14)NaveNuvem.api('POST','rpc/atac_salvar_cliente',{p:{doc:docFmt(d),nome:val('nome').trim(),tel:val('tel').trim()},p_quem:(S.pessoa||S.dona)[0]}).catch(()=>{});}S.feito=true;registraVenda(motivoSP);loga(S.dona[0],motivoSP?`guardou a venda de ${val('nome')||'cliente'} sem pagamento (${motivoSP}) · ${brl(totais().tot)}`:`concluiu a venda de ${val('nome')||'cliente'} · ${brl(totais().tot)}`+(S.dona[0]!==S.pessoa[0]?' (finalizada por '+S.pessoa[1]+')':''),'var(--green)');const ajuda=S.dona[0]!==S.pessoa[0];const r0=S.regs[0]||{sub:[],avulsos:[]};
   const pg=S.pags.map(p=>`${p.meio}${p.meio==='Crédito'?' '+p.parc+'x':''} ${brl(p.valor)}`).join(' + ')||'sem entrada';
   $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>${(()=>{const pv=viaPrevisao(r0);return pv?`<div class="pvbox">📅 Previsão de entrega: <b>${fmtPv(pv)}</b><small>conta só dias úteis (sem sábado, domingo e feriado) + ${cfgPrazo().montagem||0} de montagem</small></div>`:'';})()}Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
     ${faltasOS(r0).length?`<div class="faltabox"><b>⚠ Faltam dados para o laboratório</b>${faltasOS(r0).map(x=>`<div><span>${x.sub}</span><em>${x.itens.join(' · ')}</em></div>`).join('')}<button type="button" class="chip on" id="feitoCompletar">Completar agora</button></div>`:''}
-    <div class="chips" style="margin-top:12px">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button><button class="chip" type="button" id="feitoOS">Abrir a OS</button></div>`;status();
+    ${r0.semPag?`<div class="faltabox"><b>⏳ Cliente ainda não pagou · ${esc(r0.semPagMotivo||'')}</b><div><span>A ficha do laboratório e a via do cliente liberam quando o cliente pagar.</span></div><div><span>Quando ele voltar: abra a OS e registre o pagamento.</span></div></div><div class="chips" style="margin-top:12px"><button class="chip on" type="button" id="feitoOS">Abrir a OS</button></div>`:''}<div class="chips" style="margin-top:12px${r0.semPag?';display:none':''}">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button>${r0.semPag?'':'<button class="chip" type="button" id="feitoOS">Abrir a OS</button>'}</div>`;status();
   const os=S.os;hstUI();$('feitoCompletar')&&($('feitoCompletar').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),80);});$('feitoFicha')&&($('feitoFicha').onclick=()=>imprimirFicha(os));$('feitoOS').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);};$('feitoVia').onclick=()=>imprimirVia(os);};
 
 function ir(k,auto){
@@ -3160,7 +3163,7 @@ function seedExemplo(){
 }
 
 /* ---------- registrar a venda concluída como OS ---------- */
-function registraVenda(){setTimeout(grava,0);
+function registraVenda(semPag){setTimeout(grava,0);
   const R=S.res||{};
   const rxTxt=['OD','OE'].map(o=>{const g=c=>val(`rx1-${o}-${c}`);if(!g('esf'))return '';
     const sg=(S.sinal[`rx1-${o}-esf`]||'-')==='-'?'−':'+';return `${o} ${sg}${g('esf')}${g('cil')?' −'+g('cil'):''}${g('eixo')?' × '+g('eixo'):''}${g('add')?' ad +'+g('add'):''}`}).filter(Boolean).join(' · ');
@@ -3179,8 +3182,29 @@ function registraVenda(){setTimeout(grava,0);
     arm:S.armModo[1]==='cli'?'Do cliente':val('arm1'),ex:false,hist:[...S.hist],nf:false,eventos:[[Date.now(),'Venda concluída por '+S.pessoa[1]]],
     fotos:[...(S.oculos||[]).flatMap(o=>o.fotos||[]),...(S.fotos?.[1]||[]),...(promoAtiva()?S.fotos?.[2]||[]:[])],
     fichas:fichasTodas,recFotos:[...(S.recFotos||[])]});
+  if(semPag){const r0=S.regs[0];r0.semPag=true;r0.semPagDesde=Date.now();r0.semPagMotivo=semPag;r0.eventos.push([Date.now(),'Cliente ainda não pagou ('+semPag+') · venda guardada por '+S.pessoa[1]]);}
   sinc(S.regs[0]);
 }
+
+/* ---------- Vendas sem pagamento (14/12/2026, pedido do Synnuhê) ----------
+   Cliente fez tudo mas não pagou (cartão não passou, vai pensar…): a venda fica guardada como "aguardando pagamento".
+   Não conta como venda, a ficha do laboratório e a via do cliente só imprimem depois que o cliente pagar.
+   Passou de 7 dias sem pagar: vira "venda perdida" (com o motivo). O app avisa: "Ficaram 2 vendas paradas sem pagamento". */
+const SEMPAG_DIAS=7;
+function semPagBloqueia(os,oque){const r=S.regs.find(x=>x.os===os);if(!r||!r.semPag)return false;
+  folha(r.perdida?'Venda perdida':'Cliente ainda não pagou',(r.cli.nome||'O cliente')+' ainda não pagou'+(r.semPagMotivo?' ('+r.semPagMotivo+')':'')+'. '+oque.charAt(0).toUpperCase()+oque.slice(1)+' só libera depois do pagamento.',
+    [{html:'<div class="av">💳</div><div><b>Registrar o pagamento agora</b><small>Abre a OS '+r.os+'</small></div>',on:()=>{fechaSheet();abrirPasta('os');abrirOS(r.os,S.sess||opAtual());setTimeout(()=>$('acVal')?.scrollIntoView({behavior:'smooth',block:'center'}),120);}},
+     {html:'<div class="av">💬</div><div><b>Chamar o cliente no WhatsApp</b><small>Mensagem pronta</small></div>',on:()=>{fechaSheet();semPagZap(r);}},
+     {html:'<div><b>Fechar</b></div>',on:fechaSheet}]);return true;}
+function semPagZap(r){let d=String(r.cli.tel||'').replace(/\D/g,'');if(d&&d.length<=11)d='55'+d;const n=(r.cli.nome||'').split(' ')[0];
+  abreLink('https://wa.me/'+d+'?text='+encodeURIComponent('Oi'+(n?', '+n:'')+'! Aqui é da Litz Armações. Seus óculos estão separados com tudo certinho (receita e medidas). Se preferir, dá para pagar por Pix ou link de pagamento e a gente já manda fazer. Qualquer dúvida é só chamar!'));}
+function semPagLista(){const ag=Date.now();S.regs.forEach(r=>{if(r.semPag&&!r.perdida&&ag-(r.semPagDesde||r.data)>SEMPAG_DIAS*864e5){r.perdida=true;r.perdidaEm=ag;(r.eventos=r.eventos||[]).push([ag,'Venda perdida: '+SEMPAG_DIAS+' dias sem pagamento']);}});
+  return S.regs.filter(r=>r.semPag&&!r.ex);}
+function semPagAviso(forca){const L=semPagLista().filter(r=>!r.perdida);if(!L.length)return;const hj=new Date().toDateString();if(!forca&&S.semPagVisto===hj)return;S.semPagVisto=hj;
+  folha(L.length===1?'Ficou 1 venda parada sem pagamento':'Ficaram '+L.length+' vendas paradas sem pagamento','O cliente ainda não pagou. A ficha do laboratório só libera quando ele pagar. Com '+SEMPAG_DIAS+' dias sem pagamento vira venda perdida.',
+    [...L.slice(0,6).map(r=>{const d=Math.floor((Date.now()-(r.semPagDesde||r.data))/864e5);return {html:'<div class="av">⏳</div><div><b>'+esc(r.cli.nome||'Sem nome')+' · '+brl(r.total)+'</b><small>'+esc(pessoa(r.dona)[1])+' · '+(r.semPagMotivo||'sem pagamento')+' · '+(d?'há '+d+' dia'+(d>1?'s':''):'hoje')+' · falta '+(SEMPAG_DIAS-d)+' dia'+(SEMPAG_DIAS-d===1?'':'s')+'</small></div>',on:()=>{fechaSheet();abrirPasta('os');abrirOS(r.os,S.sess||opAtual());}};}),
+     {html:'<div><b>Ok, depois eu vejo</b></div>',on:fechaSheet}]);}
+setInterval(()=>{try{const h=new Date().getHours();if(h>=17&&S.sess&&$('sheet').hidden)semPagAviso();}catch(_){}},10*60e3);
 
 /* ---------- OS ---------- */
 function renderOS(){
@@ -3201,7 +3225,7 @@ function renderOS(){
   $('etabs').querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{S.osEtapa=+b.dataset.et;renderOS();});
   const L=base.filter(r=>S.osEtapa===8?temAss(r):S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
   $('oslist').innerHTML=L.slice(0,80).map(r=>{const sd=saldoDe(r),ac=acaoDe(r);return `<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}">
-    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${r.cli.nome||'Sem nome'} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
+    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}${r.semPag?(r.perdida?' <span class="tag" style="padding:2px 8px;background:rgba(255,77,106,.18);color:#FF8FA3">venda perdida</span>':' <span class="tag" style="padding:2px 8px;background:rgba(255,196,0,.18);color:#FFD27A">⏳ cliente ainda não pagou</span>'):''}<small>${r.cli.nome||'Sem nome'} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
     ${ac.length?`<span class="acs">${ac.map(a=>`<span class="ac"><i></i>${a}</span>`).join('')}</span>`:''}</div>
     <span class="r">${brl(r.total)}${sd>0?`<em>falta ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nada aqui. Tudo em dia.</p>';
   $('oslist').querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>abrirOS(b.dataset.os));
@@ -3307,26 +3331,26 @@ function ligaAtac(){
   atgLista();}
 /* campeã do mês fechado (mês anterior) ganha o troféu 🏆 ao lado do nome durante o mês seguinte */
 function campeaMesPassado(){const a=new Date();a.setDate(1);a.setHours(0,0,0,0);const fim=a.getTime();a.setMonth(a.getMonth()-1);const ini=a.getTime();
-  const T={};S.regs.forEach(r=>{if(!r.ex&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
+  const T={};S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
   const m=Object.entries(T).sort((x,y)=>y[1]-x[1])[0];return m&&m[1]>0?{id:m[0],tot:m[1],mes:a.toLocaleDateString('pt-BR',{month:'long'})}:null;}
 /* campeã do dia: a que mais vendeu no último dia com vendas antes de hoje (pula domingo/feriado sem venda) */
 function campeaDoDia(){const h=new Date();h.setHours(0,0,0,0);const hoje=h.getTime(),T={};let dia=0;
-  S.regs.forEach(r=>{if(!r.ex&&r.data<hoje&&r.data>=hoje-10*864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0){const d=new Date(r.data);d.setHours(0,0,0,0);dia=Math.max(dia,d.getTime());}});
-  if(!dia)return null;S.regs.forEach(r=>{if(!r.ex&&r.data>=dia&&r.data<dia+864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
+  S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data<hoje&&r.data>=hoje-10*864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0){const d=new Date(r.data);d.setHours(0,0,0,0);dia=Math.max(dia,d.getTime());}});
+  if(!dia)return null;S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=dia&&r.data<dia+864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
   const m=Object.entries(T).sort((x,y)=>y[1]-x[1])[0];if(!m)return null;const d=new Date(dia),ontem=hoje-dia<=864e5;
   return {id:m[0],tot:m[1],quando:ontem?'ontem':d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})};}
 function corridaDados(m){const mes=m===true||m==='mes',sem=m==='sem';const h0=new Date();h0.setHours(0,0,0,0);if(mes)h0.setDate(1);if(sem)h0.setDate(h0.getDate()-(h0.getDay()+6)%7);const ini=h0.getTime();
-  const V=S.regs.filter(r=>!r.ex&&r.data>=ini&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0).sort((a,b)=>a.data-b.data);
+  const V=S.regs.filter(r=>!r.ex&&!r.semPag&&r.data>=ini&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0).sort((a,b)=>a.data-b.data);
   const P=EQUIPE.map(e=>{const mv=V.filter(r=>r.dona===e[0]);let s=0;return {id:e[0],nome:e[1],cor:COR_EQ[e[0]]||'#7CF0FF',n:mv.length,tot:mv.reduce((a,r)=>a+(r.total||0),0),pts:mv.map(r=>[r.data,s+=r.total||0])};});
   const rank=t=>[...P].map(p=>({id:p.id,v:p.pts.filter(x=>x[0]<=t).reduce((a,x)=>x[1],0)})).sort((a,b)=>b.v-a.v).map(x=>x.id);
   const ont=new Date();ont.setHours(0,0,0,0);const agora=Date.now(),antes=rank(mes||sem?ont.getTime()-1:agora-3600e3),ja=rank(agora);
   P.forEach(p=>{p.pos=ja.indexOf(p.id)+1;const pa=antes.indexOf(p.id)+1;p.mov=p.tot>0&&pa?pa-p.pos:0;});
-  if(sem){const a0=ini-7*864e5,ok=r=>!r.ex&&r.comissao!==false&&(r.total||0)>0;   /* semana passada: até o mesmo ponto e inteira */
+  if(sem){const a0=ini-7*864e5,ok=r=>!r.ex&&!r.semPag&&r.comissao!==false&&(r.total||0)>0;   /* semana passada: até o mesmo ponto e inteira */
     P.forEach(p=>{p.antAte=0;p.antTot=0;S.regs.forEach(r=>{if(r.dona!==p.id||!ok(r)||r.data<a0||r.data>=ini)return;p.antTot+=r.total;if(r.data<=agora-7*864e5)p.antAte+=r.total;});});}
   return {P:[...P].sort((a,b)=>b.tot-a.tot||a.nome.localeCompare(b.nome)),ini,V,mes,sem};}
 /* campeã da semana passada (segunda a domingo) */
 function campeaSemana(){const h=new Date();h.setHours(0,0,0,0);h.setDate(h.getDate()-(h.getDay()+6)%7);const fim=h.getTime(),ini=fim-7*864e5,T={};
-  S.regs.forEach(r=>{if(!r.ex&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
+  S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
   const m=Object.entries(T).sort((x,y)=>y[1]-x[1])[0];return m&&m[1]>0?{id:m[0],tot:m[1]}:null;}
 function curvaSuave(P){if(P.length<2)return '';const n=P.length,dx=[],m=[],t=[];for(let i=0;i<n-1;i++){dx[i]=P[i+1][0]-P[i][0]||1e-6;m[i]=(P[i+1][1]-P[i][1])/dx[i];}
   t[0]=m[0];t[n-1]=m[n-2];for(let i=1;i<n-1;i++)t[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;
@@ -3504,7 +3528,7 @@ function abrirOS(os){
   const r=S.regs.find(x=>x.os===os);if(!r)return;S.osAberta=os;S.acertoMeio=S.acertoMeio||'Pix';const op=opAtual();
   sinc(r);const sd=saldoDe(r),pago=pagoDe(r);
   const F=r.fichas||[],vol=F.filter(f=>f.st>=2).length;const FL=faltasOS(r);
-  $('osd').innerHTML=`
+  $('osd').innerHTML=`${r.semPag?`<div class="faltabox" style="margin-bottom:12px"><b>${r.perdida?'✕ Venda perdida':'⏳ Cliente ainda não pagou'}${r.semPagMotivo?' · '+esc(r.semPagMotivo):''}</b><div><span>${r.perdida?'Passou de '+SEMPAG_DIAS+' dias sem pagamento. Se o cliente voltar, registre o pagamento abaixo que a venda volta a valer.':'Guardada em '+fmtData(r.semPagDesde||r.data)+'. A ficha do laboratório e a via do cliente liberam quando ele pagar. Vira venda perdida em '+Math.max(0,SEMPAG_DIAS-Math.floor((Date.now()-(r.semPagDesde||r.data))/864e5))+' dia(s).'}</span></div><div class="chips" style="margin-top:8px"><button class="chip on" type="button" id="spZap">💬 Chamar no WhatsApp</button></div></div>`:''}
   <div class="sec">
     ${op?`<div class="opchip"><span class="av" style="--c:var(--cyan)">${op[1][0]}</span><span><small>${ehGer(op[0])?'Gerência':'Com o aparelho'}</small><b>${op[1]}</b></span></div>`:`<div class="opchip"><span class="av" style="--c:var(--mute,#8a94a8)">👁</span><span><small>Consulta livre</small><b>O PIN é pedido só ao salvar</b></span></div>`}
     <header><h2 style="font-size:26px">${r.os}</h2><span class="tag" style="color:${ETCOR[r.etapa]};border-color:currentColor">${ETAPAS[r.etapa]}</span></header>
@@ -3517,7 +3541,7 @@ function abrirOS(os){
     ${r.etapa===2?`<button class="btn pulsa" type="button" id="osArr">✓ Pedido arrumado · avisar o cliente</button>`:''}
     ${r.grau&&r.etapa<4?`<button class="btn alt" type="button" data-lerqr="1">📷 Ler QR da ficha</button>`:''}
     ${r.etapa===4?'<div class="done-msg">Pedido entregue ao cliente.</div>':''}
-    ${sd>0&&r.grau&&vol?`<div class="acbox"><div class="lbl">Receber saldo · falta <b>${brl(sd)}</b></div>
+    ${sd>0&&(r.semPag||(r.grau&&vol))?`<div class="acbox"><div class="lbl">${r.semPag?'Cliente voltou? Registre o pagamento · total':'Receber saldo · falta'} <b>${brl(sd)}</b></div>
       <div class="chips" id="acMeio" role="group" aria-label="Meio de pagamento">${[['Pix','Pix'],['Crédito','Cartão de crédito'],['Débito','Cartão de débito'],['Dinheiro','Dinheiro']].map(([m,t])=>`<button class="chip${S.acertoMeio===m?' on':''}" type="button" data-am2="${m}">${t}</button>`).join('')}</div>
       <div class="f"><label for="acVal">Valor</label><input class="in" id="acVal" data-money="1" inputmode="numeric" placeholder="${sd.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}" value="${S.acVal||''}" style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums"><p class="note">Vazio = o saldo todo. Dá para dividir: registre uma parte e depois o resto em outra forma.</p></div>
       ${S.acertoMeio==='Crédito'?`<div class="lbl" style="margin-bottom:6px">Parcelas no crédito</div><div class="chips" id="acParc">${Array.from({length:12},(_,k)=>`<button class="chip${(S.acParc||1)===k+1?' on':''}" type="button" data-ap="${k+1}">${k+1}x</button>`).join('')}</div>`:''}
@@ -3560,11 +3584,13 @@ function abrirOS(os){
   $('acParc')&&$('acParc').querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>{S.acParc=+b.dataset.ap;abrirOS(os);});
   $('acOk')&&($('acOk').onclick=()=>{const v=acV();if(!(v>0))return;const pc=S.acertoMeio==='Crédito'?(S.acParc||1):1;porPin('Quem recebeu '+brl(v)+'?',p=>{
     r.pags.push({meio:S.acertoMeio,valor:v,parc:pc,t:Date.now(),por:p[0]});
+    if(r.semPag){r.semPag=false;r.perdida=false;r.semPagPagoEm=Date.now();r.data=Date.now();ev('Cliente pagou · venda concluída, ficha do laboratório liberada',p);}
     ev('Recebido '+brl(v)+' no '+(S.acertoMeio==='Crédito'?'crédito em '+pc+'x':S.acertoMeio)+(saldoDe(r)>0.004?' · falta '+brl(saldoDe(r)):' · saldo quitado'),p);
     S.acVal='';S.acParc=1;grava();abrirOS(os);});});
   $('nfOk')&&($('nfOk').onclick=()=>porPin('Quem emitiu a nota?',p=>{r.nf=true;ev('Nota fiscal emitida',p);abrirOS(os);}));
   $('fImp')&&($('fImp').onclick=()=>imprimirFicha(os));
   $('fVia')&&($('fVia').onclick=()=>imprimirVia(os));
+  $('spZap')&&($('spZap').onclick=()=>semPagZap(r));
   ligaEditor(r);
 }
 
@@ -3628,7 +3654,7 @@ function fichaDocHTML(fichas){
 .half{height:136mm;padding:4mm 6mm;overflow:hidden}
 .cut{border-top:1px dashed #888;text-align:center;font:9px Arial,sans-serif;color:#888;height:5mm;line-height:5mm;margin:0}
 ${FICHA_CSS}</style></head><body>${pags.join('')}</body></html>`;}
-function imprimirFicha(os,so){
+function imprimirFicha(os,so){if(semPagBloqueia(os,'a ficha do laboratório'))return;
   const r=S.regs.find(x=>x.os===os);if(!r||!fichasDe(r).length)return;
   const emA=so?fichasDe(r).filter(f=>f.sub===so):fichasDe(r).filter(f=>assAberta(f)&&f.st===0),lista=emA.length?emA:fichasDe(r);
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado;
@@ -3747,14 +3773,14 @@ function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=
   obj(5,()=>add('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream'));
   const xref=tam;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
   add('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');return new Blob(partes,{type:'application/pdf'});}
-function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
+function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;if(semPagBloqueia(os,'a via do cliente'))return;
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado,ops=[];
   if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Bematech MP-4200 TH</b><small>Via do cliente, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(!ios)ops.push({html:'<div class="av">🖨</div><div><b>Térmica ligada neste computador</b><small>Escolha MP-4200 TH · papel Print width 80mm</small></div>',on:async()=>{fechaSheet();registraImpressao(r,'via','térmica deste computador');try{imprimirTermicaAqui(await viaTermica(r,8),r.os);}catch(e){console.error(e);}}});
   ops.push({html:'<div class="av">📄</div><div><b>Folha A4</b><small>Via do pedido e cartões com QR</small></div>',on:()=>{fechaSheet();registraImpressao(r,'via','folha A4');imprimirViaA4(os);}});
   folha('Via do cliente '+r.os,'Onde imprimir?',ops);}
-async function imprimirViaA4(os){const r=S.regs.find(x=>x.os===os);if(!r)return;
+async function imprimirViaA4(os){const r=S.regs.find(x=>x.os===os);if(!r)return;if(semPagBloqueia(os,'a via do cliente'))return;
   let cv;try{cv=await viaCanvas(r);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const url=cv.toDataURL('image/jpeg',0.92);
   const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Via do cliente ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${(cv.height/cv.width*210).toFixed(1)}mm}</style></head><body><img src="${url}" alt="Via do cliente ${r.os}"></body></html>`;
@@ -4048,7 +4074,7 @@ function barras(lista,cor){const max=Math.max(1,...lista.map(x=>x.v));const tot=
   return `<div class="hb">${lista.map(x=>`<div class="hbr" title="${x.n}: ${brl(x.v)} (${Math.round(x.v/tot*100)}%)"><span class="n">${x.n}</span><span class="t"><i style="width:${x.v/max*100}%;background:${cor}"></i></span><span class="v">${brl(x.v)} <em>${Math.round(x.v/tot*100)}%</em></span></div>`).join('')}</div>`;}
 function dashboard(){
   const hoje=new Date(),mes=hoje.getMonth(),ano=hoje.getFullYear();
-  const R=S.regs.filter(r=>{const d=new Date(r.data);return d.getMonth()===mes&&d.getFullYear()===ano;});
+  const R=S.regs.filter(r=>{if(r.semPag)return false;const d=new Date(r.data);return d.getMonth()===mes&&d.getFullYear()===ano;});
   const n=R.length,bruto=R.reduce((s,r)=>s+r.bruto,0),desc=R.reduce((s,r)=>s+r.desc,0),promo=R.reduce((s,r)=>s+r.promo,0),liq=R.reduce((s,r)=>s+r.total,0);
   const receb=R.reduce((s,r)=>s+pagoDe(r),0),aRec=R.reduce((s,r)=>s+Math.max(0,saldoDe(r)),0);
   const dias=hoje.getDate(),porDia=Array.from({length:dias},(_,i)=>R.filter(r=>new Date(r.data).getDate()===i+1).reduce((s,r)=>s+r.total,0));
@@ -4078,7 +4104,7 @@ function osAtrasadas(){
 }
 function aoVivo(){return corridaHTML(true)+aoVivoBase();}
 function aoVivoBase(){
-  const hoje=new Date();hoje.setHours(0,0,0,0);const H=S.regs.filter(r=>r.data>=hoje.getTime());
+  const hoje=new Date();hoje.setHours(0,0,0,0);const H=S.regs.filter(r=>r.data>=hoje.getTime()&&!r.semPag);
   const fat=H.reduce((t,r)=>t+r.total,0),rec=H.reduce((t,r)=>t+pagoDe(r),0),A=atendimentos(),vez=vezDe();
   const tile=(k,v,sub)=>`<div class="tile"><span>${k}</span><b>${v}</b>${sub?`<em>${sub}</em>`:''}</div>`;
   const equipe=S.fila.map(id=>{const e=pessoa(id),st=situacao(id),C=clientesDe(id),vh=H.filter(r=>r.dona===id);
@@ -5810,6 +5836,7 @@ function processaQR(raw){const p=S.leitor||S.sess||(typeof opAtual==='function'&
   const assOp=assAberta(f)?[]:[{html:'<div class="av ass">🛠</div><div><b>Abrir assistência</b><small>'+f.sub+' · veio com problema ou o cliente voltou</small></div>',on:()=>abrirAssist(r,f,p)}];
   const de=r.dona!==p[0]?' · venda de '+pessoa(r.dona)[1]:'';const lg=t=>{(f.log=f.log||[]).push([Date.now(),t,p[0]]);ev2(r,f.sub+': '+t+' por '+p[1]+de);};
   const fim=(tit,msg)=>{sinc(r);grava();atualizaPend();if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);if(!$('s-os').hidden)renderOS();folha(tit,msg,[...mais,abre]);};
+  if(f.st===0&&r.semPag){semPagBloqueia(r.os,'o envio ao laboratório');return;}
   if(f.st===0){const fl=faltasFicha(f);if(fl.length){folha('Não pode ir ao laboratório',f.sub+': falta '+fl.join(', ')+'. Complete na OS e bipe de novo.',[abre,...mais]);return;}
     folha('Enviar ao laboratório?',`${f.sub} · ${f.cliente||''}${f.produto?' · '+f.produto:''}${de}. Confira se é este envelope.`,[
       {html:'<div class="av lab">✓</div><div><b>Confirmar envio de '+f.sub+'</b><small>Registra como enviado por '+p[1]+'</small></div>',on:()=>{
