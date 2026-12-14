@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-14 18:40';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-14 19:01';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4139,6 +4139,13 @@ document.addEventListener('click',async e=>{
 /* ================= RECEITA LIDA POR IA ================= */
 let iaSample=null;
 (async()=>{try{if(window.claude&&claude.use){iaSample=await claude.use('sample');}}catch(_){}})();
+/* no app instalado (sem o Claude) a leitura da receita roda pelo servidor da NAVE: função ia-receita */
+const iaRxServidor={json:async(_p,o)=>{const blob=o&&o.images&&o.images[0];if(!blob)throw new Error('sem foto');
+  const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result));fr.onerror=no;fr.readAsDataURL(blob);});
+  const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
+  const r=await fetch(api.url+'/functions/v1/ia-receita',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},body:JSON.stringify({imagem:b64,tipo:blob.type||'image/jpeg'})});
+  const d=await r.json().catch(()=>null);if(!r.ok||!d||d.erro)throw Object.assign(new Error((d&&(d.msg||d.erro))||('erro '+r.status)),{code:r.status===429?'rate_limited':(d&&d.erro)||'erro'});return d;}};
+const iaRx=()=>iaSample||(window.NaveNuvem&&NaveNuvem.token&&NaveNuvem.chaveApi?iaRxServidor:null);
 const PROMPT_RX=`Você lê receitas de óculos brasileiras (de oftalmologista ou optometrista) a partir de uma foto.
 Extraia os valores e responda SOMENTE com JSON, sem texto fora dele, neste formato:
 {"legivel":true,"nome":"nome completo do paciente ou null","OD":{"esf":-1.5,"cil":-0.5,"eixo":180},"OE":{"esf":-1.25,"cil":null,"eixo":null},"adicao":2.0,"dnp":{"OD":31.5,"OE":32},"aviso":"texto curto ou vazio"}
@@ -4170,11 +4177,11 @@ function preencheRx(i,j){
 }
 document.addEventListener('input',e=>{if(e.target.classList?.contains('ia'))e.target.classList.remove('ia');});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-iarx]');if(!b)return;const i=+b.dataset.iarx,msg=$('iamsg'+i);
-  if(!iaSample){msg.hidden=false;msg.className='iamsg';msg.innerHTML='A leitura por IA funciona no link de teste aberto no Claude. No app final ela roda pelo servidor da NAVE: a funcionária tira a foto e os campos se preenchem do mesmo jeito.';return;}
+  if(!iaRx()){msg.hidden=false;msg.className='iamsg warn';msg.innerHTML='Sem conexão com a NAVE para ler a receita. Confira a internet ou digite a receita.';return;}
   const f=await pegaFoto(null);if(!f)return;
   msg.hidden=false;msg.className='iamsg lendo';msg.innerHTML='<i></i> Lendo a receita…';b.disabled=true;
   try{const {blob}=await encolheFoto(f,1600,.85);
-    const j=await iaSample.json(PROMPT_RX,{images:[blob],modelTier:'default'});
+    const j=await iaRx().json(PROMPT_RX,{images:[blob],modelTier:'default'});
     if(!j||j.legivel===false){msg.className='iamsg warn';msg.textContent='Não consegui ler uma receita nessa foto. Tente de novo com a receita reta, bem iluminada e sem reflexo.'+(j&&j.aviso?' ('+j.aviso+')':'');return;}
     preencheRx(i,j);try{const {url}=await encolheFoto(f,1000,.7);(S.recFotos=S.recFotos||[]).push(url);}catch(_){}
     msg.className='iamsg ok';msg.innerHTML=`✨ Receita lida pela IA. <b>Confira os campos em azul</b> com a receita antes de seguir.${j._transp?' O cilíndrico estava positivo e foi transposto para negativo.':''}${j.aviso?' Atenção: '+String(j.aviso).replace(/</g,'&lt;'):''} <button class="chip" type="button" data-iaok="${i}">Conferido</button>`;
@@ -4350,10 +4357,10 @@ function preencheEd(k,j){
     const dn=j.dnp&&j.dnp[o],id=`ed${k}-dnp${o==='OD'?'Od':'Oe'}`;if(dn&&$(id)&&!$(id).value)put(id,(+dn).toFixed(1).replace('.',','));});
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-iaed]');if(!b)return;const k=+b.dataset.iaed,msg=$('iamsgEd'+k);
-  if(!iaSample){msg.hidden=false;msg.className='iamsg';msg.innerHTML='A leitura por IA funciona no link de teste aberto no Claude. No app final ela roda pelo servidor da NAVE.';return;}
+  if(!iaRx()){msg.hidden=false;msg.className='iamsg warn';msg.innerHTML='Sem conexão com a NAVE para ler a receita. Confira a internet ou digite a receita.';return;}
   const f=await pegaFoto(null);if(!f)return;
   msg.hidden=false;msg.className='iamsg lendo';msg.innerHTML='<i></i> Lendo a receita…';b.disabled=true;
-  try{const {blob}=await encolheFoto(f,1600,.85);const j=await iaSample.json(PROMPT_RX,{images:[blob],modelTier:'default'});
+  try{const {blob}=await encolheFoto(f,1600,.85);const j=await iaRx().json(PROMPT_RX,{images:[blob],modelTier:'default'});
     if(!j||j.legivel===false){msg.className='iamsg warn';msg.textContent='Não consegui ler uma receita nessa foto. Tente de novo com a receita reta e bem iluminada.'+(j&&j.aviso?' ('+j.aviso+')':'');return;}
     preencheEd(k,j);try{const {url}=await encolheFoto(f,1000,.7);const r=S.regs.find(x=>x.os===S.osAberta);if(r){(r.recFotos=r.recFotos||[]).push(url);grava();}}catch(_){}msg.className='iamsg ok';msg.innerHTML=`✨ Receita lida pela IA. <b>Confira os campos em azul</b> e toque em "Salvar na ficha".${j._transp?' O cilíndrico estava positivo e foi transposto.':''}${j.aviso?' Atenção: '+String(j.aviso).replace(/</g,'&lt;'):''}`;
   }catch(err){msg.className='iamsg warn';msg.textContent=err&&err.code==='rate_limited'?'Muitas leituras seguidas. Espere um pouco.':'Não deu para ler agora. Tente de novo ou digite a receita.';}
