@@ -3221,8 +3221,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target;if(!t)r
   document.querySelectorAll('.corrida').forEach(c=>{const g=c.classList.contains('grande');c.outerHTML=corridaHTML(g);});});
 setInterval(()=>{if(!document.hidden&&$('pendBox'))atualizaPend();},60000);
 /* Início: botão "Ranking" (Synnuhê, 14/12/2026) — abre a tela do ranking com as abas Hoje · Semana · Mês */
-function rankBotao(){const D=corridaDados('dia'),l=D.P[0]&&D.P[0].tot>0?D.P[0]:null,eu=S.sess&&D.P.find(p=>p.id===S.sess[0]);
-  return `<button type="button" class="rankbt" id="rankBt"><span class="rk1">🏁 Ranking</span><span class="rk2">${l?'👑 '+esc(l.nome)+' na frente hoje':'Ninguém vendeu ainda hoje'}${eu&&eu.tot>0?' · você: '+eu.pos+'º':''}</span><span class="rk3">›</span></button>`;}
+function rankBotao(){return `<button type="button" class="rankbt" id="rankBt"><span class="rk1">🏁 Ranking de vendas</span><span class="rk2"></span><span class="rk3">›</span></button>`;}
 function abreRanking(){let o=$('rankTela');if(!o){o=document.createElement('div');o.id='rankTela';document.body.appendChild(o);}
   o.innerHTML=`<div class="rkhd"><button type="button" id="rankFecha" aria-label="Voltar">‹</button><b>Ranking de vendas</b></div><div class="rkcorpo">${corridaHTML(true)}</div>`;o.hidden=false;
   $('rankFecha').onclick=()=>{o.hidden=true;};}
