@@ -5740,7 +5740,7 @@ function parHTML(r,f){const L=f.log||[],ult=L[L.length-1],fl=faltasFicha(f);
 function quem(tit,cb,reusar){if(S.sess){cb(S.sess);return;}if(reusar&&S.leitor&&Date.now()-S.leitorT<3e5){S.leitorT=Date.now();cb(S.leitor);return;}S.leitor=null;
   if(opAtual()){const o=opAtual();cb(o);return;}
   escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado quem fez.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN',p=>{S.leitor=p;S.leitorT=Date.now();cb(p);}));}
-function lerQR(continua){quem('Quem está bipando?',p=>{
+function lerQR(continua){quem('Quem está bipando?',p=>{S.leitor=p;S.leitorT=Date.now();
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'lerqr'}));return;}
   $('qrIn').value='';$('qrQuem').textContent='Bipando como '+p[1];$('qrFoto').hidden=false;$('qrBox').hidden=false;camStart();},continua);}
 /* leitura do QR pela câmera do iPhone/iPad no Safari (no app Expo quem lê é o próprio app) */
@@ -5777,7 +5777,9 @@ async function qrDaFoto(fl){const bm=await createImageBitmap(fl);
   const r=jsQR(x.getImageData(0,0,w,h).data,w,h);return r?r.data:null;}
 document.addEventListener('click',e=>{if(e.target.closest('[data-lerqr]'))lerQR();});
 window.naveQR=code=>processaQR(code);
-function processaQR(raw){const p=S.leitor;if(!p){lerQR();return;}S.leitorT=Date.now();
+/* 14/12/2026: com a sessão do aparelho (PIN na entrada) o S.leitor ficava vazio → o app reabria a câmera sem parar ("travava").
+   Agora vale quem bipou, ou quem está com o aparelho. */
+function processaQR(raw){const p=S.leitor||S.sess||(typeof opAtual==='function'&&opAtual())||null;if(!p){lerQR();return;}S.leitor=p;S.leitorT=Date.now();
   const code=String(raw||'').trim().toUpperCase().replace(/^NAVE:/,'').replace(/-A\d+$/,'');let r=null,f=null;
   for(const x of S.regs){const y=(x.fichas||[]).find(z=>(z.sub||'').toUpperCase()===code);if(y){r=x;f=y;break;}}
   const mais=[{html:'<div class="av">📷</div><div><b>Bipar outra ficha</b><small>Continua como '+p[1]+'</small></div>',on:()=>{fechaSheet();lerQR(true);}}];
