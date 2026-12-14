@@ -271,7 +271,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .dchip .dq{font-style:normal;font-size:15px;font-weight:800;color:var(--cyan,#22E5FF);min-width:18px;text-align:center}
 .dchip.on{border-color:var(--cyan2,#3ee0ff);background:rgba(62,224,255,.10);box-shadow:0 0 0 1px rgba(62,224,255,.35),0 0 18px rgba(62,224,255,.18)}.dchip.on b{color:var(--cyan2,#3ee0ff)}
 .dot.v{background:#E2263C;box-shadow:0 0 10px #E2263C}.dot.am{background:#F5C518;box-shadow:0 0 10px #F5C518}.dot.az{background:#2F7BFF;box-shadow:0 0 10px #2F7BFF}.dot.ro{background:#FF6FB5;box-shadow:0 0 10px #FF6FB5}
-.dchip[data-soatac]{display:none}body.canal-atac .dchip[data-soatac]{display:flex}.dchip small.esp{color:#FFD86B;font-weight:800}.dot.vd{background:#22B45A;box-shadow:0 0 10px #22B45A}.dot.pr{background:#C9CED6;box-shadow:0 0 10px #C9CED6}.dot.la{background:#FF8A1F;box-shadow:0 0 10px #FF8A1F}.dot.ma{background:#7A4A2A;box-shadow:0 0 10px #A0683F}.dot.clip{border-radius:4px;background:linear-gradient(135deg,#1b1f2a 50%,#5b6b85 50%);box-shadow:0 0 10px rgba(120,150,200,.5)}.dot.p{background:#05070C;box-shadow:0 0 10px rgba(255,255,255,.35)}
+.bolok{background:#E3F6EC;color:#16794A;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:800}.bolno{background:rgba(140,150,170,.18);color:#8A93A6;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}.chip.travado{opacity:.55}.atcard{border-color:#8B5CFF!important}.atbox{display:grid;gap:10px;border:1.5px solid #8B5CFF;border-radius:18px;padding:14px;background:rgba(139,92,255,.06)}.atbox>b{font-size:17px}.atbox .chips{margin:0}.attab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.attab label{display:grid;gap:4px;font-size:12px;font-weight:700}.attab .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px}.dchip[data-soatac]{display:none}body.canal-atac .dchip[data-soatac]{display:flex}.dchip small.esp{color:#FFD86B;font-weight:800}.dot.vd{background:#22B45A;box-shadow:0 0 10px #22B45A}.dot.pr{background:#C9CED6;box-shadow:0 0 10px #C9CED6}.dot.la{background:#FF8A1F;box-shadow:0 0 10px #FF8A1F}.dot.ma{background:#7A4A2A;box-shadow:0 0 10px #A0683F}.dot.clip{border-radius:4px;background:linear-gradient(135deg,#1b1f2a 50%,#5b6b85 50%);box-shadow:0 0 10px rgba(120,150,200,.5)}.dot.p{background:#05070C;box-shadow:0 0 10px rgba(255,255,255,.35)}
 .pgl{display:grid;gap:8px}
 .pgi{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;border:1px solid rgba(61,255,154,.45);background:rgba(61,255,154,.06);font-variant-numeric:tabular-nums}
 .pgi b{margin-left:auto;font-family:var(--display)}.pgi button{background:none;border:0;color:var(--muted);font-size:18px;padding:4px 6px}
@@ -1112,6 +1112,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
         <button class="chip" type="button" data-pg="Crédito">Cartão de crédito</button>
         <button class="chip" type="button" data-pg="Débito">Cartão de débito</button>
         <button class="chip" type="button" data-pg="Dinheiro">Dinheiro</button>
+        <button class="chip" type="button" data-pg="Boleto" hidden>Boleto</button>
       </div>
       <div class="f"><label for="pgValor">Valor</label><input class="in" id="pgValor" inputmode="numeric" placeholder="0,00" style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums"><p class="note warn" id="pgMsg" style="margin:0"></p></div>
       <div id="w-parc" hidden><div class="lbl" style="margin-bottom:6px">Parcelas no crédito</div><div class="chips" id="parc"></div></div>
@@ -1343,10 +1344,10 @@ $('pinBack').onclick=()=>show('fila');
 // snapshot de toda a venda (campos + estado) para salvar e retomar exatamente onde parou
 function snap(){const inputs={};document.querySelectorAll('#s-venda input').forEach(i=>{if(i.id)inputs[i.id]={v:i.value,d:i.disabled}});
   return {inputs,os:S.os,dona:S.dona,canal:S.canal,cats:[...S.cats],promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,desc:L.desc??null})),
-    armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},autoP:{...S.autoP},ssCli:S.ssCli||null,pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
+    armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},autoP:{...S.autoP},ssCli:S.ssCli||null,atacCli:S.atacCli||null,pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
 function restore(x,operador){
   S.os=x.os;S.dona=x.dona;S.pessoa=operador;S.canal=x.canal;S.cats=new Set(x.cats);S.promo=x.promo;
-  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.autoP=x.autoP;S.ssCli=x.ssCli||null;S.ssNao=null;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
+  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.autoP=x.autoP;S.ssCli=x.ssCli||null;S.atacCli=x.atacCli||null;S.atacForm=null;S.ssNao=null;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{const v=x.inputs[i.id];i.value=v?v.v:'';i.disabled=v?v.d:false});
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.toggle('on',S.cats.has(b.dataset.cat)));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal===S.canal));
@@ -1467,7 +1468,7 @@ function novaVenda(e){
   {const nr=window.NaveNuvem?NaveNuvem.proximaOSReservada(e[3]):null; /* número único vindo do banco; sem reserva usa a sequência do aparelho */
    S.seq[e[0]]=nr?Math.max(nr,S.seq[e[0]]||0):(S.seq[e[0]]||0)+1;S.os='OS'+e[3]+String(nr||S.seq[e[0]]).padStart(4,'0');}
   // venda limpa
-  S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.ssCli=null;S.ssNao=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
+  S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.ssCli=null;S.ssNao=null;S.atacCli=null;S.atacForm=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
   $('ssCli').hidden=true;$('ssCli').innerHTML='';
   $('solInfo').innerHTML='';SS.solOk='';
@@ -1488,17 +1489,22 @@ const DOTS={azul:{nome:'Bolinha azul',preco:null,cls:'az',soAtac:true},amarela:{
 /* ATACADO (tabela da loja enviada pelo Synnuhê em 12/12/2026): preço próprio por bolinha, não é desconto do varejo.
    Cliente de atacado pode ter preço especial por bolinha, lançado só pela gerência em Gerência › 📦 Atacado
    (nave_config 'atacado_precos', gravado pela função salvar_preco_atacado com o PIN da gerência), achado pelo CNPJ. */
-const ATAC={azul:19.90,amarela:19.90,vermelha:24.90,verde:29.90,prata:35.00,laranja:39.90,preta:55.00,marrom:59.90,rosa:79.90};
+let ATAC={azul:19.90,amarela:19.90,vermelha:24.90,verde:29.90,prata:35.00,laranja:39.90,preta:55.00,marrom:59.90,rosa:79.90};
+const ATAC_K=['azul','amarela','vermelha','verde','prata','laranja','preta','marrom','rosa'];
+/* 14/12/2026: a tabela do atacado agora é editada pela gerência (Gerência › 📦 Atacado, nave_config 'atacado_tabela').
+   O cliente de atacado (S.atacCli, vindo de atac_busca) traz o boleto liberado e os preços especiais dele. */
 let ATAC_ESP={};
 const cnpjVenda=()=>String(($('cpf')||{}).value||'').replace(/\D/g,'');
-function atacEsp(){const c=cnpjVenda();return S.canal==='atacado'&&c.length===14&&ATAC_ESP[c]?ATAC_ESP[c]:null;}
+function atacEsp(){if(S.canal!=='atacado')return null;const a=S.atacCli;if(a&&a.precos&&Object.keys(a.precos).length)return {nome:a.fantasia||a.nome,precos:a.precos};
+  const c=cnpjVenda();return c.length===14&&ATAC_ESP[c]?ATAC_ESP[c]:null;}
 function precoDot(k){const d=DOTS[k];if(!d)return 0;if(S.canal==='atacado'){const e=atacEsp();if(e&&e.precos&&e.precos[k]!=null)return +e.precos[k];if(ATAC[k]!=null)return ATAC[k];}return d.preco==null?0:d.preco;}
 function dotPrecosUI(){const at=S.canal==='atacado',e=atacEsp();document.body.classList.toggle('canal-atac',at);
   document.querySelectorAll('[data-dprc]').forEach(x=>{const k=x.dataset.dprc,esp=e&&e.precos&&e.precos[k]!=null;x.textContent=(esp?'⭐ ':'')+brl(precoDot(k));x.classList.toggle('esp',!!esp);});
   const n=$('atacInfo');if(n){n.hidden=!at;n.innerHTML=at?(e?`⭐ <b>${esc(e.nome||'Cliente')}</b> tem preço especial combinado com a gerência (marcado com ⭐).`:'Preços de <b>atacado</b> (tabela da loja).'):'';}
   [1,2].forEach(i=>{const k=S.dot[i];if(k&&DOTS[k]&&S.armModo[i]==='loja'&&$('armP'+i))$('armP'+i).value=fmtP(precoDot(k));});
   if(Object.values(S.qtd3||{}).some(q=>q>0))carrinho3();}
-async function carregaAtacado(){try{const r=await NaveNuvem.api('GET','nave_config?select=valor&chave=eq.atacado_precos');if(r&&r[0])ATAC_ESP=r[0].valor||{};dotPrecosUI();}catch(e){}}
+async function carregaAtacado(){try{const [r,t]=await Promise.all([NaveNuvem.api('GET','nave_config?select=valor&chave=eq.atacado_precos'),NaveNuvem.api('GET','nave_config?select=valor&chave=eq.atacado_tabela')]);
+  if(r&&r[0])ATAC_ESP=r[0].valor||{};if(t&&t[0]&&t[0].valor&&t[0].valor.precos){ATAC={...ATAC,...t[0].valor.precos};S.atacTab=t[0].valor;}dotPrecosUI();}catch(e){}}
 setTimeout(carregaAtacado,1800);setInterval(()=>{if(!document.hidden)carregaAtacado();},5*60e3);
 // Catálogo de EXEMPLO: troque pela planilha real (código, marca, modelo, cor, preço).
 const FRAMES=[
@@ -1563,11 +1569,11 @@ function destaca(t,q){t=String(t||'');const W=semAc(q).split(/\s+/).filter(w=>w.
   let o='',dentro=false;for(let i=0;i<t.length;i++){if(marc[i]&&!dentro){o+='<mark class="hl">';dentro=true;}if(!marc[i]&&dentro){o+='</mark>';dentro=false;}o+=esc(t[i]);}return o+(dentro?'</mark>':'');}
 function ssNomesHTML(c,q){const f=ssNomeCli(c),r=c.nome&&c.tipo==='PJ'&&c.fantasia&&semAc(c.nome)!==semAc(c.fantasia)?c.nome:'';
   return {tit:destaca(f,q),raz:r?`<span class="razao">Razão social: ${destaca(r,q)}</span>`:''};}
-async function ssCpf(){
+async function ssCpf(){atacPg();
   const box=$('ssCli');if(!box)return;const d=val('cpf').replace(/\D/g,'');
   if(S.ssCli&&S.ssCli.doc!==d&&!(S.ssCli.doc===''&&d===''))S.ssCli=null;
   if(S.ssCli){box.hidden=false;box.innerHTML=`<p class="note" style="color:var(--cyan)">✓ Cadastro antigo ligado · cliente desde ${esc(S.ssCli.desde||'—')} · ${S.ssCli.n||0} ${S.ssCli.n===1?'compra antiga':'compras antigas'}</p>`;return;}
-  if(S.canal==='atacado'&&d.length<11&&window.NaveNuvem){ssAtacado();return;}
+  if(S.canal==='atacado'){atacUI();return;}
   const ok=(d.length===11&&cpfOk(val('cpf')))||(d.length===14&&S.canal==='atacado');
   if(!ok||S.ssNao===d){box.hidden=true;box.innerHTML='';return;}
   if(!SS.cache.has('ss_busca_clientes'+JSON.stringify({q:d}))){box.hidden=false;box.innerHTML='<p class="note">Procurando no cadastro da loja…</p>';}
@@ -1597,6 +1603,65 @@ async function ssAtacado(){
     const d=String(c.doc||'').replace(/\D/g,'');$('nome').value=ssNomeCli(c);if(c.tel)$('tel').value=c.tel;$('cpf').value=c.doc||'';
     if(d)ssLiga(c,d);else S.ssCli={id:c.ss_id,doc:'',nome:ssNomeCli(c),n:c.n_vendas||0,desde:ssAno(c.cadastro)};ssCpf();status();});
 }
+/* ---------- ATACADO: cliente (busca, cadastro novo, atualizar dados) — 14/12/2026 ----------
+   Busca na lista de clientes de atacado (cadastro do SS + cadastros feitos na NAVE: atac_busca).
+   Escolheu → cartão do cliente com boleto liberado/não e preço especial. "Atualizar dados" e "Cadastrar cliente novo"
+   gravam na hora (atac_salvar_cliente). Boleto e preço especial só a gerência muda (Gerência › 📦 Atacado). */
+const docFmt=d=>{d=String(d||'').replace(/\D/g,'');return d.length===14?d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):d.length===11?d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4'):d;};
+function atacUI(){const box=$('ssCli');if(!box)return;box.hidden=false;
+  if(S.atacForm){atacFormHTML(box);return;}
+  const a=S.atacCli;
+  if(a){const esp=a.precos&&Object.keys(a.precos).length;
+    box.innerHTML=`<div class="fcard atcard"><b>${esc(a.fantasia||a.nome)}</b><span class="pr">${a.boleto?'<span class="bolok">Boleto liberado</span>':'<span class="bolno">Sem boleto</span>'}</span>
+      <small style="color:inherit">${a.fantasia&&a.fantasia!==a.nome?esc(a.nome)+'<br>':''}${esc(a.doc?docFmt(a.doc):'sem CPF/CNPJ')} · ${esc(a.tel||'sem telefone')}${a.cidade?' · '+esc(a.cidade):''}</small>
+      <small>${a.n_vendas?a.n_vendas+' compras':'cliente novo'}${a.ultima_venda?' · última em '+ssDia(a.ultima_venda):''}${esp?' · ⭐ preço especial':''}</small></div>
+      <div class="chips"><button class="chip" type="button" id="atEdit">Atualizar dados</button><button class="chip" type="button" id="atTroca">Trocar cliente</button></div>`;
+    $('atEdit').onclick=()=>{S.atacForm={...a};atacUI();};
+    $('atTroca').onclick=()=>{S.atacCli=null;$('nome').value='';$('tel').value='';$('cpf').value='';atacPg();dotPrecosUI();atacUI();status();};
+    return;}
+  if(!$('ssAtq')){box.innerHTML=`<div class="f"><label for="ssAtq">Cliente de atacado</label><input class="in" id="ssAtq" autocomplete="off" placeholder="Nome da ótica, empresa, CPF ou CNPJ"></div><div class="lista" id="ssAtL" style="margin-top:0"><p class="note">Carregando…</p></div>`;
+    $('ssAtq').addEventListener('input',()=>{clearTimeout(SS.atT);SS.atT=setTimeout(atacLista,220);});
+    const d=val('cpf').replace(/\D/g,'');if(d.length>=11)$('ssAtq').value=val('cpf');}
+  atacLista();}
+async function atacLista(){const q=val('ssAtq').trim();const L=await ssRpc('atac_busca',{q});
+  if(S.canal!=='atacado'||S.atacCli||S.atacForm||!$('ssAtL')||val('ssAtq').trim()!==q)return;
+  if(L==null){$('ssAtL').innerHTML='<p class="note warn">Sem internet para buscar os clientes de atacado.</p>';return;}
+  $('ssAtL').innerHTML=L.slice(0,q?20:8).map((c,i)=>{const N=ssNomesHTML({...c,tipo:'PJ'},q);return `<button class="osrow" type="button" data-ati="${i}" style="--ec:${c.boleto?'#2E9E6B':'#8B5CFF'}"><div><b>${N.tit}</b>${N.raz}<small>${esc(c.doc?docFmt(c.doc):'sem CPF/CNPJ')}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}</small></div><span class="r">${c.boleto?'<span class="bolok">boleto</span>':''}</span></button>`;}).join('')
+    +(L.length?'':`<p class="note">${q?'Nenhum cliente de atacado com isso.':'Nenhum cliente.'}</p>`)
+    +`<button class="btn alt" type="button" id="atNovo" style="margin-top:4px">+ Cadastrar cliente novo</button>`;
+  $('ssAtL').querySelectorAll('[data-ati]').forEach(b=>b.onclick=()=>atacEscolhe(L[+b.dataset.ati]));
+  $('atNovo').onclick=()=>{const d=q.replace(/\D/g,'');S.atacForm={novo:true,nome:d.length>=11?'':q,doc:d.length>=11?d:''};atacUI();};}
+function atacEscolhe(c){S.atacCli={...c,precos:c.precos||{}};const d=String(c.doc||'').replace(/\D/g,'');
+  $('nome').value=c.fantasia||c.nome||'';if(c.tel)$('tel').value=c.tel;$('cpf').value=c.doc?docFmt(c.doc):'';
+  S.ssCli=c.ss_id?{id:c.ss_id,doc:d,nome:c.fantasia||c.nome,n:c.n_vendas||0,desde:ssAno(c.cadastro)}:null;
+  atacPg();dotPrecosUI();atacUI();status();}
+function atacFormHTML(box){const f=S.atacForm;
+  box.innerHTML=`<div class="atbox"><b>${f.novo?'Cliente novo de atacado':'Atualizar dados'}</b>
+    <div class="f"><label for="atNome">Razão social ou nome</label><input class="in" id="atNome" value="${esc(f.nome||'')}" autocomplete="off"></div>
+    <div class="f"><label for="atFant">Nome fantasia (como a loja chama)</label><input class="in" id="atFant" value="${esc(f.fantasia||'')}" autocomplete="off"></div>
+    <div class="g2"><div class="f"><label for="atDoc">CNPJ ou CPF</label><input class="in" id="atDoc" inputmode="numeric" value="${esc(f.doc?docFmt(f.doc):'')}"></div>
+    <div class="f"><label for="atTel">WhatsApp</label><input class="in" id="atTel" inputmode="tel" value="${esc(f.tel||'')}"></div></div>
+    <div class="g2"><div class="f"><label for="atMail">E-mail (para o boleto)</label><input class="in" id="atMail" inputmode="email" value="${esc(f.email||'')}"></div>
+    <div class="f"><label for="atCid">Cidade</label><input class="in" id="atCid" value="${esc(f.cidade||'')}"></div></div>
+    <p class="note warn" id="atMsg" style="margin:0"></p>
+    <div class="chips"><button class="chip on" type="button" id="atSalva">Salvar${f.novo?' e usar':''}</button><button class="chip" type="button" id="atCanc">Cancelar</button></div></div>`;
+  $('atDoc').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,14);e.target.value=d.length===11||d.length===14?docFmt(d):d;});
+  $('atCanc').onclick=()=>{S.atacForm=null;atacUI();};
+  $('atSalva').onclick=async()=>{const d=val('atDoc').replace(/\D/g,''),n=val('atNome').trim(),m=$('atMsg');
+    if(n.length<2){m.textContent='Escreva o nome do cliente.';$('atNome').focus();return;}
+    if(d&&d.length!==11&&d.length!==14){m.textContent='CNPJ tem 14 números e CPF tem 11.';$('atDoc').focus();return;}
+    if(!d&&!f.chave&&!f.ss_id){m.textContent='Coloque o CNPJ ou o CPF.';$('atDoc').focus();return;}
+    const p={chave:f.chave||'',ss_id:f.ss_id||'',doc:d?docFmt(d):'',nome:n,fantasia:val('atFant').trim(),tel:val('atTel').trim(),email:val('atMail').trim(),cidade:val('atCid').trim()};
+    $('atSalva').disabled=true;m.textContent='Salvando…';
+    try{const r=await NaveNuvem.api('POST','rpc/atac_salvar_cliente',{p,p_quem:(S.pessoa||S.dona||['?'])[0]});
+      if(!String(r).startsWith('ok')){m.textContent=r==='doc'?'Confira o CNPJ/CPF.':'Não salvou. Tente de novo.';$('atSalva').disabled=false;return;}
+      SS.cache.clear();const ch=String(r).slice(3);
+      atacEscolhe({...(f.novo?{n_vendas:0,boleto:false,precos:{}}:f),...p,ss_id:f.ss_id||null,doc:p.doc||f.doc||'',chave:ch,fonte:'nave'});S.atacForm=null;atacUI();
+    }catch(e){m.textContent='Sem internet. Tente de novo.';$('atSalva').disabled=false;}};}
+/* boleto só aparece no atacado e só funciona para cliente liberado pela gerência */
+function atacPg(){const b=document.querySelector('[data-pg="Boleto"]');if(!b)return;const at=S.canal==='atacado';b.hidden=!at;
+  const ok=at&&S.atacCli&&S.atacCli.boleto;b.classList.toggle('travado',!ok);b.textContent=ok?'Boleto':'Boleto 🔒';
+  if(!ok&&S.pgMeio==='Boleto'){S.pgMeio='Pix';document.querySelectorAll('[data-pg]').forEach(x=>x.classList.toggle('on',x.dataset.pg==='Pix'));}}
 /* Óculos de sol: busca no catálogo da loja ao digitar código ou modelo */
 function solBusca(){
   const raw=val('solDesc').trim(),box=$('solInfo');clearTimeout(SS.solT);
@@ -2204,11 +2269,11 @@ $('tel').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').s
 $('cpf').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,S.canal==='atacado'?14:11);e.target.value=d.length<=11?d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'):d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/,'$1.$2.$3/$4-$5');ssQuente();ssCpf();});
 function cpfOk(v){const d=(v||'').replace(/\D/g,'');if(!d)return true;if(d.length===14)return S.canal==='atacado';if(d.length!==11||/^(\d)\1+$/.test(d))return false;
   const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);const r=s*10%11;return r===10?0:r;};return dv(9)===+d[9]&&dv(10)===+d[10];}
-document.querySelectorAll('[data-canal]').forEach(b=>b.onclick=()=>{S.canal=b.dataset.canal;if(S.canal==='varejo'&&$('cpf').value.replace(/\D/g,'').length>11){$('cpf').value='';}document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x===b));dotPrecosUI();render();ssCpf();});
+document.querySelectorAll('[data-canal]').forEach(b=>b.onclick=()=>{S.canal=b.dataset.canal;if(S.canal==='varejo'&&$('cpf').value.replace(/\D/g,'').length>11){$('cpf').value='';}document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x===b));S.atacCli=null;S.atacForm=null;if($('ssCli'))$('ssCli').innerHTML='';atacPg();dotPrecosUI();render();ssCpf();});
 $('cpf').addEventListener('input',()=>{clearTimeout(S.dpT);S.dpT=setTimeout(dotPrecosUI,250);});
 document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const c=b.dataset.cat;S.cats.has(c)?S.cats.delete(c):S.cats.add(c);b.classList.toggle('on',S.cats.has(c));render();
   if(S.cats.has(c))setTimeout(()=>ir(c==='grau'?'arm1':c,true),60);});
-document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{S.pgMeio=b.dataset.pg;document.querySelectorAll('[data-pg]').forEach(x=>x.classList.toggle('on',x===b));status();});
+document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(b.dataset.pg==='Boleto'&&!(S.atacCli&&S.atacCli.boleto)){$('pgMsg').textContent=S.atacCli?'Boleto não liberado para este cliente. Só a gerência libera.':'Escolha o cliente de atacado primeiro. Boleto só para cliente liberado pela gerência.';return;}$('pgMsg').textContent='';S.pgMeio=b.dataset.pg;document.querySelectorAll('[data-pg]').forEach(x=>x.classList.toggle('on',x===b));status();});
 $('parc').innerHTML=Array.from({length:12},(_,k)=>`<button class="chip" type="button" data-parc="${k+1}">${k+1}x</button>`).join('');
 $('parc').onclick=e=>{const b=e.target.closest('[data-parc]');if(!b)return;S.parc=+b.dataset.parc;status();};
 $('pgAdd').onclick=()=>{const {saldo}=totais();const v=Math.round(Math.min(pv('pgValor')||saldo,saldo)*100)/100;if(!(v>0))return;
@@ -2232,7 +2297,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-arm]');if(
 $('copiaRx').onclick=()=>{['OD','OE'].forEach(o=>['esf','cil','eixo','add'].forEach(c=>{$(`rx2-${o}-${c}`).value=val(`rx1-${o}-${c}`);
   if(c==='esf'){const a=`rx1-${o}-esf`,b=`rx2-${o}-esf`;S.sinal[b]=S.sinal[a]||'-';const bt=document.querySelector(`[data-sg="${b}"]`);bt.textContent=S.sinal[b]==='-'?'−':'+';bt.classList.toggle('pos',S.sinal[b]==='+');}}));status();};
 $('copiaMed').onclick=()=>{['dnpOd','dnpOe','pertoOd','pertoOe','altOd','altOe','h','v','dv','curv','panto','d','p'].forEach(k=>$(`m2-${k}`).value=val(`m1-${k}`));status();};
-$('fim').onclick=()=>{const {saldo}=totais();S.feito=true;registraVenda();loga(S.dona[0],`concluiu a venda de ${val('nome')||'cliente'} · ${brl(totais().tot)}`+(S.dona[0]!==S.pessoa[0]?' (finalizada por '+S.pessoa[1]+')':''),'var(--green)');const ajuda=S.dona[0]!==S.pessoa[0];const r0=S.regs[0]||{sub:[],avulsos:[]};
+$('fim').onclick=()=>{const {saldo}=totais();if(S.canal==='atacado'&&!S.atacCli&&val('nome').trim().length>=2){const d=val('cpf').replace(/\D/g,'');if(d.length===11||d.length===14)NaveNuvem.api('POST','rpc/atac_salvar_cliente',{p:{doc:docFmt(d),nome:val('nome').trim(),tel:val('tel').trim()},p_quem:(S.pessoa||S.dona)[0]}).catch(()=>{});}S.feito=true;registraVenda();loga(S.dona[0],`concluiu a venda de ${val('nome')||'cliente'} · ${brl(totais().tot)}`+(S.dona[0]!==S.pessoa[0]?' (finalizada por '+S.pessoa[1]+')':''),'var(--green)');const ajuda=S.dona[0]!==S.pessoa[0];const r0=S.regs[0]||{sub:[],avulsos:[]};
   const pg=S.pags.map(p=>`${p.meio}${p.meio==='Crédito'?' '+p.parc+'x':''} ${brl(p.valor)}`).join(' + ')||'sem entrada';
   $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>${(()=>{const pv=viaPrevisao(r0);return pv?`<div class="pvbox">📅 Previsão de entrega: <b>${fmtPv(pv)}</b><small>conta só dias úteis (sem sábado, domingo e feriado) + ${cfgPrazo().montagem||0} de montagem</small></div>`:'';})()}Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
     ${faltasOS(r0).length?`<div class="faltabox"><b>⚠ Faltam dados para o laboratório</b>${faltasOS(r0).map(x=>`<div><span>${x.sub}</span><em>${x.itens.join(' · ')}</em></div>`).join('')}<button type="button" class="chip on" id="feitoCompletar">Completar agora</button></div>`:''}
@@ -2838,7 +2903,7 @@ function registraVenda(){setTimeout(grava,0);
     o.fichas.forEach((f,i)=>{f.sub=S.os+o.fab+cods[i];f.os=S.os;sub.push(f.sub);});});
   const fichasTodas=lista.flatMap(o=>o.fichas);
   const AV=planoCodigos().av;const avulsos=Object.entries(AV).map(([k,c])=>({cod:c,tipo:{sol:'Óculos de sol',armacoes:'Armação avulsa',acessorios:'Acessórios'}[k]}));
-  S.regs.unshift({os:S.os,sub,avulsos,cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf'),ss:S.ssCli?S.ssCli.id:null},dona:S.dona[0],fin:S.pessoa[0],comissao:!ehGer(S.dona[0]),data:Date.now(),canal:S.canal||'varejo',
+  S.regs.unshift({os:S.os,sub,avulsos,cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf'),ss:S.ssCli?S.ssCli.id:null,atac:S.canal==='atacado'&&S.atacCli?S.atacCli.chave:undefined},dona:S.dona[0],fin:S.pessoa[0],comissao:!ehGer(S.dona[0]),data:Date.now(),canal:S.canal||'varejo',
     itens:(R.L||[]).filter(([k,v,t])=>v!==0||t==='h'||/^Armação/.test(String(k))).map(x=>{const y=[...x],k=String(y[0]),dsc={'Óculos de sol':val('solDesc'),'Armação avulsa':val('arm3'),'Acessórios':val('acDesc')}[k.replace(/<[^>]+>.*$/,'').trim()];if(dsc&&!y[2])y[0]=k.replace(/^([^<]+?)\s*(?=<|$)/,'$1 · '+esc(dsc));return y;}),bruto:R.bruto||0,desc:R.desc||0,promo:R.promo||0,total:R.tot||0,pags:S.pags.map(p=>({...p})),
     v:2,etapa:fichasTodas.length?0:4,fab:(lista[0]||{}).fab||null,dobro:lista.some(o=>o.dobro),grau:fichasTodas.length>0,rx:rxTxt,med,
     lente:S.lens[0].sel?`${S.lens[0].sel.produto} · ${S.lens[0].sel.material} · ${S.lens[0].sel.tratamento}${S.lens[0].sel.cod?' · cód. '+S.lens[0].sel.cod:''}`:'',
@@ -2926,6 +2991,51 @@ function ligaMetas(){document.querySelectorAll('[data-metasalva]').forEach(b=>b.
     NaveNuvem.api('POST','rpc/salvar_meta',{p_mes:mesChave(),p_valor:v,p_por:ger[0],p_pin:pin,p_quem:q}).then(async r=>{
       if(r==='ok'){await carregaMetas();fechaSheet();renderMais();}else{$('shTit').textContent=r==='pin'?'PIN incorreto':'Não salvou';$('shMsg').textContent=r==='pin'?'Tente de novo.':'Confira o valor e tente de novo.';}})
     .catch(()=>{$('shTit').textContent='Sem internet';$('shMsg').textContent='Para salvar a meta o aparelho precisa estar conectado.';});});});}
+/* Gerência › 📦 Atacado (14/12/2026): tabela de preços das bolinhas no atacado + por cliente: boleto liberado e preço especial.
+   Tudo gravado no servidor com o PIN da gerência (salvar_tabela_atacado / atac_ger_cliente). */
+const fmtN=v=>v==null||v===''?'':(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const lerN=t=>{t=String(t||'').trim();if(!t)return null;const v=parseFloat(t.replace(/\./g,'').replace(',','.'));return v>0?Math.round(v*100)/100:NaN;};
+function telaAtac(){const t=S.atacTab||{};
+  return `<div class="sec" style="margin:0"><header><h2>📦 Tabela do atacado</h2></header>
+    <p class="note">Preço de cada bolinha para cliente de atacado.${t.por?` Última mudança por ${esc(nomeEq(t.por)||t.por)}${t.em?' em '+ssDia(t.em):''}.`:''}</p>
+    <div class="attab">${ATAC_K.map(k=>`<label><span><i class="dot ${DOTS[k].cls}"></i>${esc(DOTS[k].nome.replace(/^Bolinha /,''))}</span><input class="in" id="atb_${k}" inputmode="decimal" value="${fmtN(ATAC[k])}" style="text-align:right"></label>`).join('')}</div>
+    <button class="btn" type="button" id="atbSalva" style="margin-top:12px">Salvar tabela</button></div>
+  <div class="sec" style="margin:14px 0 0"><header><h2>Clientes de atacado</h2></header>
+    <p class="note">Toque no cliente para liberar o boleto ou combinar um preço especial. Só liberados podem pagar com boleto.</p>
+    <div class="f"><input class="in" id="atgQ" autocomplete="off" placeholder="Buscar ótica, empresa, CPF ou CNPJ"></div>
+    <div class="chips"><button class="chip${S.atgSo?'':' on'}" type="button" data-atgso="">Todos</button><button class="chip${S.atgSo?' on':''}" type="button" data-atgso="1">Só com boleto liberado</button></div>
+    <div class="lista" id="atgL"><p class="note">Carregando…</p></div><div id="atgEd"></div></div>`;}
+function atacPin(tit,msg,fn){const ger=S.sess&&ehGer(S.sess[0])?S.sess:S.ger;
+  trocaPinPasso(ger,tit,msg,pin=>{$('shKp').hidden=true;$('shDots').hidden=true;$('shTit').textContent='Salvando…';
+    fn(ger[0],pin).then(r=>{if(r==='ok'){fechaSheet();}else{$('shTit').textContent=r==='pin'?'PIN incorreto':'Não salvou';$('shMsg').textContent=r==='pin'?'Tente de novo.':'Confira os valores e tente de novo.';}})
+    .catch(()=>{$('shTit').textContent='Sem internet';$('shMsg').textContent='Para salvar, o aparelho precisa estar conectado.';});});}
+async function atgLista(){const q=val('atgQ').trim();SS.cache.delete('atac_busca'+JSON.stringify({q}));const L=await ssRpc('atac_busca',{q});
+  if(!$('atgL')||val('atgQ').trim()!==q)return;if(L==null){$('atgL').innerHTML='<p class="note warn">Sem internet.</p>';return;}
+  const F=S.atgSo?L.filter(c=>c.boleto):L;S.atgL=F;
+  $('atgL').innerHTML=F.map((c,i)=>{const esp=c.precos&&Object.keys(c.precos).length;return `<button class="osrow" type="button" data-atg="${i}" style="--ec:${c.boleto?'#2E9E6B':'#8B5CFF'}"><div><b>${esc(c.fantasia||c.nome)}</b><small>${esc(c.doc?docFmt(c.doc):'sem CPF/CNPJ')}${c.ultima_venda?' · última '+ssDia(c.ultima_venda):''}${esp?' · ⭐ preço especial':''}</small></div><span class="r">${c.boleto?'<span class="bolok">boleto</span>':''}</span></button>`;}).join('')||'<p class="note">Nenhum cliente.</p>';
+  $('atgL').querySelectorAll('[data-atg]').forEach(b=>b.onclick=()=>atgEdita(S.atgL[+b.dataset.atg]));}
+function atgEdita(c){const box=$('atgEd');if(!box)return;const P=c.precos||{};S.atgBol=!!c.boleto;
+  box.innerHTML=`<div class="atbox" style="margin-top:10px"><b>${esc(c.fantasia||c.nome)}</b><small>${esc(c.doc?docFmt(c.doc):'sem CPF/CNPJ')}${c.tel?' · '+esc(c.tel):''}</small>
+    <div class="chips"><button class="chip${S.atgBol?' on':''}" type="button" data-atgb="1">Boleto liberado</button><button class="chip${S.atgBol?'':' on'}" type="button" data-atgb="">Sem boleto</button></div>
+    <div class="lbl" style="margin:0">Preço especial (vazio = tabela)</div>
+    <div class="attab">${ATAC_K.map(k=>`<label><span><i class="dot ${DOTS[k].cls}"></i>${esc(DOTS[k].nome.replace(/^Bolinha /,''))}</span><input class="in" id="atge_${k}" inputmode="decimal" placeholder="${fmtN(ATAC[k])}" value="${fmtN(P[k])}" style="text-align:right"></label>`).join('')}</div>
+    <p class="note warn" id="atgMsg" style="margin:0"></p>
+    <div class="chips"><button class="chip on" type="button" id="atgSalva">Salvar</button><button class="chip" type="button" id="atgFecha">Fechar</button></div></div>`;
+  box.querySelectorAll('[data-atgb]').forEach(b=>b.onclick=()=>{S.atgBol=!!b.dataset.atgb;box.querySelectorAll('[data-atgb]').forEach(x=>x.classList.toggle('on',x===b));});
+  $('atgFecha').onclick=()=>{box.innerHTML='';};
+  $('atgSalva').onclick=()=>{const pr={};for(const k of ATAC_K){const v=lerN(val('atge_'+k));if(Number.isNaN(v)){$('atgMsg').textContent='Confira o valor da '+DOTS[k].nome.toLowerCase()+'.';return;}if(v!=null)pr[k]=v;}
+    const nm=c.fantasia||c.nome;
+    atacPin('Salvar cliente',`${nm}: ${S.atgBol?'boleto liberado':'sem boleto'}${Object.keys(pr).length?', '+Object.keys(pr).length+' preço(s) especial(is)':''}. Digite seu PIN para confirmar.`,
+      (por,pin)=>NaveNuvem.api('POST','rpc/atac_ger_cliente',{p_chave:c.chave,p_nome:c.nome||nm,p_ss_id:c.ss_id||null,p_doc:c.doc||'',p_boleto:S.atgBol,p_precos:pr,p_por:por,p_pin:pin})
+        .then(r=>{if(r==='ok'){SS.cache.clear();box.innerHTML='';atgLista();}return r;}));};
+  box.scrollIntoView({behavior:'smooth',block:'center'});}
+function ligaAtac(){
+  $('atbSalva').onclick=()=>{const pr={};for(const k of ATAC_K){const v=lerN(val('atb_'+k));if(v==null||Number.isNaN(v)){$('atb_'+k).focus();return;}pr[k]=v;}
+    atacPin('Salvar tabela do atacado','Novos preços valem para todas as vendas de atacado. Digite seu PIN para confirmar.',
+      (por,pin)=>NaveNuvem.api('POST','rpc/salvar_tabela_atacado',{p_precos:pr,p_por:por,p_pin:pin}).then(async r=>{if(r==='ok'){await carregaAtacado();renderMais();}return r;}));};
+  $('atgQ').addEventListener('input',()=>{clearTimeout(SS.atgT);SS.atgT=setTimeout(atgLista,250);});
+  document.querySelectorAll('[data-atgso]').forEach(b=>b.onclick=()=>{S.atgSo=!!b.dataset.atgso;document.querySelectorAll('[data-atgso]').forEach(x=>x.classList.toggle('on',x===b));atgLista();});
+  atgLista();}
 /* campeã do mês fechado (mês anterior) ganha o troféu 🏆 ao lado do nome durante o mês seguinte */
 function campeaMesPassado(){const a=new Date();a.setDate(1);a.setHours(0,0,0,0);const fim=a.getTime();a.setMonth(a.getMonth()-1);const ini=a.getTime();
   const T={};S.regs.forEach(r=>{if(!r.ex&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
@@ -3708,14 +3818,14 @@ const confirmaZera={ok:false};
 function renderMais(){
   iaPasta();
   $('gerLock').hidden=!!S.ger;$('ger').hidden=!S.ger;$('gerTag').className='tag '+(S.ger?'t-green':'t-mute');$('gerTag').textContent=S.ger?S.ger[1]:'Bloqueado';
-  if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos'],['ia','✨ IA da equipe'],['metas','🎯 Metas']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
-    <div id="gerCorpo">${S.gerAba==='vivo'?aoVivo():S.gerAba==='mes'?dashboard():S.gerAba==='prazos'?telaPrazos():S.gerAba==='ia'?gerIA():S.gerAba==='metas'?telaMetas():osAtrasadas()}</div>
+  if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos'],['ia','✨ IA da equipe'],['metas','🎯 Metas'],['atac','📦 Atacado']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
+    <div id="gerCorpo">${S.gerAba==='vivo'?aoVivo():S.gerAba==='mes'?dashboard():S.gerAba==='prazos'?telaPrazos():S.gerAba==='ia'?gerIA():S.gerAba==='metas'?telaMetas():S.gerAba==='atac'?telaAtac():osAtrasadas()}</div>
     <a class="btn alt" href="gestao/" target="_blank" rel="noopener" style="margin-top:14px;display:flex;align-items:center;justify-content:center;text-decoration:none">🏢 Abrir a NAVE Gestão (melhor no computador)</a>
     <button class="btn" type="button" id="gerVenda" style="margin-top:14px">Nova venda da gerência</button><p class="note">Venda feita só por ${S.ger[1].replace(/ \(.*\)/,'')}: fica no nome da gerência e não gera comissão.</p>
     <button class="link" type="button" id="gerSair">Sair da gerência</button>`;
     $('ger').querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>{S.gerAba=b.dataset.ga;renderMais();});
     $('ger').querySelectorAll('[data-osg]').forEach(b=>b.onclick=()=>{S.aba='os';abrirOS(b.dataset.osg);});
-    if(S.gerAba==='prazos')ligaPrazos();if(S.gerAba==='metas')ligaMetas();
+    if(S.gerAba==='prazos')ligaPrazos();if(S.gerAba==='metas')ligaMetas();if(S.gerAba==='atac')ligaAtac();
     clearInterval(S.gerT);S.gerT=setInterval(()=>{if(S.tela==='mais'&&S.ger&&S.gerAba==='vivo'&&$('gerCorpo'))$('gerCorpo').innerHTML=aoVivo();else if(S.tela!=='mais')clearInterval(S.gerT);},20000);}
   if(S.ger){$('gerSair').onclick=()=>{if(S.sess&&ehGer(S.sess[0]))sairSess();else{S.ger=null;renderMais();}};$('gerVenda').onclick=()=>{const g=S.ger;S.aba='inicio';novaVenda(g);};}
   const cnt=f=>LENTES.filter(o=>o.fab===f).length;
@@ -3728,7 +3838,7 @@ function renderMais(){
   $('cfgs').innerHTML=[
     ['Promoção em dobro','Todas as marcas · lente do 2º par grátis · mesmo fabricante · valor igual ou menor que a do 1º par'],
     ['Em dobro família (Prime)','Familiar com o mesmo sobrenome do cliente'],
-    ['Armações da loja sem marca',Object.values(DOTS).map(d=>d.nome+' '+brl(d.preco)).join(' · ')],
+    ['Armações da loja sem marca',Object.entries(DOTS).map(([k,d])=>d.nome+' '+(d.preco==null?'(só atacado '+brl(ATAC[k]||0)+')':brl(d.preco))).join(' · ')],
     ['Formas de pagamento','Pix · crédito 1x a 12x · débito · dinheiro']]
     .map(([t,d])=>`<div class="osrow" style="--ec:var(--blue)"><div><b>${t}</b><small>${d}</small></div></div>`).join('')
     +`<div class="osrow" style="--ec:var(--red)"><div><b>Base de teste</b><small>${S.regs.length} OS · Zerar limpa só este aparelho e baixa de novo do banco</small></div><span class="r"><button class="chip" type="button" id="zera">Zerar</button> <button class="chip" type="button" id="exemplo">Carregar exemplos</button></span></div>`;
