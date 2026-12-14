@@ -95,8 +95,15 @@
     b2.innerHTML = '<div class="lg"><img src="' + (window.__LOGO_LITZ || '') + '" alt="Litz"><div><b>Gestão</b><small>Litz Armações</small></div></div>' +
       '<a href="#/Sede" class="' + (atual === 'sede' || atual === 'k:Sede' ? 'on' : '') + '"><i>🏢</i>Sede</a><div class="sec">ÁREAS</div>' +
       AREAS.map(function (a) { var on = ar === a; return '<a href="' + hrefT(a[3][0]) + '" class="' + (on ? 'on' : '') + '"><i>' + a[2] + '</i>' + a[1] + '</a>' +
-        (on && a[3].length > 1 ? '<div class="sb">' + a[3].map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === atual ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</div>' : ''); }).join('');
+        (on && a[3].length > 1 ? '<div class="sb">' + a[3].map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === atual ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</div>' : ''); }).join('') +
+      '<div class="sec">CONTA</div><a href="#" data-gsb="atu"><i>🔄</i>Atualizar</a><a href="#" data-gsb="sair" style="color:#D93A4A"><i>🚪</i>Sair</a>';
   }
+  /* Sair de verdade: apaga o login da loja e o PIN deste aparelho e volta para a tela de entrada */
+  function sairTudo() { try { sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (e) {} try { window.NaveNuvem.sair(); } catch (e) {} location.replace(location.pathname); }
+  window.GESsair = sairTudo;
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-gsb]'); if (!a) return; e.preventDefault(); e.stopPropagation();
+    if (a.dataset.gsb === 'atu') { location.reload(); return; }
+    if (confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) sairTudo(); }, true);
   setInterval(lateral, 300); window.addEventListener('hashchange', function () { var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; });
   if (!AREAS.some(function (a) { return a[0] === 'ia'; })) {}
   /* telas antigas do kit (exemplo) → telas novas com dados reais */

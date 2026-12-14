@@ -506,7 +506,7 @@
   var REAIS = { 'Mes.dc.html': 'Dados reais · histórico SS Ótica', 'Main.dc.html': 'Ao vivo · NAVE', 'Sede.dc.html': 'Dados reais' };
   window.__gesGlobais = function (tela) { var q = G.quem || GERS.pai; return { __badge: REAIS[tela] || 'Dados de exemplo (tela em construção)', __ini: q[2], __nome: q[1] }; };
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.trim() === 'Sair') { e.preventDefault(); sairGer(); } }, true);
-  function sairGer() { try { sessionStorage.removeItem('ges-quem'); } catch (_) {} location.reload(); }
+  function sairGer() { if (!confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) return; try { sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.replace(location.pathname); }
 
   /* ---------- entrada: login da loja (se precisar) + PIN da gerência ---------- */
   function sha256(m){var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
@@ -1071,8 +1071,15 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     b2.innerHTML = '<div class="lg"><img src="' + (window.__LOGO_LITZ || '') + '" alt="Litz"><div><b>Gestão</b><small>Litz Armações</small></div></div>' +
       '<a href="#/Sede" class="' + (atual === 'sede' || atual === 'k:Sede' ? 'on' : '') + '"><i>🏢</i>Sede</a><div class="sec">ÁREAS</div>' +
       AREAS.map(function (a) { var on = ar === a; return '<a href="' + hrefT(a[3][0]) + '" class="' + (on ? 'on' : '') + '"><i>' + a[2] + '</i>' + a[1] + '</a>' +
-        (on && a[3].length > 1 ? '<div class="sb">' + a[3].map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === atual ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</div>' : ''); }).join('');
+        (on && a[3].length > 1 ? '<div class="sb">' + a[3].map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === atual ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</div>' : ''); }).join('') +
+      '<div class="sec">CONTA</div><a href="#" data-gsb="atu"><i>🔄</i>Atualizar</a><a href="#" data-gsb="sair" style="color:#D93A4A"><i>🚪</i>Sair</a>';
   }
+  /* Sair de verdade: apaga o login da loja e o PIN deste aparelho e volta para a tela de entrada */
+  function sairTudo() { try { sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (e) {} try { window.NaveNuvem.sair(); } catch (e) {} location.replace(location.pathname); }
+  window.GESsair = sairTudo;
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-gsb]'); if (!a) return; e.preventDefault(); e.stopPropagation();
+    if (a.dataset.gsb === 'atu') { location.reload(); return; }
+    if (confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) sairTudo(); }, true);
   setInterval(lateral, 300); window.addEventListener('hashchange', function () { var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; });
   if (!AREAS.some(function (a) { return a[0] === 'ia'; })) {}
   /* telas antigas do kit (exemplo) → telas novas com dados reais */
