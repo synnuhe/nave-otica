@@ -26,7 +26,7 @@
   var IN = [
     { id: 'painel', t: 'Painel', ic: '📊', c: COR.ouro, lv: 'DIRETORIA', go: 'painel', gt: 'Painel' },
     { id: 'metas', t: 'Corrida e metas', ic: '🏁', c: COR.ouro, lv: 'DIRETORIA', go: 'corrida', gt: 'Corrida de vendas' },
-    { id: 'fin', t: 'Financeiro', ic: '💰', c: COR.ouro, lv: 'DIRETORIA', go: 'k:Financeiro', gt: 'Financeiro' },
+    { id: 'fin', t: 'Financeiro', ic: '💰', c: COR.ouro, lv: 'DIRETORIA', go: 'financeiro', gt: 'Financeiro' },
     { id: 'com', t: 'Comissões', ic: '💵', c: COR.ouro, lv: 'DIRETORIA', go: 'comissoes', gt: 'Gestão de comissões' },
     { id: 'rel', t: 'Relatórios', ic: '📑', c: COR.roxo, lv: 'GERÊNCIA', go: 'relatorios', gt: 'Relatórios' },
     { id: 'ia', t: 'IA da equipe', ic: '✨', c: COR.roxo, lv: 'GERÊNCIA', go: 'ia', gt: 'IA da equipe' },
@@ -121,6 +121,7 @@
   function posPessoa(e, k, n) { if (e === 'pausa') return [CX + (k - (n - 1) / 2) * 26 * S, CY + R * .95]; var s = by(e), sg = Math.sin(s.a) < .3 ? 1 : -1, tg = s.a + Math.PI / 2, off = (k - (n - 1) / 2) * 26 * S; return [s.x + sg * Math.cos(s.a) * 62 * S + Math.cos(tg) * off, s.y + sg * Math.sin(s.a) * 62 * S + Math.sin(tg) * off]; }
   function draw(now) {
     if (!cv || !cv.isConnected) { raf = 0; return; }
+    if (!root.offsetWidth) { raf = requestAnimationFrame(draw); return; } if (Math.abs(root.querySelector('.cb').offsetWidth - W) > 2) tam();
     var t = (now - t0) / 1000; cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
     N.forEach(function (n) { if (n === drag) return; var bx = Math.cos(t * .6 + n.ph) * 4, by2 = Math.sin(t * .5 + n.ph) * 4; n.vx += (n.tx + bx - n.x) * .04; n.vy += (n.ty + by2 - n.y) * .04; n.vx *= .82; n.vy *= .82; n.x += n.vx; n.y += n.vy; });
     var viz = null; if (foco) { viz = new Set([foco]); E.forEach(function (e) { if (e[0] === foco || e[1] === foco) { viz.add(e[0]); viz.add(e[1]); } }); }

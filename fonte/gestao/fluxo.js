@@ -6,11 +6,11 @@
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
   var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'Ordem de serviço', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Clientes', '👥'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦'],
-    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐']];
+    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Financeiro', '💰'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢']];
   /* 14/12/2026: menu nas áreas do SS que a Rúbia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
   var AREAS = [['painel', 'Painel', '📊', ['painel']], ['clientes', 'Clientes', '👥', ['clientes', 'atac', 'wa']], ['produtos', 'Produtos', '👓', ['produtos']], ['os', 'Ordem de serviço', '🔬', ['os']],
-    ['vendas', 'Vendas', '💳', ['vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['k:Financeiro']],
-    ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'pin', 'k:Acesso', 'k:Fornecedores', 'k:Triagem']]];
+    ['vendas', 'Vendas', '💳', ['vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['financeiro']],
+    ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'pin', 'acessos', 'fornecedores', 'triagem']]];
   var KIT = { Mes: 'Mês (histórico)', Financeiro: 'Financeiro', Acesso: 'Equipe e permissões', Fornecedores: 'Fornecedores', Triagem: 'Triagem CNPJ' };
   var areaDe = function (t) { return AREAS.find(function (a) { return a[3].indexOf(t) >= 0; }) || AREAS[0]; };
   var nomeT = function (t) { if (t.indexOf('k:') === 0) return KIT[t.slice(2)]; var x = TELAS.find(function (y) { return y[0] === t; }); return x ? x[1] : t; };
@@ -69,7 +69,7 @@
       '<nav>' + AREAS.map(function (a) { return '<a href="' + hrefT(a[3][0]) + '" class="' + (a === areaDe(tela) ? 'on' : '') + '">' + a[2] + ' ' + a[1] + '</a>'; }).join('') + '</nav>' +
       (areaDe(tela)[3].length > 1 ? '<nav class="sub">' + areaDe(tela)[3].map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === tela ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</nav>' : '') + '</div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ painel: tPainel, clientes: tClientes, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin })[tela]();
+    ({ painel: tPainel, clientes: tClientes, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem })[tela]();
   }
   function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; }
   /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rúbia) ---------- */
@@ -99,6 +99,10 @@
   }
   setInterval(lateral, 300); window.addEventListener('hashchange', function () { var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; });
   if (!AREAS.some(function (a) { return a[0] === 'ia'; })) {}
+  /* telas antigas do kit (exemplo) → telas novas com dados reais */
+  var KITFX = { Financeiro: 'financeiro', Acesso: 'acessos', Fornecedores: 'fornecedores', Triagem: 'triagem' };
+  var kitfx = function () { var m = /^#\/(\w+)/.exec(location.hash || ''); if (m && KITFX[m[1]]) { history.replaceState(null, '', '#/Sede'); if (window.__naveRender) try { window.__naveRender(); } catch (e) {} setTimeout(function () { abre(KITFX[m[1]]); }, 30); } };
+  window.addEventListener('hashchange', kitfx); setTimeout(kitfx, 300);
   window.GESFX = { abre: abre, fecha: fecha, pessoa: pessoa };
   document.addEventListener('click', function (e) {
     var k = e.target.closest && e.target.closest('#fx a[href^="#/"]'); if (k) { fecha(); return; }
@@ -198,8 +202,8 @@
       ['#fx-horas', '🕘', 'Horários', 'Entrada, pausas e saída de cada uma'], ['#fx-mexeu', '🛡️', 'Quem mexeu', 'Tudo o que cada pessoa fez, com hora'], ['#fx-clientes', '👥', 'Clientes', 'Receitas vencendo, aniversários, sumidos'],
       ['#fx-estoque', '🗄️', 'Estoque', 'Parados, mais vendidos e o que repor'], ['#fx-os', '🔬', 'Ordens de serviço', 'Fases, atrasadas e histórico'], ['#fx-ia', '✨', 'IA da equipe', 'Conversas, dúvidas e o que ensinar']])); }
   function tCadastros() { $('fxTop').innerHTML = '';
-    M(grade([['#/Acesso', '🔐', 'Equipe e permissões', 'Pessoas, PINs e quem pode o quê'], ['#fx-atac', '📦', 'Atacado', 'Tabela das bolinhas, boleto e preço especial por cliente'], ['#fx-comissoes', '💵', 'Comissões', 'Percentual de cada atendente'],
-      ['#fx-metas', '🎯', 'Metas do mês', 'Meta de venda de cada atendente'], ['#fx-pin', '🔑', 'Trocar meu PIN', 'O seu PIN da gerência'], ['#fx-patrimonio', '🪑', 'Patrimônio', 'Móveis, equipamentos e computadores'], ['#/Fornecedores', '🚚', 'Fornecedores e laboratórios', 'Cadastro, prazos e contatos'], ['#/Triagem', '🏢', 'Triagem CNPJ', 'Quem é atacado e quem é varejo'],
+    M(grade([['#fx-acessos', '🔐', 'Equipe e permissões', 'Pessoas, PINs e quem pode o quê'], ['#fx-atac', '📦', 'Atacado', 'Tabela das bolinhas, boleto e preço especial por cliente'], ['#fx-comissoes', '💵', 'Comissões', 'Percentual de cada atendente'],
+      ['#fx-metas', '🎯', 'Metas do mês', 'Meta de venda de cada atendente'], ['#fx-pin', '🔑', 'Trocar meu PIN', 'O seu PIN da gerência'], ['#fx-patrimonio', '🪑', 'Patrimônio', 'Móveis, equipamentos e computadores'], ['#fx-fornecedores', '🚚', 'Fornecedores e laboratórios', 'Cadastro, prazos e contatos'], ['#fx-triagem', '🏢', 'Triagem CNPJ', 'Quem é atacado e quem é varejo'],
       ['#fx-produtos', '👓', 'Produtos', 'Catálogo da loja'], ['#fx-clientes', '👥', 'Clientes', 'Cadastro e listas para chamar']]) +
       '<p class="c sub" style="margin:0">Tudo o que você salva aqui (com o seu PIN) já vale na hora no app das meninas.</p>'); }
 
@@ -489,4 +493,103 @@
         var MM = { antigo_errado: 'O PIN atual não confere.', fraco: 'Esse PIN é fácil demais. Escolha outro.', igual: 'O novo tem que ser diferente do atual.', repetido: 'Esse PIN já é de outra pessoa. Escolha outro.' };
         if (r === 'ok') { ['pA', 'pN', 'pC'].forEach(function (i) { $(i).value = ''; }); msg('PIN trocado ✓ A partir de agora use o PIN novo em todos os aparelhos.', 1); } else msg(MM[r] || 'Não trocou. Tente de novo.'); }).catch(function () { msg('Sem internet.'); }); }; }
 
+  /* PIN guardado por 10 minutos depois de um acerto, para não pedir a cada clique */
+  var PINC = null;
+  function comPin(msg, fn) { if (PINC && Date.now() - PINC.t < 6e5) { fn(PINC.q, PINC.p, function (r) { if (r === 'pin') { PINC = null; comPin(msg, fn); } else if (r !== 'ok') alert(r === 'sem internet' ? 'Sem internet.' : 'Não salvou.'); }); return; }
+    pedePin(msg, function (q, p, fim) { fn(q, p, function (r) { if (r === 'ok') PINC = { q: q, p: p, t: Date.now() }; fim(r); }); }); }
+  var docF = function (d) { d = String(d || '').replace(/\D/g, ''); return d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d; };
+  var dBR = function (x) { if (!x) return '—'; var d = new Date(String(x).slice(0, 10) + 'T12:00:00'); return dia(d) + '/' + String(d.getFullYear()).slice(2); };
+  var MESN = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  var CATD = ['Aluguel e condomínio', 'Salários e encargos', 'Fornecedores (mercadoria)', 'Laboratório', 'Impostos', 'Água, luz, internet', 'Marketing', 'Cartão e taxas', 'Manutenção', 'Outros'];
+
+  /* ---------- Financeiro (dados reais: recebimentos do SS, notas de compra e contas lançadas aqui) ---------- */
+  function tFinanceiro() { $('fxTop').innerHTML = '<button class="btn" id="dpNova">+ Lançar conta a pagar</button>'; $('dpNova').onclick = function () { formD({}); };
+    function formD(x) { var b = $('dpF'); if (!b) return; b.hidden = false;
+      b.innerHTML = '<h2>' + (x.id ? 'Editar conta' : 'Nova conta a pagar') + '</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px">' +
+        '<label>Descrição<input id="dp_descricao" class="q" style="width:100%" value="' + esc(x.descricao || '') + '" placeholder="Ex.: Aluguel dezembro"></label>' +
+        '<label>Categoria<select id="dp_categoria" class="q" style="width:100%">' + CATD.map(function (c) { return '<option' + (x.categoria === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
+        '<label>Fornecedor / a quem<input id="dp_fornecedor" class="q" style="width:100%" value="' + esc(x.fornecedor || '') + '"></label>' +
+        '<label>Valor (R$)<input id="dp_valor" class="q" style="width:100%" inputmode="decimal" value="' + (x.valor ? fmN(x.valor) : '') + '"></label>' +
+        '<label>Vencimento<input id="dp_vence" type="date" class="q" style="width:100%" value="' + (x.vence || iso(new Date())) + '"></label>' +
+        '<label>Situação<select id="dp_pago" class="q" style="width:100%"><option value="">A pagar</option><option value="1"' + (x.pago ? ' selected' : '') + '>Paga</option></select></label></div>' +
+        '<div id="dpErr" style="color:#D93A4A;font-weight:700;min-height:20px;margin-top:8px"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="dpSalva">Salvar</button><button class="btn" id="dpX" style="background:#fff;color:#0E1628;border:1px solid rgba(14,22,40,.12)">Cancelar</button>' + (x.id ? '<button class="btn" id="dpDel" style="background:#fff;color:#D93A4A;border:1px solid rgba(217,58,74,.3)">Excluir</button>' : '') + '</div>';
+      b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('dpX').onclick = function () { b.hidden = true; };
+      var envia = function (p, msg) { comPin(msg, function (q, pin, fim) { api('POST', 'rpc/salvar_despesa', { p: p, p_por: q, p_pin: pin }).then(function (r) { fim(r); if (r === 'ok') tFinanceiro(); }).catch(function () { fim('sem internet'); }); }); };
+      if ($('dpDel')) $('dpDel').onclick = function () { envia({ id: x.id, excluir: '1' }, 'Excluir a conta "' + x.descricao + '".'); };
+      $('dpSalva').onclick = function () { var v = lerN($('dp_valor').value), d = $('dp_descricao').value.trim(); if (!d) { $('dpErr').textContent = 'Escreva a descrição.'; return; } if (v == null || isNaN(v)) { $('dpErr').textContent = 'Confira o valor.'; return; }
+        envia({ id: x.id || '', descricao: d, categoria: $('dp_categoria').value, fornecedor: $('dp_fornecedor').value.trim(), valor: v, vence: $('dp_vence').value, pago: !!$('dp_pago').value }, d + ': ' + R(v, 1) + '.'); }; }
+    api('POST', 'rpc/ges_financeiro', {}).then(function (D) { D = D || {};
+      var MS = D.meses || [], at = MS[MS.length - 1] || {}, ant = MS[MS.length - 2] || {}, DP = D.despesas || [], hj = iso(new Date());
+      var aberto = DP.filter(function (d) { return !d.pago; }), venc = aberto.filter(function (d) { return d.vence < hj; }), somA = aberto.reduce(function (a, d) { return a + +d.valor; }, 0);
+      var said = function (m) { return (+m.compras || 0) + (+m.despesas || 0); }, mx = Math.max.apply(null, MS.map(function (m) { return Math.max(+m.entradas || 0, said(m)); }).concat([1]));
+      var pct = function (a, b) { return b ? Math.round((a / b - 1) * 100) : null; }, pE = pct(+at.entradas, +ant.entradas);
+      M('<div class="c w3 k"><small>Entradas no mês</small><b>' + R(at.entradas) + '</b><em>' + 'recebido nas vendas · mês passado ' + R(ant.entradas) + '</em></div>' +
+        '<div class="c w3 k"><small>Compras de mercadoria</small><b>' + R(at.compras) + '</b><em>notas de compra do mês</em></div>' +
+        '<div class="c w3 k"><small>Contas lançadas no mês</small><b>' + R(at.despesas) + '</b><em>' + (at.despesas ? 'aluguel, salários, etc.' : 'lance abaixo as contas fixas') + '</em></div>' +
+        '<div class="c w3 k"><small>A pagar (em aberto)</small><b' + (venc.length ? ' style="color:#D93A4A"' : '') + '>' + R(somA) + '</b><em>' + aberto.length + ' conta(s)' + (venc.length ? ' · ' + venc.length + ' vencida(s)' : '') + '</em></div>' +
+        '<div class="c" id="dpF" hidden></div>' +
+        '<div class="c w8"><h2>Contas a pagar</h2><p class="sub">Lance aqui as contas da loja (aluguel, salários, laboratório, impostos…). Toque numa conta para editar ou marcar como paga.</p><div style="overflow-x:auto"><table><thead><tr><th>Vence</th><th>Conta</th><th class="hide-m">Categoria</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>' +
+          (DP.length ? DP.map(function (d, i) { var vc = !d.pago && d.vence < hj; return '<tr data-dp="' + i + '" style="cursor:pointer"><td>' + dBR(d.vence) + '</td><td><b>' + esc(d.descricao) + '</b>' + (d.fornecedor ? '<br><small style="color:#8A95AB">' + esc(d.fornecedor) + '</small>' : '') + '</td><td class="hide-m">' + esc(d.categoria || '') + '</td><td class="n"><b>' + R(d.valor, 1) + '</b></td><td>' + (d.pago ? '<span class="pl g">paga</span>' : vc ? '<span class="pl r" style="background:#FDE8EA;color:#B42336">vencida</span>' : '<span class="pl x">a pagar</span>') + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhuma conta lançada ainda. Toque em “+ Lançar conta a pagar”.</td></tr>') + '</tbody></table></div></div>' +
+        '<div class="c w4"><h2>Recebido no mês, por forma</h2><table><tbody>' + ((D.formas_mes || []).map(function (f) { return '<tr><td>' + esc(f.f) + '<br><small style="color:#8A95AB">' + f.n + ' pagamentos</small></td><td class="n"><b>' + R(f.v) + '</b></td></tr>'; }).join('') || '<tr><td class="vz">Nada ainda.</td></tr>') + '</tbody></table></div>' +
+        '<div class="c"><h2>Entradas × saídas, mês a mês</h2><p class="sub">Entradas = recebido nas vendas (SS Ótica). Saídas = notas de compra + contas lançadas aqui. Azul entradas, vermelho saídas.</p><div class="hb" style="height:190px">' +
+          MS.map(function (m) { var e = +m.entradas || 0, sd = said(m); return '<div title="' + m.m + '"><em>' + (e >= 1000 ? Math.round(e / 1000) + 'k' : '') + '</em><span style="display:flex;gap:2px;align-items:flex-end;height:140px;width:100%;justify-content:center"><u style="height:' + Math.max(2, e / mx * 140) + 'px;width:45%;max-width:16px"></u><u style="height:' + Math.max(2, sd / mx * 140) + 'px;width:45%;max-width:16px;background:#E0364B"></u></span><small>' + MESN[+m.m.slice(5) - 1] + '</small></div>'; }).join('') + '</div></div>' +
+        '<div class="c w6"><h2>Boletos (últimos 60 dias)</h2><p class="sub">Vendas pagas com boleto no SS. A confirmação do pagamento no banco ainda não está ligada.</p><div style="overflow-x:auto;max-height:340px"><table><tbody>' + ((D.boletos || []).map(function (b) { return '<tr><td>' + dBR(b.dt) + '</td><td>' + esc(b.cliente || 'Venda ' + b.venda) + '</td><td class="n"><b>' + R(b.valor, 1) + '</b></td></tr>'; }).join('') || '<tr><td class="vz">Nenhum.</td></tr>') + '</tbody></table></div></div>' +
+        '<div class="c w6"><h2>Últimas notas de compra</h2><div style="overflow-x:auto;max-height:340px"><table><tbody>' + ((D.compras_ult || []).map(function (n) { return '<tr><td>' + dBR(n.emissao) + '</td><td>' + esc(n.nome) + '<br><small style="color:#8A95AB">NF ' + esc(n.numero || '') + '</small></td><td class="n"><b>' + R(n.valor, 1) + '</b></td></tr>'; }).join('') || '<tr><td class="vz">Nenhuma.</td></tr>') + '</tbody></table></div></div>');
+      document.querySelectorAll('#fx [data-dp]').forEach(function (tr) { tr.onclick = function () { formD(DP[+tr.dataset.dp]); }; });
+    }).catch(falha);
+  }
+
+  /* ---------- Equipe e permissões ---------- */
+  function tAcessos() { $('fxTop').innerHTML = '';
+    var h = new Date(); h.setHours(0, 0, 0, 0);
+    Promise.all([api('GET', 'pessoas_pin?select=id,atualizado_em'), api('POST', 'rpc/ges_atividade', { p_de: iso(new Date(+h - 29 * 864e5)), p_ate: iso(h) })]).then(function (r) {
+      var PP = {}; (r[0] || []).forEach(function (x) { PP[x.id] = x; }); var A = r[1] || [], ult = {}, hoje = {};
+      A.forEach(function (x) { var id = pessoa(x[1]).id; if (!ult[id] || +x[0] > ult[id]) ult[id] = +x[0]; if (+x[0] >= +h) hoje[id] = (hoje[id] || 0) + 1; });
+      var P = [['pai', 'Synnuhê', 'Gerência · dono'], ['mae', 'Rúbia', 'Gerência · financeiro']].concat(EQ.map(function (e) { return [e[0], e[1], 'Consultora de vendas']; }));
+      var qd = function (t) { if (!t) return '—'; var d = new Date(t); return (+d >= +h ? 'hoje ' : dia(d) + ' ') + hm(t); };
+      var PER = [['Vender, orçamento, fila da vez', 1, 1], ['Abrir e acompanhar OS', 1, 1], ['Dar desconto acima do normal', 0, 1], ['Cancelar venda', 0, 1], ['Ver a gestão (painel, relatórios, financeiro)', 0, 1], ['Mudar metas, atacado, comissões', 0, 1], ['Trocar o próprio PIN', 1, 1]];
+      M('<div class="c w8"><h2>Pessoas</h2><p class="sub">Cada uma entra com o próprio PIN. Tudo o que fazem fica registrado em <a href="#fx-mexeu">Quem mexeu</a>.</p><div style="overflow-x:auto"><table><thead><tr><th>Pessoa</th><th class="hide-m">Papel</th><th>PIN</th><th>Último uso</th><th style="text-align:right">Ações hoje</th></tr></thead><tbody>' +
+        P.map(function (x) { var p = PP[x[0]]; return '<tr><td>' + avatar(pessoa(x[0])) + '<b>' + esc(x[1]) + '</b></td><td class="hide-m">' + x[2] + '</td><td>' + (p ? '<span class="pl g">ativo</span><br><small style="color:#8A95AB">trocado ' + (p.atualizado_em ? dBR(p.atualizado_em) : '—') + '</small>' : '<span class="pl x">sem PIN</span>') + '</td><td>' + qd(ult[x[0]]) + '</td><td class="n">' + (hoje[x[0]] || 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<p class="sub" style="margin-top:10px">Pessoa nova sem PIN (como a Simone): o PIN é criado no app das vendas, em Mais › Gerência, com o seu PIN. Cada uma troca o próprio PIN em Mais › Trocar meu PIN.</p></div>' +
+        '<div class="c w4"><h2>Quem pode o quê</h2><table><thead><tr><th></th><th style="text-align:center">Meninas</th><th style="text-align:center">Gerência</th></tr></thead><tbody>' + PER.map(function (x) { var ic = function (v) { return v ? '<span style="color:#14965B;font-weight:800">✓</span>' : '<span style="color:#B0B8C8">—</span>'; }; return '<tr><td>' + x[0] + '</td><td style="text-align:center">' + ic(x[1]) + '</td><td style="text-align:center">' + ic(x[2]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+        '<p class="sub" style="margin-top:10px">A gestão só abre com o PIN do Synnuhê ou da Rúbia.</p><a class="btn" href="#fx-pin" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:6px">🔑 Trocar meu PIN</a></div>');
+    }).catch(falha);
+  }
+
+  /* ---------- Fornecedores e laboratórios (notas de compra e OS do SS) ---------- */
+  function tFornecedores() {
+    F.fv = F.fv || 'f';
+    $('fxTop').innerHTML = '<div class="bar"><button class="ch' + (F.fv === 'f' ? ' on' : '') + '" data-fv="f">Fornecedores de produto</button><button class="ch' + (F.fv === 'l' ? ' on' : '') + '" data-fv="l">Laboratórios</button><input class="q" id="fvQ" placeholder="Buscar" value="' + esc(F.fq || '') + '"></div>';
+    document.querySelectorAll('#fx [data-fv]').forEach(function (b) { b.onclick = function () { F.fv = b.dataset.fv; tFornecedores(); }; });
+    var D = null, pinta = function () { if (!D) return; var q = norm(F.fq || '');
+      if (F.fv === 'l') { var L = (D.labs || []).filter(function (x) { return !q || norm(x.lab).indexOf(q) >= 0; }), mx = Math.max.apply(null, L.map(function (x) { return +x.n12; }).concat([1]));
+        M('<div class="c"><h2>Laboratórios</h2><p class="sub">OS mandadas para cada laboratório (pelo SS Ótica). “A entregar” = óculos ainda não entregues ao cliente.</p><div style="overflow-x:auto"><table><thead><tr><th>Laboratório</th><th>OS nos últimos 12 meses</th><th style="text-align:right">A entregar</th><th style="text-align:right" class="hide-m">Total de OS</th></tr></thead><tbody>' +
+          (L.map(function (x) { return '<tr><td><b>' + esc(x.lab) + '</b></td><td style="min-width:160px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;border-radius:8px;background:rgba(14,22,40,.07);overflow:hidden"><i style="display:block;height:100%;width:' + (x.n12 / mx * 100) + '%;background:#2563EB"></i></div><b style="width:44px;text-align:right">' + x.n12 + '</b></div></td><td class="n">' + (x.aent ? '<b style="color:#B7791F">' + x.aent + '</b>' : '0') + '</td><td class="n hide-m">' + x.n + '</td></tr>'; }).join('') || '<tr><td class="vz" colspan="4">Nenhum.</td></tr>') + '</tbody></table></div></div>'); return; }
+      var FF = (D.fornec || []).filter(function (x) { return !q || norm(x.nome).indexOf(q) >= 0 || String(x.cnpj || '').indexOf(q.replace(/\D/g, '') || '§') >= 0; }), t12 = FF.reduce(function (a, x) { return a + +x.v12; }, 0);
+      M('<div class="c w4 k"><small>Comprado nos últimos 12 meses</small><b>' + R(t12) + '</b><em>' + FF.filter(function (x) { return +x.v12 > 0; }).length + ' fornecedores ativos</em></div><div class="c w8"><h2>Fornecedores de produto</h2><p class="sub">Pelas notas de compra importadas do SS Ótica, do que mais comprou no último ano para o que menos.</p></div>' +
+        '<div class="c"><div style="overflow-x:auto"><table><thead><tr><th>Fornecedor</th><th class="hide-m">CNPJ</th><th style="text-align:right">Últimos 12 meses</th><th style="text-align:right" class="hide-m">Total</th><th style="text-align:right" class="hide-m">Notas</th><th>Última compra</th></tr></thead><tbody>' +
+        (FF.slice(0, 200).map(function (x) { return '<tr><td><b>' + esc(x.nome) + '</b></td><td class="hide-m">' + esc(docF(x.cnpj)) + '</td><td class="n"><b>' + R(x.v12) + '</b></td><td class="n hide-m">' + R(x.tot) + '</td><td class="n hide-m">' + x.n + '</td><td>' + dBR(x.ult) + '</td></tr>'; }).join('') || '<tr><td class="vz" colspan="6">Nenhum.</td></tr>') + '</tbody></table></div></div>'); };
+    $('fvQ').oninput = function () { F.fq = this.value; clearTimeout(F.ft); F.ft = setTimeout(pinta, 200); };
+    api('POST', 'rpc/ges_fornecedores', {}).then(function (r) { D = r || {}; pinta(); }).catch(falha);
+  }
+
+  /* ---------- Triagem CNPJ: cada empresa é atacado ou varejo ---------- */
+  function tTriagem() {
+    F.tf = F.tf || 'sem';
+    $('fxTop').innerHTML = '<input class="q" id="trQ" placeholder="Buscar empresa ou CNPJ" value="' + esc(F.tq || '') + '">';
+    var L = null, pinta = function () { if (!L) return; var q = norm(F.tq || ''), dq = (F.tq || '').replace(/\D/g, '');
+      var nA = L.filter(function (x) { return x.tipo === 'atacado'; }).length, nV = L.filter(function (x) { return x.tipo === 'varejo'; }).length, nS = L.length - nA - nV;
+      var V = L.filter(function (x) { return (F.tf === 'todas' || (F.tf === 'sem' ? !x.tipo : x.tipo === F.tf)) && (!q || norm(x.nome + ' ' + (x.fantasia || '')).indexOf(q) >= 0 || (dq && String(x.doc).indexOf(dq) >= 0)); });
+      M('<div class="c w3 k"><small>Empresas (CNPJ)</small><b>' + L.length + '</b><em>no cadastro do SS</em></div><div class="c w3 k"><small>Atacado</small><b>' + nA + '</b><em>óticas e revendas</em></div><div class="c w3 k"><small>Varejo</small><b>' + nV + '</b><em>empresa comprando para uso</em></div><div class="c w3 k"><small>Sem classificação</small><b>' + nS + '</b><em>' + Math.round((L.length - nS) / Math.max(1, L.length) * 100) + '% feito</em></div>' +
+        '<div class="c"><div class="bar" style="margin-bottom:10px">' + [['sem', 'Sem classificação'], ['atacado', 'Atacado'], ['varejo', 'Varejo'], ['todas', 'Todas']].map(function (x) { return '<button class="ch' + (F.tf === x[0] ? ' on' : '') + '" data-tf="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<p class="sub">Comece pelas que mais compraram. O PIN é pedido uma vez e vale por 10 minutos. Empresa com boleto liberado ou preço especial já conta como atacado.</p><div style="overflow-x:auto"><table><thead><tr><th>Empresa</th><th class="hide-m">CNPJ</th><th style="text-align:right">Compras</th><th class="hide-m">Última</th><th>É…</th></tr></thead><tbody>' +
+        (V.slice(0, 150).map(function (x) { var bt = function (t, l) { return '<button class="ch' + (x.tipo === t ? ' on' : '') + '" data-tr="' + x.doc + '" data-tt="' + t + '">' + l + '</button>'; }; return '<tr><td><b>' + esc(x.fantasia || x.nome) + '</b>' + (x.fantasia && x.fantasia !== x.nome ? '<br><small style="color:#8A95AB">' + esc(x.nome) + '</small>' : '') + '</td><td class="hide-m">' + esc(docF(x.doc)) + '</td><td class="n"><b>' + R(x.tot) + '</b><br><small style="color:#8A95AB">' + (x.n || 0) + ' compras</small></td><td class="hide-m">' + dBR(x.ult) + '</td><td style="white-space:nowrap">' + bt('atacado', 'Atacado') + ' ' + bt('varejo', 'Varejo') + '</td></tr>'; }).join('') || '<tr><td class="vz" colspan="5">Nenhuma aqui.</td></tr>') + '</tbody></table></div>' + (V.length > 150 ? '<p class="sub">Mostrando 150 de ' + V.length + '. Use a busca.</p>' : '') + '</div>');
+      document.querySelectorAll('#fx [data-tf]').forEach(function (b) { b.onclick = function () { F.tf = b.dataset.tf; pinta(); }; });
+      document.querySelectorAll('#fx [data-tr]').forEach(function (b) { b.onclick = function () { var x = L.find(function (y) { return y.doc === b.dataset.tr; }), t = x.tipo === b.dataset.tt ? '' : b.dataset.tt;
+        comPin((x.fantasia || x.nome) + ': ' + (t || 'sem classificação') + '.', function (q2, pin, fim) { api('POST', 'rpc/salvar_triagem', { p_doc: x.doc, p_tipo: t, p_por: q2, p_pin: pin }).then(function (r) { fim(r); if (r === 'ok') { x.tipo = t || null; pinta(); } }).catch(function () { fim('sem internet'); }); }); }; });
+    };
+    $('trQ').oninput = function () { F.tq = this.value; clearTimeout(F.tt); F.tt = setTimeout(pinta, 200); };
+    api('POST', 'rpc/ges_triagem', {}).then(function (r) { L = r || []; pinta(); }).catch(falha);
+  }
 })();
