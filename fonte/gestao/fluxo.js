@@ -99,7 +99,7 @@
   }
   setInterval(lateral, 300); window.addEventListener('hashchange', function () { var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; });
   if (!AREAS.some(function (a) { return a[0] === 'ia'; })) {}
-  window.GESFX = { abre: abre, fecha: fecha };
+  window.GESFX = { abre: abre, fecha: fecha, pessoa: pessoa };
   document.addEventListener('click', function (e) {
     var k = e.target.closest && e.target.closest('#fx a[href^="#/"]'); if (k) { fecha(); return; }
     var a = e.target.closest && e.target.closest('a[href^="#fx-"]'); if (!a) return;
