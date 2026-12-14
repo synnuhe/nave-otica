@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-14 13:10';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-14 14:25';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1481,7 +1481,15 @@ const ST={livre:['Livre','var(--green)'],mais:['Pega +1','var(--amber)'],ocupada
 const clientesDe=id=>atendimentos().filter(a=>a.id===id);
 function situacao(id){const n=clientesDe(id).length;if(!n)return S.st[id]==='pausa'?'pausa':'livre';return S.st[id]==='mais'?'mais':'ocupada';}
 function vezDe(){return S.fila.find(id=>situacao(id)==='livre')||S.fila.find(id=>situacao(id)==='mais')||null;}
-function loga(id,txt,cor){S.log.unshift([Date.now(),id,txt,cor||'']);if(S.log.length>400)S.log.length=400;}
+const ATV={q:(()=>{try{return JSON.parse(localStorage.getItem('nave_atv_q')||'[]')}catch(e){return []}})(),t:0};
+function loga(id,txt,cor){const x=[Date.now(),id,txt,cor||''];S.log.unshift(x);if(S.log.length>400)S.log.length=400;ATV.q.push(x);clearTimeout(ATV.t);ATV.t=setTimeout(atvEnvia,3000);}
+/* 14/12/2026: cada ação (quem entrou com o PIN, saiu, pegou cliente, pausa…) fica guardada para sempre no banco (tabela atividade),
+   para as telas Horários e Quem mexeu da Gestão. Se estiver sem internet, guarda e manda depois. */
+async function atvEnvia(){if(!ATV.q.length||!window.NaveNuvem||!NaveNuvem.api)return;const L=ATV.q.slice(0,200);
+  try{localStorage.setItem('nave_atv_q',JSON.stringify(ATV.q.slice(0,500)));}catch(e){}
+  try{await NaveNuvem.api('POST','rpc/registra_atividade',{p:L,p_aparelho:(navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows/)||['?'])[0]});ATV.q.splice(0,L.length);try{localStorage.setItem('nave_atv_q',JSON.stringify(ATV.q));}catch(e){}}
+  catch(e){ATV.t=setTimeout(atvEnvia,60000);}}
+setTimeout(atvEnvia,5000);
 const ha=t=>{const d=desde(t);return d==='agora'?'começou agora':'há '+d;};
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const desde=t=>{const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?'agora':m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');};
@@ -1530,7 +1538,7 @@ function sairSess(){if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S
 /* quem vai mexer: a dona da sessão segue direto; outra pessoa digita o PIN e o aparelho passa a ser dela */
 function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e=pessoa(id);
   pedirPin(e,'Olá, '+e[1].replace(/ \(.*\)/,''),(S.sess?S.sess[1].replace(/ \(.*\)/,'')+' está com o aparelho. ':'')+'Digite o PIN de '+e[1].replace(/ \(.*\)/,''),p=>{
-    if(S.sess&&S.sess[0]!==p[0]){guardaAtual();loga(p[0],'pegou o aparelho de '+S.sess[1]);}iniciaSess(p);topo();renderFila();cb(p);});}
+    if(S.sess&&S.sess[0]!==p[0]){guardaAtual();loga(p[0],'pegou o aparelho de '+S.sess[1]);}else if(!S.sess||S.sess[0]!==p[0])loga(p[0],'entrou com o PIN');iniciaSess(p);topo();renderFila();cb(p);});}
 /* depois de identificada: volta na venda guardada dela ou começa uma nova */
 function posPin(e){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
   if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));

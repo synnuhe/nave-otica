@@ -27,22 +27,22 @@
   }
   /* salas: r = áreas clicáveis; de = nó do corredor; c = caminho do corredor até onde o bonequinho para */
   var S = [
-    { id: 'metas', nome: 'Sala de metas', g: 'Diretoria', r: [[470, 30, 592, 185]], lb: [520, 38], de: 'tm', c: [[560, 194], [560, 178], [530, 150]], tela: 'Mes.dc.html', ic: '📈' },
-    { id: 'dir', nome: 'Diretoria', g: 'Diretoria', r: [[592, 25, 735, 185]], lb: [663, 112], de: 'tm', c: [[662, 178], [662, 150]], tela: 'Acesso.dc.html', ic: '👑' },
-    { id: 'rubia', nome: 'Sala da Rúbia', g: 'Diretoria', r: [[735, 30, 852, 185]], lb: [806, 38], de: 'tm', c: [[770, 194], [770, 178], [795, 150]], tela: 'Mes.dc.html', ic: '💼' },
-    { id: 'lab', nome: 'Laboratório', g: 'Escritório', r: [[140, 205, 398, 300]], lb: [270, 214], de: 'ml', c: [[408, 252], [330, 262]], tela: 'Main.dc.html', ic: '🔬' },
-    { id: 'exp', nome: 'Expedição', g: 'Escritório', r: [[100, 300, 398, 410]], lb: [250, 312], de: 'l4', c: [[408, 355], [300, 368]], tela: 'Fornecedores.dc.html', ic: '📦' },
+    { id: 'metas', nome: 'Sala de metas', g: 'Diretoria', r: [[470, 30, 592, 185]], lb: [520, 38], de: 'tm', c: [[560, 194], [560, 178], [530, 150]], tela: '#fx-equipe', ic: '📈' },
+    { id: 'dir', nome: 'Diretoria', g: 'Diretoria', r: [[592, 25, 735, 185]], lb: [663, 112], de: 'tm', c: [[662, 178], [662, 150]], tela: '#fx-painel', ic: '👑' },
+    { id: 'rubia', nome: 'Sala da Rúbia', g: 'Diretoria', r: [[735, 30, 852, 185]], lb: [806, 38], de: 'tm', c: [[770, 194], [770, 178], [795, 150]], tela: '#fx-painel', ic: '💼' },
+    { id: 'lab', nome: 'Laboratório', g: 'Escritório', r: [[140, 205, 398, 300]], lb: [270, 214], de: 'ml', c: [[408, 252], [330, 262]], tela: '#fx-os', ic: '🔬' },
+    { id: 'exp', nome: 'Expedição', g: 'Escritório', r: [[100, 300, 398, 410]], lb: [250, 312], de: 'l4', c: [[408, 355], [300, 368]], tela: '#fx-os', ic: '📦' },
     { id: 'cli', nome: 'Clientes', g: 'Open space', r: [[478, 198, 636, 300]], lb: [548, 206], de: 'mm', c: [[628, 252]], tela: 'Clientes.dc.html', ic: '👥' },
-    { id: 'ata', nome: 'Atacado', g: 'Open space', r: [[470, 302, 636, 406]], lb: [545, 310], de: 'm4', c: [[628, 355]], tela: 'Triagem.dc.html', ic: '🏢' },
+    { id: 'ata', nome: 'Atacado', g: 'Open space', r: [[470, 302, 636, 406]], lb: [545, 310], de: 'm4', c: [[628, 355]], tela: '#fx-atac', ic: '🏢' },
     { id: 'fin', nome: 'Financeiro', g: 'Open space', r: [[690, 198, 848, 300]], lb: [780, 206], de: 'mm', c: [[696, 252]], tela: 'Financeiro.dc.html', ic: '💰' },
     { id: 'forn', nome: 'Fornecedores', g: 'Open space', r: [[690, 302, 852, 406]], lb: [782, 310], de: 'm4', c: [[696, 355]], tela: 'Fornecedores.dc.html', ic: '🚚' },
     { id: 'est', nome: 'Estoque', g: 'Escritório', r: [[880, 105, 1125, 200]], lb: [1000, 112], de: 'tr', c: [[892, 182], [990, 176]], tela: 'Produtos.dc.html', ic: '🗄️' },
-    { id: 'aud', nome: 'Auditoria', g: 'Escritório', r: [[900, 202, 1032, 302]], lb: [966, 210], de: 'mr', c: [[908, 262], [962, 268]], tela: 'Acesso.dc.html', ic: '🛡️' },
-    { id: 'bib', nome: 'Biblioteca', g: 'Escritório', r: [[930, 302, 1095, 410]], lb: [1012, 312], de: 'r4', c: [[912, 372], [1000, 380]], tela: 'Main.dc.html', ic: '📚' },
-    { id: 'ent', nome: 'Entrada', g: 'Loja', r: [[452, 412, 872, 560], [440, 560, 880, 690]], lb: [662, 655], de: 'bm', c: [[815, 407], [815, 452], [745, 538]], tela: 'Main.dc.html', ic: '🚪' },
+    { id: 'aud', nome: 'Auditoria', g: 'Escritório', r: [[900, 202, 1032, 302]], lb: [966, 210], de: 'mr', c: [[908, 262], [962, 268]], tela: '#fx-mexeu', ic: '🛡️' },
+    { id: 'bib', nome: 'Biblioteca', g: 'Escritório', r: [[930, 302, 1095, 410]], lb: [1012, 312], de: 'r4', c: [[912, 372], [1000, 380]], tela: '#fx-ia', ic: '📚' },
+    { id: 'ent', nome: 'Entrada', g: 'Loja', r: [[452, 412, 872, 560], [440, 560, 880, 690]], lb: [662, 655], de: 'bm', c: [[815, 407], [815, 452], [745, 538]], tela: '#fx-horas', ic: '🚪' },
     { id: 'v1', nome: 'Vendas 1', g: 'Loja', r: [[40, 412, 398, 555]], lb: [215, 420], de: 'bl', c: [[422, 440], [400, 478], [300, 520]], tela: 'Main.dc.html', ic: '👓' },
     { id: 'v2', nome: 'Vendas 2', g: 'Loja', r: [[100, 556, 440, 668]], lb: [270, 650], de: 'bl', c: [[422, 440], [400, 478], [300, 520], [260, 600]], tela: 'Main.dc.html', ic: '🕶️' },
-    { id: 'cx', nome: 'Caixa', g: 'Loja', r: [[925, 412, 1095, 556]], lb: [1010, 420], de: 'br', c: [[900, 440], [918, 478], [985, 488]], tela: 'Main.dc.html', ic: '💳' },
+    { id: 'cx', nome: 'Caixa', g: 'Loja', r: [[925, 412, 1095, 556]], lb: [1010, 420], de: 'br', c: [[900, 440], [918, 478], [985, 488]], tela: '#fx-fluxo', ic: '💳' },
     { id: 'v3', nome: 'Vendas 3', g: 'Loja', r: [[1095, 412, 1262, 570], [885, 570, 1215, 668]], lb: [1060, 650], de: 'br', c: [[900, 440], [918, 478], [1010, 560], [1140, 590]], tela: 'Main.dc.html', ic: '🛍️' }
   ];
   var porId = {}; S.forEach(function (s) { porId[s.id] = s; });

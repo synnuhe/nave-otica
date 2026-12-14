@@ -82,17 +82,18 @@ D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; f
 sc = D['script']
 sc = troca(sc, "    return Object.assign({}, C, { roomPolys,", """    const vista = s.vista || (function () { try { return localStorage.getItem('ges-vista') || 'predio'; } catch (e) { return 'predio'; } })();
     const verV = (v) => () => { try { localStorage.setItem('ges-vista', v); } catch (e) {} this.setState({ vista: v }); };
-    const tg = (on) => 'min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; ' + (on ? 'border: 1px solid #22E5FF; background: rgba(34,229,255,.16); color: #EAF1FF; box-shadow: 0 0 18px rgba(34,229,255,.25)' : 'border: 1px solid rgba(120,170,255,.24); background: rgba(255,255,255,.045); color: #9DB0D0');
+    const tg = (on) => 'min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; ' + (on ? 'border: 1px solid rgba(37,99,235,.35); background: #FFFFFF; color: #0E1628; box-shadow: 0 2px 8px rgba(37,99,235,.14)' : 'border: 1px solid rgba(14,22,40,.08); background: rgba(255,255,255,.55); color: #4A5670');
     return Object.assign({}, C, { vistaPredio: vista !== 'planta', vistaPlanta: vista === 'planta', verPredio: verV('predio'), verPlanta: verV('planta'), tgP: tg(vista !== 'planta'), tgL: tg(vista === 'planta'), roomPolys,""", onde='Sede vista')
-# prédio noturno
-for a2, b2 in [("'#F6F9FA'", "'#13254D'"), ("'#DCE5E8'", "'#0D1B3D'"), ("'#EEF3F4'", "'#1B3263'"), ("'#D9E2E5'", "'#162A55'"), ("'#D5DEE1'", "'#2B4A86'"), ("'#C6D1D5'", "'#2B4A86'"),
+# prédio noturno (só no tema escuro)
+CLARO = True  # 14/12/2026: Rúbia pediu a Gestão clara, em vidro (como o Painel)
+for a2, b2 in ([] if CLARO else [("'#F6F9FA'", "'#13254D'"), ("'#DCE5E8'", "'#0D1B3D'"), ("'#EEF3F4'", "'#1B3263'"), ("'#D9E2E5'", "'#162A55'"), ("'#D5DEE1'", "'#2B4A86'"), ("'#C6D1D5'", "'#2B4A86'"),
                ("'#6FA9A6'", "'#1FB6D9'"), ("'#5C9693'", "'#178CB0'"), ("'#7FB8B3'", "'#F2C230'"), ("'#6AA29D'", "'#C99A1C'"), ("'#4D8582'", "'#0F6E8C'"), ("'#1E3F3C'", "'#0A2A44'"),
                ("'#2F5E5B'", "'#0F2E5C'"), ("'#244B48'", "'#0A2147'"), ("'#C9D1D4'", "'#0E1C3C'"), ("'#B3BCC0'", "'#1C3366'"), ("'#8E989D'", "'#08142E'"),
                ("'#EEF2F3'", "'#13254D'"), ("'#DDE5E8'", "'#1B3263'"), ("'#E3EAED'", "'#1B3263'"), ("'#CBD6DA'", "'#0D1B3D'"),
                ("fill: '#FFFFFF', stroke", "fill: '#1E386C', stroke"), ("box(x, y, 0, 90, 50, 38, '#FFFFFF'", "box(x, y, 0, 90, 50, 38, '#1E386C'"), ("'#FFFFFF', '#2B4A86');", "'#1E386C', '#2B4A86');"),
                ("background: rgba(255,255,255,' + (sel ? '.98' : '.86') + '); border: ' + (sel ? '2px solid #FFD030' : '1px solid rgba(255,255,255,.9)') + '; box-shadow: 0 6px 14px rgba(11,46,43,.18)",
                 "background: rgba(6,16,40,' + (sel ? '.96' : '.84') + '); border: ' + (sel ? '2px solid #FFD030' : '1px solid rgba(34,229,255,.45)') + '; box-shadow: 0 0 16px rgba(34,229,255,.22), inset 0 0 12px rgba(34,229,255,.08)"),
-               ("'Financeiro.dc.html', '#0B2E2B'", "'Financeiro.dc.html', '#3DFF9A'"), ("'Acesso.dc.html', '#101418', 0]", "'Acesso.dc.html', '#B49BFF', 0]"), ("'Triagem.dc.html', '#101418', 0]", "'Triagem.dc.html', '#FFB020', 0]")]:
+               ("'Financeiro.dc.html', '#0B2E2B'", "'Financeiro.dc.html', '#3DFF9A'"), ("'Acesso.dc.html', '#101418', 0]", "'Acesso.dc.html', '#B49BFF', 0]"), ("'Triagem.dc.html', '#101418', 0]", "'Triagem.dc.html', '#FFB020', 0]")]):
     if a2 not in sc: raise SystemExit('[prédio] não achei ' + a2)
     sc = sc.replace(a2, b2)
 D['script'] = sc
@@ -121,9 +122,23 @@ def tema(t):
 FUNDO = ('html{background:#03060F}body{margin:0;color:#EAF1FF;background:radial-gradient(1100px 520px at 15% -8%,rgba(30,90,220,.40),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(34,229,255,.10),transparent 60%),linear-gradient(180deg,#03060F,#071431 900px,#050B1E);min-height:100vh}'
          'body:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(70,130,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(70,130,255,.07) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:linear-gradient(#000,transparent 80%);mask-image:linear-gradient(#000,transparent 80%)}'
          '#app{position:relative}button{color:#EAF1FF}input,textarea,select{color:#EAF1FF;background:rgba(255,255,255,.05)}::placeholder{color:#6C7FA3}')
+VIDRO = 'rgba(255,255,255,.62)'
+CLARO_CSS = ('html{background:#EEF2FA}body{margin:0!important;color:#0E1628;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif!important;'
+  'background:radial-gradient(900px 600px at 8% -8%,#DCE8FF 0,transparent 60%),radial-gradient(700px 520px at 100% 0,#F4E7FF 0,transparent 60%),radial-gradient(800px 600px at 60% 110%,#E2F4F1 0,transparent 60%),#EEF2FA!important;background-attachment:fixed!important;min-height:100vh}'
+  '#app>div,#app>div>div{font-family:inherit!important}'
+  '[style*="rgba(255,255,255,.62)"]{backdrop-filter:saturate(1.7) blur(22px);-webkit-backdrop-filter:saturate(1.7) blur(22px);box-shadow:0 1px 1px rgba(20,30,60,.04),0 10px 30px rgba(30,50,110,.10)}'
+  '[style*="border: 1px solid #E1E6EA"]{border-color:rgba(255,255,255,.9)!important}')
+def tema_claro(t):
+    t = t.replace('background: #ECEEF2', 'background: transparent').replace('background: #E6F5FB; border-bottom: 1px solid #D3E6EE', 'background: rgba(255,255,255,.45); border-bottom: 1px solid rgba(14,22,40,.07)')
+    t = re.sub(r'(<(?:section|div)[^>]*?style="[^"]*?)background: #FFFFFF; border: 1px solid #E1E6EA; border-radius: (2[2-8]px)', lambda m: m.group(1) + 'background: ' + VIDRO + '; border: 1px solid #E1E6EA; border-radius: ' + m.group(2), t)
+    return t
 for k, v in S.items():
-    for c in ('body', 'css', 'script'): v[c] = tema(v[c])
-    v['css'] = v['css'].replace('body{margin:0;background:transparent}', FUNDO)
+    if CLARO:
+        for c in ('body', 'script'): v[c] = tema_claro(v[c])
+        v['css'] = v['css'] + '\n' + CLARO_CSS
+    else:
+        for c in ('body', 'css', 'script'): v[c] = tema(v[c])
+        v['css'] = v['css'].replace('body{margin:0;background:transparent}', FUNDO)
 # ---- motor: valores globais, redesenho e início depois da entrada ----
 resto = troca(resto, "try { vals = current.inst.renderVals(); }", "try { vals = current.inst.renderVals(); if (window.__gesGlobais) { var gg = window.__gesGlobais(current.name); for (var kk in gg) if (!(kk in vals)) vals[kk] = gg[kk]; } }", onde='motor')
 resto = troca(resto, "    patchChildren(el, v.children);\n  }", "    if (!('data-keep' in v.attrs)) patchChildren(el, v.children);\n  }", onde='motor')
@@ -142,6 +157,21 @@ sede = open(os.path.join(R, 'sede.js'), encoding='utf8').read()
 if 'src="sede-litz.webp"' not in sede: raise SystemExit('sede.js: imagem')
 ges += '\n' + sede.replace('src="sede-litz.webp"', 'src="' + img + '"')
 ges += '\n' + open(os.path.join(R, 'ia.js'), encoding='utf8').read()
+ges += '\n' + open(os.path.join(R, 'fluxo.js'), encoding='utf8').read()
+# ---- 14/12/2026: o nosso fluxo dentro do kit do Vini (menu, salas do prédio e da planta) ----
+NAV_VELHO = '[["Sede.dc.html", "Sede"], ["Main.dc.html", "Hoje"], ["Mes.dc.html", "Mês"], ["Triagem.dc.html", "Triagem CNPJ"], ["Clientes.dc.html", "Clientes"], ["Produtos.dc.html", "Produtos"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Acesso.dc.html", "Equipe e auditoria"]]'
+NAV_NOVO = json.dumps([["Sede.dc.html", "Sede"], ["#fx-painel", "Painel"], ["Main.dc.html", "Ao vivo"], ["#fx-fluxo", "Fluxo de vendas"], ["#fx-horas", "Horários"], ["#fx-mexeu", "Quem mexeu"], ["#fx-os", "OS"], ["#fx-wa", "WhatsApp"], ["#fx-equipe", "Equipe e metas"], ["#fx-ia", "IA da equipe"], ["#fx-atac", "Atacado"], ["Mes.dc.html", "Mês"], ["Clientes.dc.html", "Clientes"], ["Produtos.dc.html", "Produtos"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Triagem.dc.html", "Triagem CNPJ"], ["Acesso.dc.html", "Permissões"]], ensure_ascii=False)
+for k, v in S.items():
+    sc = v['script']
+    if NAV_VELHO in sc:
+        sc = sc.replace(NAV_VELHO, NAV_NOVO).replace("this.common('Equipe e auditoria')", "this.common('Permissões')").replace("(label === 'Hoje' ?", "(label === 'Ao vivo' ?")
+    v['script'] = sc
+    v['body'] = v['body'].replace('display: flex; gap: 24px; overflow-x: auto', 'display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none')
+D = S['Sede.dc.html']; sc = D['script']
+for nome3, alvo in [('Diretoria', '#fx-painel'), ('Auditoria', '#fx-mexeu'), ('Biblioteca', '#fx-ia'), ('Sala de metas', '#fx-equipe'), ('Atacado', '#fx-atac'), ('Expedição', '#fx-os'), ('Laboratório', '#fx-os'), ('Caixa', '#fx-fluxo')]:
+    sc, n3 = re.subn(r"(\['" + nome3 + r"', (?:[^\[\]]|\[[^\[\]]*\])*?, )'[A-Za-z]+\.dc\.html'", lambda m: m.group(1) + "'" + alvo + "'", sc, count=1)
+    if n3 != 1: raise SystemExit('[salas] não achei ' + nome3)
+D['script'] = sc
 saida = cab + json.dumps(S, ensure_ascii=False) + resto
 saida = saida.replace('</body>', '<script>\n' + nuv + '\n</script>\n<script>\n' + ges + '\n</script>\n</body>', 1)
 os.makedirs(os.path.join(RAIZ, 'gestao'), exist_ok=True)

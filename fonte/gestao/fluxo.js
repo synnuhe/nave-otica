@@ -1,0 +1,229 @@
+/* NAVE Gestão · telas do nosso fluxo dentro do kit do Vini (14/12/2026).
+   Abre por cima da Gestão, no visual claro em vidro: Painel, Fluxo de vendas, Horários, Quem mexeu, OS, WhatsApp,
+   Equipe e metas e Atacado. Os links "#fx-…" do menu de cima e das salas do prédio/planta abrem estas telas. */
+(function () {
+  'use strict';
+  var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
+  var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
+  var TELAS = [['painel', 'Painel', '📊'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'OS', '🔬'], ['wa', 'WhatsApp', '💬'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦']];
+  var api = function (m, c, b) { return window.NaveNuvem.api(m, c, b); };
+  var $ = function (i) { return document.getElementById(i); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var R = function (v, c) { return 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: c ? 2 : 0, maximumFractionDigits: c ? 2 : 0 }); };
+  var norm = function (t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var hm = function (t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  var dia = function (d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1); };
+  var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  var SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function pessoa(id) { id = norm(id).split(' ')[0]; if (id === 'sandy') id = 'sandi'; if (id === 'nycole' || id === 'nicoly') id = 'nicole'; if (id === 'gabriela') id = 'gabriele'; if (id === 'synnuhe') id = 'pai'; if (id === 'rubia') id = 'mae';
+    var e = EQ.find(function (x) { return x[0] === id; }) || GER[id]; return e ? { id: e[0], nome: e[1], cor: e[2] } : { id: id || '?', nome: id || '—', cor: '#64748B' }; }
+  var F = { tela: null, d: new Date(), quem: '', per: 'hoje', q: '', osf: 'todas' };
+  F.d.setHours(0, 0, 0, 0);
+
+  var CSS = '#fx{position:fixed;inset:0;z-index:900;overflow:auto;-webkit-overflow-scrolling:touch;color:#0E1628;font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;' +
+    'background:radial-gradient(900px 600px at 8% -8%,#DCE8FF 0,transparent 60%),radial-gradient(700px 520px at 100% 0,#F4E7FF 0,transparent 60%),radial-gradient(800px 600px at 60% 110%,#E2F4F1 0,transparent 60%),#EEF2FA}' +
+    '#fx *{box-sizing:border-box}#fx .tp{position:sticky;top:0;z-index:3;background:rgba(238,242,250,.72);backdrop-filter:saturate(1.6) blur(20px);-webkit-backdrop-filter:saturate(1.6) blur(20px);border-bottom:1px solid rgba(14,22,40,.07)}' +
+    '#fx .tp1{max-width:1240px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 8px;display:flex;align-items:center;gap:12px}' +
+    '#fx .bk{border:1px solid rgba(14,22,40,.08);background:rgba(255,255,255,.8);border-radius:12px;min-height:38px;padding:0 14px;font:700 14px inherit;color:#0E1628;cursor:pointer}' +
+    '#fx h1{margin:0;font-size:22px;letter-spacing:-.5px}#fx .sp{flex:1}' +
+    '#fx nav{max-width:1240px;margin:0 auto;padding:0 16px 10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#fx nav::-webkit-scrollbar{display:none}' +
+    '#fx nav a{white-space:nowrap;text-decoration:none;color:#4A5670;font-weight:650;font-size:14px;padding:7px 12px;border-radius:999px;border:1px solid transparent}#fx nav a.on{background:#fff;color:#0E1628;border-color:rgba(37,99,235,.3);box-shadow:0 2px 8px rgba(37,99,235,.12)}' +
+    '#fx main{max-width:1240px;margin:0 auto;padding:16px 16px 60px;display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}' +
+    '#fx .c{grid-column:span 12;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);border-radius:22px;padding:18px;box-shadow:0 1px 1px rgba(20,30,60,.04),0 10px 30px rgba(30,50,110,.10);backdrop-filter:saturate(1.8) blur(22px);-webkit-backdrop-filter:saturate(1.8) blur(22px)}' +
+    '#fx .c h2{margin:0 0 2px;font-size:17px;letter-spacing:-.2px}#fx .c .sub{color:#8A95AB;font-size:13px;margin:0 0 12px}' +
+    '#fx .w8{grid-column:span 8}#fx .w4{grid-column:span 4}#fx .w6{grid-column:span 6}#fx .w3{grid-column:span 3}' +
+    '#fx .k small{color:#4A5670;font-weight:650;font-size:13px}#fx .k b{display:block;font-size:25px;letter-spacing:-.7px;margin-top:2px;font-variant-numeric:tabular-nums}#fx .k em{font-style:normal;font-size:13px;color:#8A95AB;font-weight:600}' +
+    '#fx .up{color:#14965B!important}#fx .dn{color:#D93A4A!important}' +
+    '#fx .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#fx .ch{border:1px solid rgba(14,22,40,.08);background:rgba(255,255,255,.6);border-radius:999px;padding:7px 13px;font:650 13px inherit;color:#4A5670;cursor:pointer}' +
+    '#fx .ch.on{background:#fff;color:#0E1628;border-color:rgba(37,99,235,.35);box-shadow:0 2px 8px rgba(37,99,235,.12)}' +
+    '#fx .dt{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.9);border-radius:14px;padding:3px}#fx .dt button{width:34px;height:34px;border:0;background:transparent;border-radius:10px;font-size:19px;cursor:pointer;color:#4A5670}#fx .dt span{min-width:150px;text-align:center;font-weight:700;font-size:14px}' +
+    '#fx table{width:100%;border-collapse:collapse;font-size:14px}#fx th{text-align:left;color:#8A95AB;font-weight:650;font-size:12px;padding:6px 8px;white-space:nowrap}#fx td{padding:9px 8px;border-top:1px solid rgba(14,22,40,.06);vertical-align:top}#fx td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}' +
+    '#fx .av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font-size:11px;font-weight:800;margin-right:6px;vertical-align:middle}' +
+    '#fx .pl{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:750;white-space:nowrap}#fx .g{background:#E3F6EC;color:#11744A}#fx .y{background:#FFF3D6;color:#93650B}#fx .r{background:#FDE7EA;color:#B42336}#fx .b{background:#E5EEFF;color:#1D4ED8}#fx .x{background:#EEF0F5;color:#5B6478}' +
+    '#fx .ev{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:9px 0;border-top:1px solid rgba(14,22,40,.06)}#fx .ev:first-child{border-top:0}#fx .ev time{font-variant-numeric:tabular-nums;color:#8A95AB;font-weight:650;font-size:13px}#fx .ev b{font-weight:700}' +
+    '#fx .tl{position:relative;height:30px;border-radius:9px;background:rgba(14,22,40,.05);margin-top:6px}#fx .tl i{position:absolute;top:5px;bottom:5px;border-radius:6px;opacity:.9}#fx .tl s{position:absolute;top:9px;width:6px;height:12px;border-radius:3px;text-decoration:none}' +
+    '#fx .hx{display:flex;justify-content:space-between;color:#8A95AB;font-size:11px;font-weight:600;margin-top:4px}' +
+    '#fx input.q{min-height:38px;border-radius:12px;border:1px solid rgba(14,22,40,.1);background:#fff;padding:0 12px;font:15px inherit;min-width:220px}' +
+    '#fx .vz{color:#8A95AB;padding:18px 0;text-align:center}#fx iframe{width:100%;border:0;border-radius:22px;min-height:calc(100vh - 150px);background:transparent}' +
+    '#fx .hb{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:18px}#fx .hb div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}#fx .hb u{display:block;width:100%;max-width:36px;border-radius:7px 7px 3px 3px;background:#2563EB;text-decoration:none}#fx .hb small{font-size:11px;color:#8A95AB;font-weight:600}#fx .hb em{font-style:normal;font-size:11px;font-weight:700;color:#4A5670}' +
+    '@media(max-width:900px){#fx .w8,#fx .w4,#fx .w6{grid-column:span 12}#fx .w3{grid-column:span 6}#fx .dt span{min-width:120px}}' +
+    '@media(max-width:600px){#fx .tp1{flex-wrap:wrap;gap:8px}#fx h1{font-size:19px;white-space:nowrap}#fx .bk{white-space:nowrap}#fx #fxTop{width:100%}#fx #fxTop .dt{width:100%;justify-content:space-between}#fx .hide-m{display:none}#fx table{font-size:13px}#fx td,#fx th{padding:7px 5px}#fx input.q{min-width:0;flex:1}}';
+
+  function abre(tela) {
+    if (tela === 'vivo') { fecha(); location.hash = '#/Main'; return; }
+    if (tela === 'ia') { if (window.GESIA) window.GESIA.abrir(); return; }
+    var fx = $('fx'); if (!fx) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); fx = document.createElement('div'); fx.id = 'fx'; document.body.appendChild(fx); }
+    F.tela = tela; document.documentElement.style.overflow = 'hidden';
+    var t = TELAS.find(function (x) { return x[0] === tela; }) || TELAS[0];
+    fx.innerHTML = '<div class="tp"><div class="tp1"><button class="bk" id="fxV">‹ Sede</button><h1>' + t[2] + ' ' + t[1] + '</h1><div class="sp"></div><div id="fxTop" class="bar"></div></div>' +
+      '<nav>' + TELAS.map(function (x) { return '<a href="#fx-' + x[0] + '" class="' + (x[0] === tela ? 'on' : '') + '">' + x[2] + ' ' + x[1] + '</a>'; }).join('') + '</nav></div><main id="fxM"><p class="vz c">Carregando…</p></main>';
+    $('fxV').onclick = fecha; fx.scrollTop = 0;
+    ({ painel: tPainel, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
+  }
+  function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; }
+  window.GESFX = { abre: abre, fecha: fecha };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#fx-"]'); if (!a) return;
+    e.preventDefault(); e.stopPropagation(); abre(a.getAttribute('href').slice(4));
+  }, true);
+
+  function seletorDia(cb) {
+    $('fxTop').innerHTML = '<div class="dt"><button id="dA" aria-label="Dia anterior">‹</button><span id="dN"></span><button id="dP" aria-label="Próximo dia">›</button></div>';
+    var pinta = function () { var h = new Date(); h.setHours(0, 0, 0, 0); $('dN').textContent = (+F.d === +h ? 'Hoje · ' : SEM[F.d.getDay()] + ' · ') + dia(F.d); $('dP').disabled = +F.d >= +h; $('dP').style.opacity = +F.d >= +h ? .3 : 1; };
+    $('dA').onclick = function () { F.d = new Date(+F.d - 864e5); if (F.d.getDay() === 0) F.d = new Date(+F.d - 864e5); pinta(); cb(); };
+    $('dP').onclick = function () { var h = new Date(); h.setHours(0, 0, 0, 0); if (+F.d >= +h) return; F.d = new Date(+F.d + 864e5); if (F.d.getDay() === 0 && +F.d < +h) F.d = new Date(+F.d + 864e5); pinta(); cb(); };
+    pinta();
+  }
+  var M = function (h) { $('fxM').innerHTML = h; };
+  var falha = function () { M('<p class="c vz">Sem conexão com o banco. Confira a internet.</p>'); };
+  function regsNave() { return api('GET', 'registros?select=os,dados&order=atualizado_em.desc&limit=1000').then(function (r) { return (r || []).map(function (x) { var d = x.dados || {}; d.os = d.os || x.os; return d; }); }); }
+  function avatar(p) { return '<span class="av" style="background:' + p.cor + '">' + esc(p.nome.slice(0, 2).toUpperCase()) + '</span>'; }
+
+  /* ---------- Painel ---------- */
+  function tPainel() { $('fxTop').innerHTML = ''; M('<div class="c" style="padding:0;background:transparent;border:0;box-shadow:none;backdrop-filter:none"><iframe src="painel/" title="Painel"></iframe></div>'); }
+
+  /* ---------- Fluxo de vendas: cada venda do dia, por hora e por atendente ---------- */
+  function tFluxo() {
+    seletorDia(tFluxo);
+    var d0 = +F.d, d1 = d0 + 864e5;
+    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(F.d) }), regsNave().catch(function () { return []; })]).then(function (r) {
+      var D = r[0] || { ss: [] }, NV = (r[1] || []).filter(function (x) { return !x.ex && +x.data >= d0 && +x.data < d1; });
+      var L = (D.ss || []).map(function (v) { return { h: v.hora || '', p: pessoa(v.func), cli: v.cliente || 'Consumidor', valor: +v.valor || 0, os: v.os || '', obs: v.obs || '', num: v.num, f: 'SS' }; })
+        .concat(NV.map(function (x) { return { h: hm(x.data), p: pessoa(x.dona), fin: x.fin && x.fin !== x.dona ? pessoa(x.fin) : null, cli: (x.cli && x.cli.nome) || 'Sem nome', valor: +x.total || 0, os: x.os, obs: x.canal === 'atacado' ? 'Atacado' : '', f: 'NAVE', desc: +x.desc || 0 }; }))
+        .sort(function (a, b) { return a.h < b.h ? -1 : 1; });
+      var tot = L.reduce(function (s, x) { return s + x.valor; }, 0), n = L.length;
+      var sp = +D.sem_passada || 0, pct = sp ? (tot / sp - 1) * 100 : null;
+      var H = {}; for (var h = 8; h <= 19; h++) H[h] = { n: 0, v: 0 };
+      L.forEach(function (x) { var hh = +String(x.h).slice(0, 2); if (H[hh]) { H[hh].n++; H[hh].v += x.valor; } });
+      var mx = Math.max.apply(null, Object.keys(H).map(function (k) { return H[k].v; })) || 1;
+      var P = {}; L.forEach(function (x) { var k = x.p.id; P[k] = P[k] || { p: x.p, n: 0, v: 0, ini: x.h, fim: x.h }; P[k].n++; P[k].v += x.valor; if (x.h < P[k].ini) P[k].ini = x.h; if (x.h > P[k].fim) P[k].fim = x.h; });
+      var PP = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.v - a.v; });
+      var h1 = '<div class="c w3 k"><small>Vendido no dia</small><b>' + R(tot) + '</b>' + (pct == null ? '' : '<em class="' + (pct >= 0 ? 'up' : 'dn') + '">' + (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct).toFixed(0) + '%</em> <em>vs. ' + SEM[F.d.getDay()] + ' passada</em>') + '</div>' +
+        '<div class="c w3 k"><small>Vendas</small><b>' + n + '</b><em>' + (D.sem_passada_n || 0) + ' na semana passada</em></div>' +
+        '<div class="c w3 k"><small>Ticket médio</small><b>' + R(n ? tot / n : 0) + '</b><em>por venda</em></div>' +
+        '<div class="c w3 k"><small>Primeira · última venda</small><b>' + (n ? L[0].h + ' · ' + L[n - 1].h : '—') + '</b><em>horário das vendas</em></div>';
+      var hb = '<div class="c w8"><h2>Vendas por hora</h2><p class="sub">Quanto foi vendido em cada hora do dia.</p><div class="hb">' + Object.keys(H).map(function (k) { var x = H[k]; return '<div><em>' + (x.v ? (x.v >= 1000 ? (x.v / 1000).toFixed(1).replace('.', ',') + 'k' : Math.round(x.v)) : '') + '</em><u style="height:' + Math.max(x.v ? 4 : 0, x.v / mx * 110) + 'px;' + (x.v ? '' : 'background:rgba(14,22,40,.06);height:4px') + '"></u><small>' + k + 'h</small></div>'; }).join('') + '</div></div>';
+      var pp = '<div class="c w4"><h2>Por atendente</h2><p class="sub">Vendas do dia e horário da primeira e da última.</p><table><tbody>' + (PP.length ? PP.map(function (x) { return '<tr><td>' + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b><br><small style="color:#8A95AB">' + x.n + ' vendas · ' + x.ini + '–' + x.fim + '</small></td><td class="n"><b>' + R(x.v) + '</b></td></tr>'; }).join('') : '<tr><td class="vz">Nenhuma venda.</td></tr>') + '</tbody></table></div>';
+      var ls = '<div class="c"><h2>Todas as vendas do dia</h2><p class="sub">Em ordem de horário. “SS” veio do SS Ótica (atualiza de hora em hora); “NAVE” foi feita no app.</p><div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Atendente</th><th>Cliente</th><th class="hide-m">OS / obs.</th><th style="text-align:right">Valor</th></tr></thead><tbody>' +
+        (L.length ? L.map(function (x) { return '<tr><td>' + esc(x.h) + '</td><td>' + avatar(x.p) + esc(x.p.nome) + (x.fin ? ' <small style="color:#8A95AB">→ ' + esc(x.fin.nome) + '</small>' : '') + '</td><td>' + esc(x.cli) + ' <span class="pl ' + (x.f === 'NAVE' ? 'b' : 'x') + '">' + x.f + '</span></td><td class="hide-m" style="color:#4A5670">' + esc([x.os && 'OS ' + x.os, x.obs].filter(Boolean).join(' · ')) + '</td><td class="n"><b>' + R(x.valor, 1) + '</b></td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhuma venda neste dia.</td></tr>') + '</tbody></table></div></div>';
+      M(h1 + hb + pp + ls);
+    }).catch(falha);
+  }
+
+  /* ---------- Horários: quem entrou, quando, pausas e saída ---------- */
+  function tHoras() {
+    seletorDia(tHoras);
+    Promise.all([api('POST', 'rpc/ges_atividade', { p_de: iso(F.d), p_ate: iso(F.d) }), api('POST', 'rpc/ges_dia', { p_data: iso(F.d) })]).then(function (r) {
+      var A = (r[0] || []).slice().reverse(), SS = (r[1] && r[1].ss) || [];
+      var P = {}; EQ.forEach(function (e) { P[e[0]] = { p: pessoa(e[0]), ev: [], vendas: [] }; });
+      A.forEach(function (x) { var p = pessoa(x[1]); if (!P[p.id]) P[p.id] = { p: p, ev: [], vendas: [] }; P[p.id].ev.push(x); });
+      SS.forEach(function (v) { var p = pessoa(v.func); if (P[p.id]) P[p.id].vendas.push(v.hora); });
+      var X = function (t) { var d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); return Math.max(0, Math.min(100, (m - 480) / (1170 - 480) * 100)); };
+      var Xh = function (hh) { var p = String(hh).split(':'); var m = +p[0] * 60 + (+p[1] || 0); return Math.max(0, Math.min(100, (m - 480) / (1170 - 480) * 100)); };
+      var linhas = Object.keys(P).map(function (k) { var o = P[k]; if (GER[k] && !o.ev.length) return ''; var ev = o.ev, vd = o.vendas.sort();
+        var ent = ev.length ? ev[0][0] : null, sai = ev.length ? ev[ev.length - 1][0] : null, pau = [], ab = null, saiuAp = ev.filter(function (x) { return /saiu do aparelho/.test(x[2]); }).pop();
+        ev.forEach(function (x) { if (/saiu para pausa/.test(x[2])) ab = x[0]; if (/voltou da pausa/.test(x[2]) && ab) { pau.push([ab, x[0]]); ab = null; } }); if (ab) pau.push([ab, null]);
+        var tp = pau.reduce(function (s, x) { return s + ((x[1] || Date.now()) - x[0]); }, 0);
+        var semNada = !ev.length && !vd.length;
+        var bar = '<div class="tl">' + (ent ? '<i style="left:' + X(ent) + '%;width:' + Math.max(1, X(saiuAp ? saiuAp[0] : sai) - X(ent)) + '%;background:' + o.p.cor + '33"></i>' : '') +
+          pau.map(function (x) { return '<i style="left:' + X(x[0]) + '%;width:' + Math.max(.8, X(x[1] || Date.now()) - X(x[0])) + '%;background:repeating-linear-gradient(45deg,#F59E0B66 0 4px,transparent 4px 8px)"></i>'; }).join('') +
+          vd.map(function (h) { return '<s title="venda ' + esc(h) + '" style="left:calc(' + Xh(h) + '% - 3px);background:' + o.p.cor + '"></s>'; }).join('') + '</div>';
+        return '<div style="padding:12px 0;border-top:1px solid rgba(14,22,40,.06)"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>' + avatar(o.p) + '<b>' + esc(o.p.nome) + '</b></span><span style="font-size:13px;color:#4A5670">' +
+          (semNada ? '<span class="pl x">sem registro no dia</span>' : (ent ? 'entrou <b>' + hm(ent) + '</b>' : 'sem PIN registrado') + (vd.length ? ' · 1ª venda <b>' + vd[0] + '</b> · última <b>' + vd[vd.length - 1] + '</b>' : '') + (pau.length ? ' · pausas <b>' + Math.round(tp / 6e4) + ' min</b>' : '') + (saiuAp ? ' · saiu <b>' + hm(saiuAp[0]) + '</b>' : sai && sai !== ent ? ' · última ação <b>' + hm(sai) + '</b>' : '')) +
+          '</span></div>' + bar + '</div>'; }).join('');
+      M('<div class="c"><h2>Horários do dia</h2><p class="sub">Faixa clara: do primeiro ao último registro no app (PIN). Listras: pausas. Tracinhos: cada venda no SS. Expediente 8h–19h30.</p>' + linhas +
+        '<div class="hx"><span>8h</span><span>10h</span><span>12h</span><span>14h</span><span>16h</span><span>18h</span><span>19h30</span></div>' +
+        '<p class="sub" style="margin-top:12px">Os registros de PIN, pausa e saída passaram a ser guardados no banco em 14/12/2026. Antes disso aparecem só as últimas ações do aparelho e os horários de venda do SS.</p></div>');
+    }).catch(falha);
+  }
+
+  /* ---------- Quem mexeu: tudo o que cada pessoa fez, com hora ---------- */
+  function tMexeu() {
+    $('fxTop').innerHTML = '<div class="bar">' + [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias']].map(function (x) { return '<button class="ch' + (F.per === x[0] ? ' on' : '') + '" data-per="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    document.querySelectorAll('#fx [data-per]').forEach(function (b) { b.onclick = function () { F.per = b.dataset.per; tMexeu(); }; });
+    var h = new Date(); h.setHours(0, 0, 0, 0); var de = F.per === 'hoje' ? h : new Date(+h - (+F.per - 1) * 864e5);
+    Promise.all([api('POST', 'rpc/ges_atividade', { p_de: iso(de), p_ate: iso(h) }), regsNave().catch(function () { return []; })]).then(function (r) {
+      var L = (r[0] || []).map(function (x) { return { t: +x[0], p: pessoa(x[1]), txt: x[2], tipo: 'app' }; });
+      (r[1] || []).forEach(function (o) { (o.eventos || []).forEach(function (e) { if (+e[0] < +de) return; var m = String(e[1]).match(/por (\w+)|· (\w+)$/); L.push({ t: +e[0], p: pessoa(m ? (m[1] || m[2]) : o.dona), txt: e[1], os: o.os, tipo: 'os' }); }); });
+      L.sort(function (a, b) { return b.t - a.t; });
+      var nomes = {}; L.forEach(function (x) { nomes[x.p.id] = x.p; });
+      var fil = L.filter(function (x) { return (!F.quem || x.p.id === F.quem) && (!F.q || norm(x.txt + ' ' + (x.os || '')).includes(norm(F.q))); });
+      var cnt = {}; L.forEach(function (x) { cnt[x.p.id] = (cnt[x.p.id] || 0) + 1; });
+      var dAnt = '';
+      M('<div class="c"><div class="bar" style="margin-bottom:12px"><button class="ch' + (F.quem ? '' : ' on') + '" data-q="">Todos · ' + L.length + '</button>' + Object.keys(nomes).map(function (k) { return '<button class="ch' + (F.quem === k ? ' on' : '') + '" data-q="' + k + '">' + esc(nomes[k].nome) + ' · ' + cnt[k] + '</button>'; }).join('') +
+        '<input class="q" id="mxQ" placeholder="Buscar: OS, cliente, desconto, pausa…" value="' + esc(F.q) + '"></div>' +
+        (fil.length ? fil.slice(0, 400).map(function (x) { var d = dia(new Date(x.t)), cab = d !== dAnt ? '<div style="margin:14px 0 2px;font-weight:800;color:#4A5670;font-size:13px">' + SEM[new Date(x.t).getDay()] + ' · ' + d + '</div>' : ''; dAnt = d;
+          return cab + '<div class="ev"><time>' + hm(x.t) + '</time><div>' + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b> · ' + esc(x.txt) + (x.os ? ' <span class="pl b">OS ' + esc(x.os) + '</span>' : '') + '</div></div>'; }).join('') : '<p class="vz">Nada registrado neste período.</p>') + '</div>');
+      document.querySelectorAll('#fx [data-q]').forEach(function (b) { b.onclick = function () { F.quem = b.dataset.q; tMexeu(); }; });
+      var q = $('mxQ'); if (F.qf) { F.qf = 0; q.focus(); q.setSelectionRange(q.value.length, q.value.length); } q.oninput = function () { clearTimeout(F.qt); F.qt = setTimeout(function () { F.q = q.value; F.qf = 1; tMexeu(); }, 350); };
+    }).catch(falha);
+  }
+
+  /* ---------- OS ---------- */
+  var ETAPA = ['Na loja', 'No laboratório', 'Pronta na loja', 'Entregue'];
+  function etapaDe(o) { if (o.entregue) return 3; var ev = (o.eventos || []).map(function (e) { return String(e[1]); }); var ult = ev.filter(function (t) { return /enviado ao laboratório|recebido do laboratório|entregue ao cliente/.test(t); }).pop() || '';
+    if (/entregue ao cliente/.test(ult)) return 3; if (/recebido do laboratório/.test(ult)) return 2; if (/enviado ao laboratório/.test(ult)) return 1; return 0; }
+  function tOS() {
+    var fs = [['todas', 'Todas'], ['0', 'Na loja'], ['1', 'No laboratório'], ['2', 'Prontas'], ['atr', 'Atrasadas'], ['3', 'Entregues']];
+    $('fxTop').innerHTML = '';
+    regsNave().then(function (R0) {
+      var L = R0.filter(function (o) { return !o.ex; }).map(function (o) { var et = etapaDe(o), ev = o.eventos || [], ult = ev[ev.length - 1] || [o.data, 'Venda concluída'];
+        var desde = ev.filter(function (e) { return /enviado ao laboratório/.test(e[1]); }).pop(); var dias = Math.floor((Date.now() - (desde ? desde[0] : o.data)) / 864e5);
+        return { o: o, et: et, ult: ult, dias: dias, atr: et === 1 && dias > 10, p: pessoa(o.dona) }; });
+      var c = { todas: L.length, atr: L.filter(function (x) { return x.atr; }).length }; [0, 1, 2, 3].forEach(function (k) { c[k] = L.filter(function (x) { return x.et === k; }).length; });
+      var fil = L.filter(function (x) { return F.osf === 'todas' || (F.osf === 'atr' ? x.atr : String(x.et) === F.osf); }).sort(function (a, b) { return +b.o.data - +a.o.data; });
+      var cor = ['x', 'y', 'g', 'b'];
+      M('<div class="c"><div class="bar" style="margin-bottom:12px">' + fs.map(function (f) { return '<button class="ch' + (F.osf === f[0] ? ' on' : '') + '" data-osf="' + f[0] + '">' + f[1] + ' · ' + c[f[0]] + '</button>'; }).join('') + '</div>' +
+        '<div style="overflow-x:auto"><table><thead><tr><th>OS</th><th>Cliente</th><th>Atendente</th><th>Fase</th><th class="hide-m">Última ação (quem mexeu)</th></tr></thead><tbody>' +
+        (fil.length ? fil.map(function (x) { return '<tr data-osx="' + esc(x.o.os) + '" style="cursor:pointer"><td><b>' + esc(x.o.os) + '</b><br><small style="color:#8A95AB">' + dia(new Date(+x.o.data)) + '</small></td><td>' + esc((x.o.cli && x.o.cli.nome) || '—') + '</td><td>' + avatar(x.p) + esc(x.p.nome) + '</td><td><span class="pl ' + (x.atr ? 'r' : cor[x.et]) + '">' + ETAPA[x.et] + (x.et === 1 ? ' · ' + x.dias + ' d' : '') + '</span></td><td class="hide-m" style="color:#4A5670">' + hm(x.ult[0]) + ' ' + dia(new Date(x.ult[0])) + ' · ' + esc(x.ult[1]) + '</td></tr>' +
+          '<tr data-osd="' + esc(x.o.os) + '" hidden><td colspan="5"><div style="padding:4px 0 8px">' + (x.o.eventos || []).slice().reverse().map(function (e) { return '<div class="ev"><time>' + hm(e[0]) + ' ' + dia(new Date(e[0])) + '</time><div>' + esc(e[1]) + '</div></div>'; }).join('') + '</div></td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhuma OS aqui.</td></tr>') + '</tbody></table></div>' +
+        '<p class="sub" style="margin-top:12px">OS feitas no app NAVE. Toque numa OS para ver tudo o que aconteceu com ela e quem fez. As OS antigas do SS entram aqui quando a cópia do SS passar a atualizar sozinha.</p></div>');
+      document.querySelectorAll('#fx [data-osf]').forEach(function (b) { b.onclick = function () { F.osf = b.dataset.osf; tOS(); }; });
+      document.querySelectorAll('#fx [data-osx]').forEach(function (tr) { tr.onclick = function () { var d = document.querySelector('#fx [data-osd="' + tr.dataset.osx + '"]'); if (d) d.hidden = !d.hidden; }; });
+    }).catch(falha);
+  }
+
+  /* ---------- WhatsApp ---------- */
+  function tWA() {
+    $('fxTop').innerHTML = '';
+    M('<div class="c w8"><h2>WhatsApp da loja</h2><p class="sub">O que esta tela vai mostrar quando o WhatsApp estiver ligado à NAVE.</p>' +
+      '<table><tbody>' + [['Conversas abertas agora', 'quem está atendendo cada cliente e há quanto tempo'], ['Sem resposta há mais de 2 h', 'alerta em vermelho, com o nome da atendente'], ['Tempo de resposta', 'média do dia por atendente'], ['Encerradas com motivo', 'comprou, só orçamento, sem resposta do cliente…'],
+        ['Volta no mesmo dia', 'vai para quem encerrou; em outro dia entra na fila mostrando o último atendimento'], ['Resumo do dia', 'conversas, vendas que vieram do WhatsApp e pendências']].map(function (x) { return '<tr><td><b>' + x[0] + '</b></td><td style="color:#4A5670">' + x[1] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="c w4"><h2>Para ligar</h2><p class="sub">Depende de uma coisa só.</p><p><span class="pl r">Falta</span> A Rúbia te adiciona como administrador do portfólio de negócios dela no Meta (Gerenciador de Negócios). Depois disso eu ligo o número da loja à NAVE sem tirar o WhatsApp do celular.</p><p style="color:#4A5670;font-size:14px">Enquanto isso, a tela de demonstração está no app das vendas (Mais › WhatsApp).</p></div>');
+  }
+
+  /* ---------- Equipe e metas ---------- */
+  function tEquipe() {
+    $('fxTop').innerHTML = '';
+    var h = new Date();
+    Promise.all([api('POST', 'rpc/ges_painel', { p_ano: h.getFullYear(), p_mes: h.getMonth() + 1 }), api('GET', 'nave_config?select=valor&chave=eq.metas'), api('POST', 'rpc/ges_dia', { p_data: iso(h) })]).then(function (r) {
+      var D = r[0] || {}, MT = (r[1] && r[1][0] && r[1][0].valor) || {}, DIA = (r[2] && r[2].ss) || [];
+      var mk = h.getFullYear() + '-' + pad(h.getMonth() + 1), kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {};
+      var meta = function (id) { return +(mm[id] != null ? mm[id] : mm.padrao != null ? mm.padrao : 120000); };
+      var hoje = {}; DIA.forEach(function (v) { var p = pessoa(v.func); hoje[p.id] = hoje[p.id] || { n: 0, v: 0 }; hoje[p.id].n++; hoje[p.id].v += +v.valor || 0; });
+      var L = (D.func || []).map(function (f) { return { p: pessoa(f[0]), v: +f[1], n: f[2] }; }).filter(function (x) { return !GER[x.p.id]; });
+      var du = 0, dr = 0, fim = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate(); for (var d = 1; d <= fim; d++) { var dd = new Date(h.getFullYear(), h.getMonth(), d).getDay(); if (dd !== 0) { if (d < h.getDate()) du++; else dr++; } }
+      M('<div class="c"><h2>Equipe no mês</h2><p class="sub">Vendas do mês, meta, quanto falta e quanto precisa vender por dia útil até o fim do mês (' + dr + ' dias úteis restantes).</p><div style="overflow-x:auto"><table><thead><tr><th>Atendente</th><th style="text-align:right">Hoje</th><th style="text-align:right">Mês</th><th style="text-align:right" class="hide-m">Vendas</th><th style="text-align:right" class="hide-m">Ticket</th><th>Meta</th><th style="text-align:right">Precisa por dia</th></tr></thead><tbody>' +
+        L.map(function (x, i) { var mt = meta(x.p.id), p = Math.min(100, x.v / mt * 100), hj = hoje[x.p.id] || { n: 0, v: 0 }; return '<tr><td>' + (i === 0 ? '🏆 ' : '') + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b></td><td class="n">' + R(hj.v) + '<br><small style="color:#8A95AB">' + hj.n + ' vendas</small></td><td class="n"><b>' + R(x.v) + '</b></td><td class="n hide-m">' + x.n + '</td><td class="n hide-m">' + R(x.n ? x.v / x.n : 0) + '</td>' +
+          '<td style="min-width:140px"><div style="height:8px;border-radius:8px;background:rgba(14,22,40,.07);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:' + p + '%;background:' + x.p.cor + '"></i></div><small style="color:#8A95AB">' + p.toFixed(0) + '% de ' + R(mt) + '</small></td><td class="n">' + (x.v >= mt ? '<span class="pl g">meta batida</span>' : R(dr ? (mt - x.v) / dr : mt - x.v)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<p class="sub" style="margin-top:12px">Para mudar a meta: app das vendas › Mais › Gerência › 🎯 Metas (com o seu PIN).</p></div>');
+    }).catch(falha);
+  }
+
+  /* ---------- Atacado ---------- */
+  function tAtac() {
+    $('fxTop').innerHTML = '<input class="q" id="atQ" placeholder="Buscar ótica, empresa, CNPJ" value="' + esc(F.aq || '') + '">';
+    var q = $('atQ'); q.oninput = function () { clearTimeout(F.at); F.at = setTimeout(function () { F.aq = q.value; carrega(); }, 300); };
+    var K = ['azul', 'amarela', 'vermelha', 'verde', 'prata', 'laranja', 'preta', 'marrom', 'rosa'], COR = { azul: '#3B82F6', amarela: '#FACC15', vermelha: '#EF4444', verde: '#22C55E', prata: '#CBD5E1', laranja: '#F97316', preta: '#111827', marrom: '#8B5A2B', rosa: '#EC4899' };
+    function carrega() {
+      Promise.all([api('POST', 'rpc/atac_busca', { q: F.aq || '' }), api('GET', 'nave_config?select=valor&chave=eq.atacado_tabela')]).then(function (r) {
+        var L = r[0] || [], T = (r[1] && r[1][0] && r[1][0].valor && r[1][0].valor.precos) || {};
+        M('<div class="c w4"><h2>Tabela do atacado</h2><p class="sub">Preço de cada bolinha.</p><table><tbody>' + K.map(function (k) { return '<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + COR[k] + ';margin-right:8px;vertical-align:-1px"></span>' + k + '</td><td class="n"><b>' + R(T[k], 1) + '</b></td></tr>'; }).join('') + '</tbody></table><p class="sub" style="margin-top:10px">Para mudar: app das vendas › Mais › Gerência › 📦 Atacado.</p></div>' +
+          '<div class="c w8"><h2>Clientes de atacado</h2><p class="sub">' + L.filter(function (c) { return c.boleto; }).length + ' com boleto liberado nesta lista. ⭐ = preço especial.</p><div style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th class="hide-m">CNPJ / CPF</th><th>Boleto</th><th class="hide-m">Última compra</th><th style="text-align:right">Compras</th></tr></thead><tbody>' +
+          (L.length ? L.map(function (c) { var esp = c.precos && Object.keys(c.precos).length; return '<tr><td><b>' + esc(c.fantasia || c.nome) + '</b>' + (esp ? ' ⭐' : '') + (c.fantasia && c.fantasia !== c.nome ? '<br><small style="color:#8A95AB">' + esc(c.nome) + '</small>' : '') + '</td><td class="hide-m">' + esc(c.doc || '—') + '</td><td>' + (c.boleto ? '<span class="pl g">liberado</span>' : '<span class="pl x">não</span>') + '</td><td class="hide-m">' + (c.ultima_venda ? dia(new Date(c.ultima_venda)) + '/' + String(c.ultima_venda).slice(2, 4) : '—') + '</td><td class="n">' + (c.n_vendas || 0) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhum cliente.</td></tr>') + '</tbody></table></div></div>');
+      }).catch(falha);
+    }
+    carrega();
+  }
+})();
