@@ -1491,7 +1491,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   function pulso(a, b, c, v) { if (a && b) PU.push({ a: a, b: b, t: 0, c: c, v: v || .012 }); }
   function alvo() {
     var a0 = -Math.PI / 2; core.tx = CX; core.ty = CY;
-    ST.forEach(function (s, i) { var a = a0 + i * 2 * Math.PI / 5; s.a = a; s.tx = CX + Math.cos(a) * R; s.ty = CY + Math.sin(a) * R * .86; });
+    ST.forEach(function (s, i) { var a = a0 - i * 2 * Math.PI / 5; s.a = a; s.tx = CX + Math.cos(a) * R; s.ty = CY + Math.sin(a) * R * .86; });
     IN.forEach(function (s, i) { var a = a0 + Math.PI / 7 + i * 2 * Math.PI / IN.length; s.tx = CX + Math.cos(a) * R * .56; s.ty = CY + Math.sin(a) * R * .5; });
     N.filter(function (n) { return n.k === 'lf'; }).forEach(function (n) { var s = n.pai, ix = +n.id.split('_')[1], a = s.a + (ix - 1) * .36; n.tx = CX + Math.cos(a) * R * 1.6; n.ty = CY + Math.sin(a) * R * 1.34; });
     N.forEach(function (n) { if (n.ox != null) { n.tx = CX + n.ox * R; n.ty = CY + n.oy * R; } });
