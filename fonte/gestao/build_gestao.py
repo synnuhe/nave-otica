@@ -76,14 +76,14 @@ for a, bb in [("'38 receitas vencendo'", "(GS.receitas_vencendo != null ? GS.rec
 D['script'] = sc
 # ---- Sede: prédio (do kit) + planta do Gemini, com botão Prédio | Planta ----
 db = D['body']; ia = db.index('<main'); ia = db.index('>', ia) + 1; iz = db.rindex('</main>')
-D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{verPredio}}" style="{{tgP}}">🏢 Prédio</button><button type="button" onClick="{{verPlanta}}" style="{{tgL}}">🗺️ Planta da loja</button></div>\n'
+D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{verPredio}}" style="{{tgP}}">🏢 Prédio</button><button type="button" onClick="{{verPlanta}}" style="{{tgL}}">🗺️ Planta</button><button type="button" onClick="{{verMapa}}" style="{{tgM}}">🧠 Mapa</button></div>\n'
   + '<sc-if value="{{vistaPredio}}" hint-placeholder-val="{{ true }}">' + db[ia:iz] + '</sc-if>\n'
-  + '<sc-if value="{{vistaPlanta}}" hint-placeholder-val="{{ false }}"><div id="sedePlanta" data-keep="1" style="width: 100%"></div></sc-if>\n' + db[iz:])
+  + '<sc-if value="{{vistaPlanta}}" hint-placeholder-val="{{ false }}"><div id="sedePlanta" data-keep="1" style="width: 100%"></div></sc-if>\n' + '<sc-if value="{{vistaMapa}}" hint-placeholder-val="{{ false }}"><div id="sedeMapa" data-keep="1" style="width: 100%"></div></sc-if>\n' + db[iz:])
 sc = D['script']
 sc = troca(sc, "    return Object.assign({}, C, { roomPolys,", """    const vista = s.vista || (function () { try { return localStorage.getItem('ges-vista') || 'predio'; } catch (e) { return 'predio'; } })();
     const verV = (v) => () => { try { localStorage.setItem('ges-vista', v); } catch (e) {} this.setState({ vista: v }); };
     const tg = (on) => 'min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; ' + (on ? 'border: 1px solid rgba(37,99,235,.35); background: #FFFFFF; color: #0E1628; box-shadow: 0 2px 8px rgba(37,99,235,.14)' : 'border: 1px solid rgba(14,22,40,.08); background: rgba(255,255,255,.55); color: #4A5670');
-    return Object.assign({}, C, { vistaPredio: vista !== 'planta', vistaPlanta: vista === 'planta', verPredio: verV('predio'), verPlanta: verV('planta'), tgP: tg(vista !== 'planta'), tgL: tg(vista === 'planta'), roomPolys,""", onde='Sede vista')
+    return Object.assign({}, C, { vistaPredio: vista === 'predio', vistaPlanta: vista === 'planta', vistaMapa: vista === 'mapa', verPredio: verV('predio'), verPlanta: verV('planta'), verMapa: verV('mapa'), tgP: tg(vista === 'predio'), tgL: tg(vista === 'planta'), tgM: tg(vista === 'mapa'), roomPolys,""", onde='Sede vista')
 # prédio noturno (só no tema escuro)
 CLARO = True  # 14/12/2026: Rúbia pediu a Gestão clara, em vidro (como o Painel)
 for a2, b2 in ([] if CLARO else [("'#F6F9FA'", "'#13254D'"), ("'#DCE5E8'", "'#0D1B3D'"), ("'#EEF3F4'", "'#1B3263'"), ("'#D9E2E5'", "'#162A55'"), ("'#D5DEE1'", "'#2B4A86'"), ("'#C6D1D5'", "'#2B4A86'"),
@@ -158,17 +158,27 @@ if 'src="sede-litz.webp"' not in sede: raise SystemExit('sede.js: imagem')
 ges += '\n' + sede.replace('src="sede-litz.webp"', 'src="' + img + '"')
 ges += '\n' + open(os.path.join(R, 'ia.js'), encoding='utf8').read()
 ges += '\n' + open(os.path.join(R, 'fluxo.js'), encoding='utf8').read()
+ges += '\n' + open(os.path.join(R, 'mapa.js'), encoding='utf8').read()
 # ---- 14/12/2026: o nosso fluxo dentro do kit do Vini (menu, salas do prédio e da planta) ----
 NAV_VELHO = '[["Sede.dc.html", "Sede"], ["Main.dc.html", "Hoje"], ["Mes.dc.html", "Mês"], ["Triagem.dc.html", "Triagem CNPJ"], ["Clientes.dc.html", "Clientes"], ["Produtos.dc.html", "Produtos"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Acesso.dc.html", "Equipe e auditoria"]]'
-NAV_NOVO = json.dumps([["Sede.dc.html", "Sede"], ["#fx-painel", "Painel"], ["Main.dc.html", "Ao vivo"], ["#fx-fluxo", "Fluxo de vendas"], ["#fx-horas", "Horários"], ["#fx-mexeu", "Quem mexeu"], ["#fx-os", "OS"], ["#fx-wa", "WhatsApp"], ["#fx-equipe", "Equipe e metas"], ["#fx-ia", "IA da equipe"], ["#fx-atac", "Atacado"], ["Mes.dc.html", "Mês"], ["Clientes.dc.html", "Clientes"], ["Produtos.dc.html", "Produtos"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Triagem.dc.html", "Triagem CNPJ"], ["Acesso.dc.html", "Permissões"]], ensure_ascii=False)
+NAV_NOVO = json.dumps([["Sede.dc.html", "Sede"], ["#fx-painel", "Painel"], ["#fx-corrida", "Corrida"], ["Main.dc.html", "Ao vivo"], ["#fx-fluxo", "Fluxo de vendas"], ["#fx-horas", "Horários"], ["#fx-mexeu", "Quem mexeu"], ["#fx-os", "OS"], ["#fx-wa", "WhatsApp"], ["#fx-equipe", "Equipe e metas"], ["#fx-ia", "IA da equipe"], ["#fx-atac", "Atacado"], ["Mes.dc.html", "Mês"], ["Clientes.dc.html", "Clientes"], ["Produtos.dc.html", "Produtos"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Triagem.dc.html", "Triagem CNPJ"], ["Acesso.dc.html", "Permissões"]], ensure_ascii=False)
 for k, v in S.items():
     sc = v['script']
     if NAV_VELHO in sc:
         sc = sc.replace(NAV_VELHO, NAV_NOVO).replace("this.common('Equipe e auditoria')", "this.common('Permissões')").replace("(label === 'Hoje' ?", "(label === 'Ao vivo' ?")
     v['script'] = sc
     v['body'] = v['body'].replace('display: flex; gap: 24px; overflow-x: auto', 'display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none')
+if CLARO:
+    for k, v in S.items():
+        v['body'] = re.sub(r'<div style="max-width: 1360px; margin: 0 auto; padding: 14px clamp\(16px, 4vw, 40px\) 0; font-size: 13px; color: #4A5560">\{\{scopeText\}\}</div>', '', v['body'])
+        v['css'] += '[aria-label="Escopo dos números"]{display:none!important}'
+    D = S['Sede.dc.html']; b = D['body']
+    b = b.replace('<span style="padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.7); font-size: 13px; font-weight: 600; color: #0B2E2B">Arraste uma sala para outro andar</span>', '<span style="padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.7); font-size: 13px; font-weight: 600; color: #0B2E2B">Toque numa sala para abrir</span>')
+    i1 = b.index('<div style="font-family: \'JetBrains Mono\', monospace; font-size: 12px; letter-spacing: 2px; color: #00739E">TUTORIAL')
+    i2 = b.index('Clique numa sala para entrar na tela dela.</div>', i1) + len('Clique numa sala para entrar na tela dela.</div>')
+    D['body'] = b[:i1] + '<div id="sedeCorrida" data-keep="1"></div>' + b[i2:]
 D = S['Sede.dc.html']; sc = D['script']
-for nome3, alvo in [('Diretoria', '#fx-painel'), ('Auditoria', '#fx-mexeu'), ('Biblioteca', '#fx-ia'), ('Sala de metas', '#fx-equipe'), ('Atacado', '#fx-atac'), ('Expedição', '#fx-os'), ('Laboratório', '#fx-os'), ('Caixa', '#fx-fluxo')]:
+for nome3, alvo in [('Diretoria', '#fx-painel'), ('Auditoria', '#fx-mexeu'), ('Biblioteca', '#fx-ia'), ('Sala de metas', '#fx-corrida'), ('Atacado', '#fx-atac'), ('Expedição', '#fx-os'), ('Laboratório', '#fx-os'), ('Caixa', '#fx-fluxo')]:
     sc, n3 = re.subn(r"(\['" + nome3 + r"', (?:[^\[\]]|\[[^\[\]]*\])*?, )'[A-Za-z]+\.dc\.html'", lambda m: m.group(1) + "'" + alvo + "'", sc, count=1)
     if n3 != 1: raise SystemExit('[salas] não achei ' + nome3)
 D['script'] = sc

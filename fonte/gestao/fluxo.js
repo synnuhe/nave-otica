@@ -5,7 +5,7 @@
   'use strict';
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
-  var TELAS = [['painel', 'Painel', '📊'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'OS', '🔬'], ['wa', 'WhatsApp', '💬'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦']];
+  var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'OS', '🔬'], ['wa', 'WhatsApp', '💬'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦']];
   var api = function (m, c, b) { return window.NaveNuvem.api(m, c, b); };
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -59,7 +59,7 @@
     fx.innerHTML = '<div class="tp"><div class="tp1"><button class="bk" id="fxV">‹ Sede</button><h1>' + t[2] + ' ' + t[1] + '</h1><div class="sp"></div><div id="fxTop" class="bar"></div></div>' +
       '<nav>' + TELAS.map(function (x) { return '<a href="#fx-' + x[0] + '" class="' + (x[0] === tela ? 'on' : '') + '">' + x[2] + ' ' + x[1] + '</a>'; }).join('') + '</nav></div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ painel: tPainel, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
+    ({ painel: tPainel, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
   }
   function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; }
   window.GESFX = { abre: abre, fecha: fecha };
@@ -82,6 +82,57 @@
 
   /* ---------- Painel ---------- */
   function tPainel() { $('fxTop').innerHTML = ''; M('<div class="c" style="padding:0;background:transparent;border:0;box-shadow:none;backdrop-filter:none"><iframe src="painel/" title="Painel"></iframe></div>'); }
+
+  /* ---------- Corrida de vendas: disputa do dia, da semana e do mês ---------- */
+  function periodo(m) { var h = new Date(); h.setHours(0, 0, 0, 0); var de = new Date(h);
+    if (m === 'sem') { var w = (h.getDay() + 6) % 7; de = new Date(+h - w * 864e5); } if (m === 'mes') de = new Date(h.getFullYear(), h.getMonth(), 1);
+    var ant = m === 'dia' ? [new Date(+h - 7 * 864e5), new Date(+h - 7 * 864e5)] : m === 'sem' ? [new Date(+de - 7 * 864e5), new Date(+de - 864e5)] : [new Date(h.getFullYear(), h.getMonth() - 1, 1), new Date(h.getFullYear(), h.getMonth(), 0)];
+    return { de: de, ate: h, ant: ant }; }
+  function serie(L, m, de) { var P = {};
+    L.forEach(function (v) { var p = pessoa(v[2]); if (GER[p.id] || !EQ.some(function (e) { return e[0] === p.id; })) return; var x;
+      if (m === 'dia') { var hm2 = String(v[1] || '12:00').split(':'); x = (+hm2[0] * 60 + (+hm2[1] || 0)); } else { var d = new Date(v[0] + 'T12:00:00'); x = Math.round((d - de) / 864e5); }
+      (P[p.id] = P[p.id] || { p: p, pts: [], tot: 0, n: 0 }); P[p.id].tot += +v[3] || 0; P[p.id].n++; P[p.id].pts.push([x, P[p.id].tot]); });
+    return Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.tot - a.tot; }); }
+  function grafCorrida(S, m, de) {
+    var Wd = 760, Hd = 300, pl = 64, pr = 70, pt = 16, pb = 30, x0, x1, lab = [];
+    if (m === 'dia') { var agora = new Date(), mn = agora.getHours() * 60 + agora.getMinutes(); x0 = 510; x1 = Math.max(1110, Math.min(1260, mn + 10)); for (var hh = 9; hh * 60 <= x1; hh += 2) lab.push([hh * 60, hh + 'h']); }
+    else if (m === 'sem') { x0 = 0; x1 = 5; ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].forEach(function (d, i) { lab.push([i, d]); }); }
+    else { x0 = 0; x1 = new Date(de.getFullYear(), de.getMonth() + 1, 0).getDate() - 1; [1, 5, 10, 15, 20, 25, x1 + 1].forEach(function (d) { lab.push([d - 1, String(d)]); }); }
+    var mx = Math.max.apply(null, S.map(function (s) { return s.tot; }).concat([1])), top = Math.ceil(mx / (mx > 50000 ? 10000 : mx > 10000 ? 5000 : 1000)) * (mx > 50000 ? 10000 : mx > 10000 ? 5000 : 1000);
+    var X = function (x) { return pl + (x - x0) / Math.max(1, x1 - x0) * (Wd - pl - pr); }, Y = function (v) { return pt + (1 - v / top) * (Hd - pt - pb); };
+    var o = '<svg viewBox="0 0 ' + Wd + ' ' + Hd + '" style="width:100%;height:auto;display:block">';
+    for (var i = 0; i <= 4; i++) { var v = top * i / 4; o += '<line x1="' + pl + '" x2="' + (Wd - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(14,22,40,.07)"/><text x="' + (pl - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" style="font:600 11px system-ui;fill:#8A95AB">' + (v >= 1000 ? (v / 1000).toLocaleString('pt-BR') + ' mil' : v) + '</text>'; }
+    lab.forEach(function (l) { o += '<text x="' + X(l[0]) + '" y="' + (Hd - 8) + '" text-anchor="middle" style="font:600 11px system-ui;fill:#8A95AB">' + l[1] + '</text>'; });
+    S.forEach(function (s) { var p = [[x0, 0]].concat(s.pts.map(function (q) { return [q[0], q[1]]; })); var d = 'M' + X(p[0][0]) + ',' + Y(0);
+      for (var j = 1; j < p.length; j++) { var a = p[j - 1], b = p[j], cxm = (X(a[0]) + X(b[0])) / 2; d += ' C' + cxm + ',' + Y(a[1]) + ' ' + cxm + ',' + Y(b[1]) + ' ' + X(b[0]) + ',' + Y(b[1]); }
+      var u = p[p.length - 1]; o += '<path d="' + d + '" fill="none" stroke="' + s.p.cor + '" stroke-width="3" stroke-linecap="round"/><circle cx="' + X(u[0]) + '" cy="' + Y(u[1]) + '" r="11" fill="' + s.p.cor + '" stroke="#fff" stroke-width="2"/><text x="' + X(u[0]) + '" y="' + (Y(u[1]) + 4) + '" text-anchor="middle" style="font:800 9px system-ui;fill:#fff">' + s.p.nome.slice(0, 2).toUpperCase() + '</text>'; });
+    return o + '</svg>'; }
+  function tCorrida() {
+    F.cm = F.cm || 'dia';
+    $('fxTop').innerHTML = '<div class="bar">' + [['dia', 'Hoje'], ['sem', 'Semana'], ['mes', 'Mês']].map(function (x) { return '<button class="ch' + (F.cm === x[0] ? ' on' : '') + '" data-cm="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    document.querySelectorAll('#fx [data-cm]').forEach(function (b) { b.onclick = function () { F.cm = b.dataset.cm; tCorrida(); }; });
+    var m = F.cm, pr = periodo(m), hj = new Date();
+    Promise.all([api('POST', 'rpc/ges_corrida', { p_de: iso(pr.de), p_ate: iso(pr.ate) }), api('POST', 'rpc/ges_corrida', { p_de: iso(pr.ant[0]), p_ate: iso(pr.ant[1]) }), api('GET', 'nave_config?select=valor&chave=eq.metas')]).then(function (r) {
+      var S0 = serie(r[0] || [], m, pr.de), A = {}; serie(r[1] || [], m === 'dia' ? 'sem' : m, pr.ant[0]).forEach(function (x) { A[x.p.id] = x.tot; });
+      var MT = (r[2] && r[2][0] && r[2][0].valor) || {}, mk = hj.getFullYear() + '-' + pad(hj.getMonth() + 1), kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {};
+      var meta = function (id) { return +(mm[id] != null ? mm[id] : mm.padrao != null ? mm.padrao : 120000); };
+      var nomeAnt = m === 'dia' ? SEM[hj.getDay()] + ' passada' : m === 'sem' ? 'semana passada' : 'mês passado';
+      var lider = S0[0];
+      M('<div class="c w8"><h2>' + (m === 'dia' ? 'Corrida de hoje' : m === 'sem' ? 'Corrida da semana' : 'Corrida do mês') + '</h2><p class="sub">Cada linha é uma atendente somando as vendas ' + (m === 'dia' ? 'ao longo do dia (8h30 às 18h30)' : m === 'sem' ? 'de segunda a sábado' : 'dia a dia') + '. Atualiza com as vendas do SS de hora em hora.</p>' + (S0.length ? grafCorrida(S0, m, pr.de) : '<p class="vz">Ainda sem vendas neste período.</p>') + '</div>' +
+        '<div class="c w4"><h2>' + (lider ? '🏆 ' + esc(lider.p.nome) + ' na frente' : 'Ranking') + '</h2><p class="sub">Comparando com ' + nomeAnt + '.</p><table><tbody>' +
+        S0.map(function (x, i) { var a = A[x.p.id] || 0, pc = a ? (x.tot / a - 1) * 100 : null, mt = meta(x.p.id);
+          return '<tr><td style="width:22px;color:#8A95AB;font-weight:800">' + (i + 1) + '</td><td>' + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b><br><small style="color:#8A95AB">' + x.n + ' vendas' + (pc == null ? '' : ' · <span class="' + (pc >= 0 ? 'up' : 'dn') + '">' + (pc >= 0 ? '▲' : '▼') + Math.abs(pc).toFixed(0) + '%</span>') + '</small>' +
+            (m === 'mes' ? '<div style="height:6px;border-radius:6px;background:rgba(14,22,40,.07);margin-top:5px;overflow:hidden"><i style="display:block;height:100%;width:' + Math.min(100, x.tot / mt * 100) + '%;background:' + x.p.cor + '"></i></div>' : '') + '</td><td class="n"><b>' + R(x.tot) + '</b></td></tr>'; }).join('') + '</tbody></table>' +
+        (m === 'mes' ? '<p class="sub" style="margin-top:10px">Barra: quanto já fez da meta do mês (' + R(meta('__')) + ').</p>' : '') + '</div>');
+    }).catch(falha);
+  }
+  /* mini corrida de hoje na Sede (ao lado do prédio) */
+  function corridaMini() { var el = document.getElementById('sedeCorrida'); if (!el || el.__t && Date.now() - el.__t < 60000) return; el.__t = Date.now();
+    var h = new Date(); api('POST', 'rpc/ges_corrida', { p_de: iso(h), p_ate: iso(h) }).then(function (r) { var S0 = serie(r || [], 'dia', h), mx = (S0[0] && S0[0].tot) || 1;
+      el.innerHTML = '<div style="font:12px \'JetBrains Mono\',monospace;letter-spacing:2px;color:#2563EB">CORRIDA DE HOJE</div><div style="font-size:20px;font-weight:800;margin:2px 0 10px">' + (S0[0] ? '🏆 ' + esc(S0[0].p.nome) + ' na frente' : 'Ainda sem vendas hoje') + '</div>' +
+        S0.map(function (x) { return '<div style="display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;margin-top:8px"><span class="av" style="display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font:800 11px system-ui;background:' + x.p.cor + '">' + esc(x.p.nome.slice(0, 2).toUpperCase()) + '</span><div><div style="font-weight:700;font-size:14px">' + esc(x.p.nome) + ' <small style="color:#8A95AB;font-weight:600">' + x.n + ' vendas</small></div><div style="height:7px;border-radius:7px;background:rgba(14,22,40,.07);margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:' + (x.tot / mx * 100) + '%;background:' + x.p.cor + ';border-radius:7px"></i></div></div><b style="font-variant-numeric:tabular-nums;font-size:14px">' + R(x.tot) + '</b></div>'; }).join('') +
+        '<a href="#fx-corrida" style="display:inline-flex;margin-top:14px;font-weight:750;color:#2563EB;text-decoration:none">Ver a corrida da semana e do mês →</a>'; }).catch(function () { el.__t = 0; }); }
+  setInterval(corridaMini, 1000);
 
   /* ---------- Fluxo de vendas: cada venda do dia, por hora e por atendente ---------- */
   function tFluxo() {
