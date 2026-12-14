@@ -12,4 +12,6 @@ if not m: raise SystemExit('sha256 não achado')
 h = h.replace('/*NUVEM*/', nuv, 1).replace('/*SHA*/', m.group(0), 1)
 os.makedirs(os.path.join(RAIZ, 'gestao', 'painel'), exist_ok=True)
 open(os.path.join(RAIZ, 'gestao', 'painel', 'index.html'), 'w', encoding='utf8').write(h)
+import shutil
+shutil.copy(os.path.join(RAIZ,'fonte','publico','logo-litz.png'), os.path.join(RAIZ,'gestao','painel','logo-litz.png'))
 print('ok painel', len(h) // 1024, 'KB')
