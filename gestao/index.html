@@ -957,11 +957,11 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
   var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'Ordem de serviço', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Clientes', '👥'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦'],
-    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️']];
+    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐']];
   /* 14/12/2026: menu nas áreas do SS que a Rúbia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
   var AREAS = [['painel', 'Painel', '📊', ['painel']], ['clientes', 'Clientes', '👥', ['clientes', 'atac', 'wa']], ['produtos', 'Produtos', '👓', ['produtos']], ['os', 'Ordem de serviço', '🔬', ['os']],
-    ['vendas', 'Vendas', '💳', ['vivo', 'fluxo', 'corrida']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['k:Financeiro']],
-    ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'k:Acesso', 'k:Fornecedores', 'k:Triagem']]];
+    ['vendas', 'Vendas', '💳', ['vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['k:Financeiro']],
+    ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'pin', 'k:Acesso', 'k:Fornecedores', 'k:Triagem']]];
   var KIT = { Mes: 'Mês (histórico)', Financeiro: 'Financeiro', Acesso: 'Equipe e permissões', Fornecedores: 'Fornecedores', Triagem: 'Triagem CNPJ' };
   var areaDe = function (t) { return AREAS.find(function (a) { return a[3].indexOf(t) >= 0; }) || AREAS[0]; };
   var nomeT = function (t) { if (t.indexOf('k:') === 0) return KIT[t.slice(2)]; var x = TELAS.find(function (y) { return y[0] === t; }); return x ? x[1] : t; };
@@ -981,7 +981,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   var F = { tela: null, d: new Date(), quem: '', per: 'hoje', q: '', osf: 'todas' };
   F.d.setHours(0, 0, 0, 0);
 
-  var CSS = '#fx{position:fixed;inset:0;z-index:900;overflow:auto;-webkit-overflow-scrolling:touch;color:#0E1628;font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;' +
+  var CSS = '#fx .btn{min-height:40px;padding:0 18px;border:0;border-radius:12px;background:#2563EB;color:#fff;font:750 14.5px -apple-system,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,.22)}#fx .btn:active{transform:scale(.98)}#fx{position:fixed;inset:0;z-index:900;overflow:auto;-webkit-overflow-scrolling:touch;color:#0E1628;font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;' +
     'background:radial-gradient(900px 600px at 8% -8%,#DCE8FF 0,transparent 60%),radial-gradient(700px 520px at 100% 0,#F4E7FF 0,transparent 60%),radial-gradient(800px 600px at 60% 110%,#E2F4F1 0,transparent 60%),#EEF2FA}' +
     '#fx *{box-sizing:border-box}#fx .tp{position:sticky;top:0;z-index:3;background:rgba(238,242,250,.72);backdrop-filter:saturate(1.6) blur(20px);-webkit-backdrop-filter:saturate(1.6) blur(20px);border-bottom:1px solid rgba(14,22,40,.07)}' +
     '#fx .tp1{max-width:1240px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 8px;display:flex;align-items:center;gap:12px}' +
@@ -1020,7 +1020,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       '<nav>' + AREAS.map(function (a) { return '<a href="' + hrefT(a[3][0]) + '" class="' + (a === areaDe(tela) ? 'on' : '') + '">' + a[2] + ' ' + a[1] + '</a>'; }).join('') + '</nav>' +
       (areaDe(tela)[3].length > 1 ? '<nav class="sub">' + areaDe(tela)[3].map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === tela ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</nav>' : '') + '</div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ painel: tPainel, clientes: tClientes, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
+    ({ painel: tPainel, clientes: tClientes, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin })[tela]();
   }
   function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; }
   /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rúbia) ---------- */
@@ -1150,9 +1150,9 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       ['#fx-estoque', '🗄️', 'Estoque', 'Parados, mais vendidos e o que repor'], ['#fx-os', '🔬', 'Ordens de serviço', 'Fases, atrasadas e histórico'], ['#fx-ia', '✨', 'IA da equipe', 'Conversas, dúvidas e o que ensinar']])); }
   function tCadastros() { $('fxTop').innerHTML = '';
     M(grade([['#/Acesso', '🔐', 'Equipe e permissões', 'Pessoas, PINs e quem pode o quê'], ['#fx-atac', '📦', 'Atacado', 'Tabela das bolinhas, boleto e preço especial por cliente'], ['#fx-comissoes', '💵', 'Comissões', 'Percentual de cada atendente'],
-      ['#fx-patrimonio', '🪑', 'Patrimônio', 'Móveis, equipamentos e computadores'], ['#/Fornecedores', '🚚', 'Fornecedores e laboratórios', 'Cadastro, prazos e contatos'], ['#/Triagem', '🏢', 'Triagem CNPJ', 'Quem é atacado e quem é varejo'],
+      ['#fx-metas', '🎯', 'Metas do mês', 'Meta de venda de cada atendente'], ['#fx-pin', '🔑', 'Trocar meu PIN', 'O seu PIN da gerência'], ['#fx-patrimonio', '🪑', 'Patrimônio', 'Móveis, equipamentos e computadores'], ['#/Fornecedores', '🚚', 'Fornecedores e laboratórios', 'Cadastro, prazos e contatos'], ['#/Triagem', '🏢', 'Triagem CNPJ', 'Quem é atacado e quem é varejo'],
       ['#fx-produtos', '👓', 'Produtos', 'Catálogo da loja'], ['#fx-clientes', '👥', 'Clientes', 'Cadastro e listas para chamar']]) +
-      '<p class="c sub" style="margin:0">Metas do mês: app das vendas › Mais › Gerência › 🎯 Metas.</p>'); }
+      '<p class="c sub" style="margin:0">Tudo o que você salva aqui (com o seu PIN) já vale na hora no app das meninas.</p>'); }
 
   /* ---------- Controle patrimonial ---------- */
   var CAT = ['Equipamento de ótica', 'Informática', 'Móveis', 'Eletrônicos', 'Expositores e vitrines', 'Veículos', 'Outros'];
@@ -1372,25 +1372,74 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       M('<div class="c"><h2>Equipe no mês</h2><p class="sub">Vendas do mês, meta, quanto falta e quanto precisa vender por dia útil até o fim do mês (' + dr + ' dias úteis restantes).</p><div style="overflow-x:auto"><table><thead><tr><th>Atendente</th><th style="text-align:right">Hoje</th><th style="text-align:right">Mês</th><th style="text-align:right" class="hide-m">Vendas</th><th style="text-align:right" class="hide-m">Ticket</th><th>Meta</th><th style="text-align:right">Precisa por dia</th></tr></thead><tbody>' +
         L.map(function (x, i) { var mt = meta(x.p.id), p = Math.min(100, x.v / mt * 100), hj = hoje[x.p.id] || { n: 0, v: 0 }; return '<tr><td>' + (i === 0 ? '🏆 ' : '') + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b></td><td class="n">' + R(hj.v) + '<br><small style="color:#8A95AB">' + hj.n + ' vendas</small></td><td class="n"><b>' + R(x.v) + '</b></td><td class="n hide-m">' + x.n + '</td><td class="n hide-m">' + R(x.n ? x.v / x.n : 0) + '</td>' +
           '<td style="min-width:140px"><div style="height:8px;border-radius:8px;background:rgba(14,22,40,.07);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:' + p + '%;background:' + x.p.cor + '"></i></div><small style="color:#8A95AB">' + p.toFixed(0) + '% de ' + R(mt) + '</small></td><td class="n">' + (x.v >= mt ? '<span class="pl g">meta batida</span>' : R(dr ? (mt - x.v) / dr : mt - x.v)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-        '<p class="sub" style="margin-top:12px">Para mudar a meta: app das vendas › Mais › Gerência › 🎯 Metas (com o seu PIN).</p></div>');
+        '<p class="sub" style="margin-top:12px">Para mudar a meta: <a href="#fx-metas">🎯 Metas do mês</a> (com o seu PIN).</p></div>');
     }).catch(falha);
   }
 
   /* ---------- Atacado ---------- */
+  var lerN = function (t) { t = String(t || '').trim(); if (!t) return null; var v = parseFloat(t.replace(/\./g, '').replace(',', '.')); return v > 0 ? Math.round(v * 100) / 100 : NaN; };
+  var fmN = function (v) { return v == null || v === '' ? '' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var INP = 'min-height:38px;border-radius:10px;border:1px solid rgba(14,22,40,.12);background:#fff;padding:0 10px;font:600 15px inherit;width:110px;text-align:right';
+  /* ---------- Atacado: tabela das bolinhas + clientes (boleto e preço especial), salvo aqui com o PIN ---------- */
   function tAtac() {
     $('fxTop').innerHTML = '<input class="q" id="atQ" placeholder="Buscar ótica, empresa, CNPJ" value="' + esc(F.aq || '') + '">';
     var q = $('atQ'); q.oninput = function () { clearTimeout(F.at); F.at = setTimeout(function () { F.aq = q.value; carrega(); }, 300); };
     var K = ['azul', 'amarela', 'vermelha', 'verde', 'prata', 'laranja', 'preta', 'marrom', 'rosa'], COR = { azul: '#3B82F6', amarela: '#FACC15', vermelha: '#EF4444', verde: '#22C55E', prata: '#CBD5E1', laranja: '#F97316', preta: '#111827', marrom: '#8B5A2B', rosa: '#EC4899' };
+    var bola = function (k) { return '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + COR[k] + ';margin-right:8px;vertical-align:-1px"></span>'; };
+    var L = [], T = {};
     function carrega() {
       Promise.all([api('POST', 'rpc/atac_busca', { q: F.aq || '' }), api('GET', 'nave_config?select=valor&chave=eq.atacado_tabela')]).then(function (r) {
-        var L = r[0] || [], T = (r[1] && r[1][0] && r[1][0].valor && r[1][0].valor.precos) || {};
-        M('<div class="c w4"><h2>Tabela do atacado</h2><p class="sub">Preço de cada bolinha.</p><table><tbody>' + K.map(function (k) { return '<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + COR[k] + ';margin-right:8px;vertical-align:-1px"></span>' + k + '</td><td class="n"><b>' + R(T[k], 1) + '</b></td></tr>'; }).join('') + '</tbody></table><p class="sub" style="margin-top:10px">Para mudar: app das vendas › Mais › Gerência › 📦 Atacado.</p></div>' +
-          '<div class="c w8"><h2>Clientes de atacado</h2><p class="sub">' + L.filter(function (c) { return c.boleto; }).length + ' com boleto liberado nesta lista. ⭐ = preço especial.</p><div style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th class="hide-m">CNPJ / CPF</th><th>Boleto</th><th class="hide-m">Última compra</th><th style="text-align:right">Compras</th></tr></thead><tbody>' +
-          (L.length ? L.map(function (c) { var esp = c.precos && Object.keys(c.precos).length; return '<tr><td><b>' + esc(c.fantasia || c.nome) + '</b>' + (esp ? ' ⭐' : '') + (c.fantasia && c.fantasia !== c.nome ? '<br><small style="color:#8A95AB">' + esc(c.nome) + '</small>' : '') + '</td><td class="hide-m">' + esc(c.doc || '—') + '</td><td>' + (c.boleto ? '<span class="pl g">liberado</span>' : '<span class="pl x">não</span>') + '</td><td class="hide-m">' + (c.ultima_venda ? dia(new Date(c.ultima_venda)) + '/' + String(c.ultima_venda).slice(2, 4) : '—') + '</td><td class="n">' + (c.n_vendas || 0) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhum cliente.</td></tr>') + '</tbody></table></div></div>');
+        L = r[0] || []; T = (r[1] && r[1][0] && r[1][0].valor && r[1][0].valor.precos) || {};
+        M('<div class="c w4"><h2>Tabela do atacado</h2><p class="sub">Preço de cada bolinha para cliente de atacado. Mude e toque em Salvar.</p><table><tbody>' + K.map(function (k) { return '<tr><td>' + bola(k) + k + '</td><td class="n"><input id="atb_' + k + '" inputmode="decimal" value="' + fmN(T[k]) + '" style="' + INP + '"></td></tr>'; }).join('') + '</tbody></table>' +
+          '<div style="color:#D93A4A;font-weight:700;min-height:18px" id="atbErr"></div><button class="btn" id="atbSalva" style="width:100%">Salvar tabela</button></div>' +
+          '<div class="c w8"><h2>Clientes de atacado</h2><p class="sub">' + L.filter(function (c) { return c.boleto; }).length + ' com boleto liberado nesta lista. ⭐ = preço especial. <b>Toque no cliente</b> para liberar o boleto ou combinar preço.</p><div id="atEd"></div><div style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th class="hide-m">CNPJ / CPF</th><th>Boleto</th><th class="hide-m">Última compra</th><th style="text-align:right">Compras</th></tr></thead><tbody>' +
+          (L.length ? L.map(function (c, i) { var esp = c.precos && Object.keys(c.precos).length; return '<tr data-at="' + i + '" style="cursor:pointer"><td><b>' + esc(c.fantasia || c.nome) + '</b>' + (esp ? ' ⭐' : '') + (c.fantasia && c.fantasia !== c.nome ? '<br><small style="color:#8A95AB">' + esc(c.nome) + '</small>' : '') + '</td><td class="hide-m">' + esc(c.doc || '—') + '</td><td>' + (c.boleto ? '<span class="pl g">liberado</span>' : '<span class="pl x">não</span>') + '</td><td class="hide-m">' + (c.ultima_venda ? dia(new Date(c.ultima_venda)) + '/' + String(c.ultima_venda).slice(2, 4) : '—') + '</td><td class="n">' + (c.n_vendas || 0) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhum cliente.</td></tr>') + '</tbody></table></div></div>');
+        $('atbSalva').onclick = function () { var pr = {}; for (var i = 0; i < K.length; i++) { var v = lerN($('atb_' + K[i]).value); if (v == null || isNaN(v)) { $('atbErr').textContent = 'Confira o preço da ' + K[i] + '.'; $('atb_' + K[i]).focus(); return; } pr[K[i]] = v; }
+          pedePin('Novos preços do atacado valem para todas as vendas de atacado.', function (quem, pin, fim) { api('POST', 'rpc/salvar_tabela_atacado', { p_precos: pr, p_por: quem, p_pin: pin }).then(function (r) { fim(r); if (r === 'ok') carrega(); }).catch(function () { fim('sem internet'); }); }); };
+        document.querySelectorAll('#fx [data-at]').forEach(function (tr) { tr.onclick = function () { edita(L[+tr.dataset.at]); }; });
       }).catch(falha);
     }
+    function edita(c) { var box = $('atEd'), P = c.precos || {}, bol = !!c.boleto, nm = c.fantasia || c.nome;
+      var des = function () { box.innerHTML = '<div style="border:1px solid rgba(37,99,235,.2);background:#F5F8FF;border-radius:18px;padding:14px;margin:6px 0 14px"><b style="font-size:16px">' + esc(nm) + '</b> <small style="color:#8A95AB">' + esc(c.doc || 'sem CPF/CNPJ') + '</small>' +
+        '<div style="display:flex;gap:8px;margin:10px 0"><button class="btn' + (bol ? '' : ' g2') + '" data-bol="1" style="' + (bol ? '' : 'background:#fff;color:#0E1628;border:1px solid rgba(14,22,40,.12)') + '">Boleto liberado</button><button class="btn" data-bol="" style="' + (!bol ? '' : 'background:#fff;color:#0E1628;border:1px solid rgba(14,22,40,.12)') + '">Sem boleto</button></div>' +
+        '<p class="sub" style="margin:0 0 6px">Preço especial (deixe vazio para usar a tabela):</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px">' + K.map(function (k) { return '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + bola(k) + k + '</span><input id="ate_' + k + '" inputmode="decimal" placeholder="' + fmN(T[k]) + '" value="' + fmN(P[k]) + '" style="' + INP + '"></label>'; }).join('') + '</div>' +
+        '<div style="color:#D93A4A;font-weight:700;min-height:18px" id="ateErr"></div><div style="display:flex;gap:8px"><button class="btn" id="ateSalva">Salvar</button><button class="btn" id="ateX" style="background:#fff;color:#0E1628;border:1px solid rgba(14,22,40,.12)">Fechar</button></div></div>';
+        box.querySelectorAll('[data-bol]').forEach(function (b) { b.onclick = function () { var vs = {}; K.forEach(function (k) { vs[k] = $('ate_' + k).value; }); bol = !!b.dataset.bol; des(); K.forEach(function (k) { $('ate_' + k).value = vs[k]; }); }; });
+        $('ateX').onclick = function () { box.innerHTML = ''; };
+        $('ateSalva').onclick = function () { var pr = {}; for (var i = 0; i < K.length; i++) { var v = lerN($('ate_' + K[i]).value); if (isNaN(v)) { $('ateErr').textContent = 'Confira o preço da ' + K[i] + '.'; return; } if (v != null) pr[K[i]] = v; }
+          pedePin(nm + ': ' + (bol ? 'boleto liberado' : 'sem boleto') + (Object.keys(pr).length ? ', ' + Object.keys(pr).length + ' preço(s) especial(is)' : '') + '.', function (quem, pin, fim) {
+            api('POST', 'rpc/atac_ger_cliente', { p_chave: c.chave, p_nome: c.nome || nm, p_ss_id: c.ss_id || null, p_doc: c.doc || '', p_boleto: bol, p_precos: pr, p_por: quem, p_pin: pin }).then(function (r) { fim(r); if (r === 'ok') carrega(); }).catch(function () { fim('sem internet'); }); }); }; };
+      des(); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     carrega();
   }
+  /* ---------- Metas do mês (mesma regra do app: nave_config 'metas', salvar_meta com o PIN) ---------- */
+  function tMetas() { $('fxTop').innerHTML = '';
+    var h = new Date(), mk = h.getFullYear() + '-' + pad(h.getMonth() + 1), nm = h.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    api('GET', 'nave_config?select=valor&chave=eq.metas').then(function (r) {
+      var MT = (r && r[0] && r[0].valor) || {}, kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {}, deste = MT[mk] || {};
+      var base = +(mm.padrao != null ? mm.padrao : 120000), EQ5 = [['juliana', 'Juliana'], ['glaucia', 'Gláucia'], ['sandi', 'Sandy'], ['nicole', 'Nycole'], ['gabriele', 'Gabriele']];
+      M('<div class="c w6"><h2>Meta de ' + nm + '</h2><p class="sub">Meta de venda do mês de cada atendente. Aparece para todas na Corrida, com quanto falta. ' + (MT[mk] ? '' : 'Ainda não lançada para este mês: vale a do último mês lançado.') + '</p>' +
+        '<label style="display:block;font-weight:700;margin:10px 0 4px">Para todas</label><div style="display:flex;gap:8px"><input id="mtT" inputmode="decimal" value="' + fmN(base) + '" style="' + INP + ';width:160px"><button class="btn" data-mt="">Salvar</button></div>' +
+        '<label style="display:block;font-weight:700;margin:16px 0 4px">Diferente para alguém (opcional)</label>' + EQ5.map(function (e) { var v = mm[e[0]]; return '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="width:90px">' + e[1] + '</span><input id="mt_' + e[0] + '" inputmode="decimal" placeholder="igual às outras" value="' + (v != null ? fmN(v) : '') + '" style="' + INP + ';width:160px"><button class="btn" data-mt="' + e[0] + '" style="background:#fff;color:#2563EB;border:1px solid rgba(37,99,235,.3)">Salvar</button></div>'; }).join('') +
+        '<p class="sub" style="margin-top:12px">Vale na hora no app das meninas. Para a meta do mês que vem, volte aqui no começo do mês.</p></div>' +
+        '<div class="c w6"><h2>Como está agora</h2><table><tbody>' + EQ5.map(function (e) { var v = mm[e[0]] != null ? mm[e[0]] : base; return '<tr><td>' + e[1] + '</td><td class="n"><b>' + R(v) + '</b></td></tr>'; }).join('') + '</tbody></table><p class="sub" style="margin-top:8px">Equipe: <b>' + R(EQ5.reduce(function (a, e) { return a + +(mm[e[0]] != null ? mm[e[0]] : base); }, 0)) + '</b> no mês.' + (deste.por ? ' Lançada por ' + (deste.por === 'mae' ? 'Rúbia' : 'Synnuhê') + '.' : '') + '</p></div>');
+      document.querySelectorAll('#fx [data-mt]').forEach(function (b) { b.onclick = function () { var qm = b.dataset.mt || null, inp = $(qm ? 'mt_' + qm : 'mtT'), v = lerN(inp.value); if (v == null || isNaN(v)) { inp.focus(); return; }
+        pedePin((qm ? EQ5.find(function (e) { return e[0] === qm; })[1] : 'Todas') + ': ' + R(v, 1) + ' em ' + h.toLocaleDateString('pt-BR', { month: 'long' }) + '.', function (quem, pin, fim) { api('POST', 'rpc/salvar_meta', { p_mes: mk, p_valor: v, p_por: quem, p_pin: pin, p_quem: qm }).then(function (r) { fim(r); if (r === 'ok') tMetas(); }).catch(function () { fim('sem internet'); }); }); }; });
+    }).catch(falha);
+  }
+  /* ---------- Trocar meu PIN (o mesmo PIN vale aqui e no app) ---------- */
+  function tPin() { $('fxTop').innerHTML = '';
+    var quem = 'pai'; try { quem = sessionStorage.getItem('ges-quem') || 'pai'; } catch (e) {}
+    var cp = function (id, t) { return '<label style="display:block;font-weight:700;margin:12px 0 4px">' + t + '</label><input id="' + id + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="' + INP + ';width:140px;letter-spacing:8px;text-align:center">'; };
+    M('<div class="c w6"><h2>Trocar o PIN de ' + (quem === 'mae' ? 'Rúbia' : 'Synnuhê') + '</h2><p class="sub">O PIN novo vale na hora aqui na gestão e no app das vendas, em todos os aparelhos. Evite 1111, 1234 ou datas fáceis.</p>' +
+      cp('pA', 'PIN atual') + cp('pN', 'PIN novo (4 números)') + cp('pC', 'Repita o PIN novo') + '<div style="font-weight:700;min-height:22px;margin-top:10px" id="pMsg"></div><button class="btn" id="pOk">Trocar PIN</button></div>');
+    $('pOk').onclick = function () { var a = $('pA').value, n = $('pN').value, c = $('pC').value, msg = function (t, ok) { $('pMsg').style.color = ok ? '#14965B' : '#D93A4A'; $('pMsg').textContent = t; };
+      if (!/^\d{4}$/.test(a) || !/^\d{4}$/.test(n)) return msg('Os PINs têm 4 números.'); if (n !== c) return msg('O PIN novo e a repetição não bateram.'); if (n === a) return msg('O novo tem que ser diferente do atual.');
+      if (/^(\d)\1{3}$/.test(n) || '0123456789 9876543210'.indexOf(n) >= 0) return msg('Esse PIN é fácil demais. Escolha outro.');
+      msg('Salvando…', 1); api('POST', 'rpc/trocar_pin', { p_id: quem, p_antigo: a, p_novo: n }).then(function (r) {
+        var MM = { antigo_errado: 'O PIN atual não confere.', fraco: 'Esse PIN é fácil demais. Escolha outro.', igual: 'O novo tem que ser diferente do atual.', repetido: 'Esse PIN já é de outra pessoa. Escolha outro.' };
+        if (r === 'ok') { ['pA', 'pN', 'pC'].forEach(function (i) { $(i).value = ''; }); msg('PIN trocado ✓ A partir de agora use o PIN novo em todos os aparelhos.', 1); } else msg(MM[r] || 'Não trocou. Tente de novo.'); }).catch(function () { msg('Sem internet.'); }); }; }
+
 })();
 
 /* NAVE Gestão · Mapa mental "Cérebro" (14/12/2026) — o protótipo aprovado (ideia do globo ao vivo da Shopify),
