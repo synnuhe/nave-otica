@@ -32,7 +32,7 @@
     { id: 'rubia', nome: 'Sala da Rúbia', g: 'Diretoria', r: [[735, 30, 852, 185]], lb: [806, 38], de: 'tm', c: [[770, 194], [770, 178], [795, 150]], tela: '#fx-painel', ic: '💼' },
     { id: 'lab', nome: 'Laboratório', g: 'Escritório', r: [[140, 205, 398, 300]], lb: [270, 214], de: 'ml', c: [[408, 252], [330, 262]], tela: '#fx-os', ic: '🔬' },
     { id: 'exp', nome: 'Expedição', g: 'Escritório', r: [[100, 300, 398, 410]], lb: [250, 312], de: 'l4', c: [[408, 355], [300, 368]], tela: '#fx-os', ic: '📦' },
-    { id: 'cli', nome: 'Clientes', g: 'Open space', r: [[478, 198, 636, 300]], lb: [548, 206], de: 'mm', c: [[628, 252]], tela: 'Clientes.dc.html', ic: '👥' },
+    { id: 'cli', nome: 'Clientes', g: 'Open space', r: [[478, 198, 636, 300]], lb: [548, 206], de: 'mm', c: [[628, 252]], tela: '#fx-clientes', ic: '👥' },
     { id: 'ata', nome: 'Atacado', g: 'Open space', r: [[470, 302, 636, 406]], lb: [545, 310], de: 'm4', c: [[628, 355]], tela: '#fx-atac', ic: '🏢' },
     { id: 'fin', nome: 'Financeiro', g: 'Open space', r: [[690, 198, 848, 300]], lb: [780, 206], de: 'mm', c: [[696, 252]], tela: 'Financeiro.dc.html', ic: '💰' },
     { id: 'forn', nome: 'Fornecedores', g: 'Open space', r: [[690, 302, 852, 406]], lb: [782, 310], de: 'm4', c: [[696, 355]], tela: 'Fornecedores.dc.html', ic: '🚚' },

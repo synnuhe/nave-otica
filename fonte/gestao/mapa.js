@@ -16,7 +16,7 @@
     { id: 'cx', n: 'Caixa', ic: '💳', g: 'loja', u: .5, v: .57, href: '#fx-fluxo', big: 1 },
     { id: 'lab', n: 'Laboratório', ic: '🔬', g: 'op', u: .72, v: .57, href: '#fx-os', big: 1 },
     { id: 'exp', n: 'Expedição', ic: '📦', g: 'op', u: .93, v: .57, href: '#fx-os' },
-    { id: 'cli', n: 'Clientes', ic: '👥', g: 'cli', u: .18, v: .86, href: 'Clientes.dc.html' },
+    { id: 'cli', n: 'Clientes', ic: '👥', g: 'cli', u: .18, v: .86, href: '#fx-clientes' },
     { id: 'ata', n: 'Atacado', ic: '🏢', g: 'cli', u: .39, v: .86, href: '#fx-atac' },
     { id: 'est', n: 'Estoque', ic: '🗄️', g: 'sup', u: .61, v: .86, href: 'Produtos.dc.html' },
     { id: 'for', n: 'Fornecedores', ic: '🚚', g: 'sup', u: .82, v: .86, href: 'Fornecedores.dc.html' }

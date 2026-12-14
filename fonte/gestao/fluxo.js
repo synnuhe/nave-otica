@@ -5,7 +5,7 @@
   'use strict';
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
-  var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'OS', '🔬'], ['wa', 'WhatsApp', '💬'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦']];
+  var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'OS', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Clientes', '👥'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦']];
   var api = function (m, c, b) { return window.NaveNuvem.api(m, c, b); };
   var $ = function (i) { return document.getElementById(i); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -59,7 +59,7 @@
     fx.innerHTML = '<div class="tp"><div class="tp1"><button class="bk" id="fxV">‹ Sede</button><h1>' + t[2] + ' ' + t[1] + '</h1><div class="sp"></div><div id="fxTop" class="bar"></div></div>' +
       '<nav>' + TELAS.map(function (x) { return '<a href="#fx-' + x[0] + '" class="' + (x[0] === tela ? 'on' : '') + '">' + x[2] + ' ' + x[1] + '</a>'; }).join('') + '</nav></div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ painel: tPainel, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
+    ({ painel: tPainel, clientes: tClientes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac })[tela]();
   }
   function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; }
   window.GESFX = { abre: abre, fecha: fecha };
@@ -82,6 +82,30 @@
 
   /* ---------- Painel ---------- */
   function tPainel() { $('fxTop').innerHTML = ''; M('<div class="c" style="padding:0;background:transparent;border:0;box-shadow:none;backdrop-filter:none"><iframe src="painel/" title="Painel"></iframe></div>'); }
+
+  /* ---------- Clientes: quem chamar e quando (dados do cadastro do SS) ---------- */
+  function wa(tel, txt) { var d = String(tel || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.length <= 11) d = '55' + d;
+    return '<a class="pl g" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + d + (txt ? '?text=' + encodeURIComponent(txt) : '') + '">WhatsApp</a>'; }
+  var dt = function (x) { if (!x) return '—'; var s = String(x); return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(2, 4); };
+  function tClientes() {
+    F.cl = F.cl || 'rv'; $('fxTop').innerHTML = '';
+    api('POST', 'rpc/ges_clientes', {}).then(function (D) { D = D || {};
+      var AB = [['rv', '👓 Receitas vencendo', D.rec_vencendo, 'Receita vence nos próximos 30 dias: hora de chamar para um exame e óculos novos.'],
+        ['rvd', '⏰ Receitas vencidas', D.rec_vencidas, 'Receita venceu nos últimos 60 dias e o cliente ainda não voltou.'],
+        ['an', '🎂 Aniversariantes', D.aniv, 'Fazem aniversário nos próximos 7 dias.'],
+        ['su', '💤 Sumidos', D.sumidos, 'Compraram 2 vezes ou mais e não voltam há mais de 1 ano e meio. Os que mais gastaram primeiro.'],
+        ['me', '⭐ Melhores clientes', D.melhores, 'Quem mais comprou, com compra nos últimos 12 meses.']];
+      var ab = AB.find(function (x) { return x[0] === F.cl; }) || AB[0], L = ab[2] || [];
+      var msg = { rv: 'Olá! Aqui é da Litz Armações. Sua receita está vencendo, que tal agendar um novo exame?', rvd: 'Olá! Aqui é da Litz Armações. Sua receita já venceu, vamos agendar um novo exame?', an: 'Olá! A Litz Armações deseja um feliz aniversário! 🎉', su: 'Olá! Aqui é da Litz Armações, sentimos sua falta!', me: '' }[ab[0]];
+      var k = function (t, v, sub) { return '<div class="c w3 k"><small>' + t + '</small><b>' + v + '</b><em>' + sub + '</em></div>'; };
+      M(k('Clientes cadastrados', (D.total || 0).toLocaleString('pt-BR'), 'no cadastro da loja') + k('Novos no mês', D.novos_mes || 0, 'cadastrados este mês') + k('Receitas vencendo', (D.rec_vencendo || []).length + ((D.rec_vencendo || []).length >= 120 ? '+' : ''), 'próximos 30 dias') + k('Sumidos', (D.sumidos || []).length, 'para chamar de volta') +
+        '<div class="c"><div class="bar" style="margin-bottom:6px">' + AB.map(function (x) { return '<button class="ch' + (x[0] === ab[0] ? ' on' : '') + '" data-cl="' + x[0] + '">' + x[1] + ' · ' + (x[2] || []).length + '</button>'; }).join('') + '</div><p class="sub">' + ab[3] + '</p>' +
+        '<div style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th class="hide-m">Telefone</th><th>' + (ab[0] === 'an' ? 'Aniversário' : ab[0] === 'su' || ab[0] === 'me' ? 'Última compra' : 'Receita vence') + '</th><th class="hide-m">' + (ab[0] === 'su' || ab[0] === 'me' ? 'Compras' : 'Última compra') + '</th><th style="text-align:right">' + (ab[0] === 'me' || ab[0] === 'su' ? 'Total comprado' : '') + '</th><th></th></tr></thead><tbody>' +
+        (L.length ? L.map(function (c) { return '<tr><td><b>' + esc(c.nome) + '</b>' + (c.pj ? ' <span class="pl x">CNPJ</span>' : '') + '</td><td class="hide-m">' + esc(c.tel || '—') + '</td><td>' + (ab[0] === 'an' ? esc(c.dia) : ab[0] === 'su' || ab[0] === 'me' ? dt(c.ult) : dt(c.val)) + '</td><td class="hide-m">' + (ab[0] === 'su' || ab[0] === 'me' ? (c.n || 0) + ' compras' : dt(c.ult)) + '</td><td class="n">' + (c.tot != null ? '<b>' + R(c.tot) + '</b>' : '') + '</td><td style="text-align:right">' + wa(c.tel, msg ? msg.replace('Olá!', 'Olá, ' + String(c.nome || '').split(' ')[0] + '!') : '') + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="vz">Ninguém nesta lista agora.</td></tr>') + '</tbody></table></div>' +
+        '<p class="sub" style="margin-top:12px">O botão WhatsApp abre a conversa com uma mensagem pronta (dá para mudar antes de enviar). Lista com até 120 clientes; os dados vêm do cadastro do SS.</p></div>');
+      document.querySelectorAll('#fx [data-cl]').forEach(function (b) { b.onclick = function () { F.cl = b.dataset.cl; tClientes(); }; });
+    }).catch(falha);
+  }
 
   /* ---------- Corrida de vendas: disputa do dia, da semana e do mês ---------- */
   function periodo(m) { var h = new Date(); h.setHours(0, 0, 0, 0); var de = new Date(h);
