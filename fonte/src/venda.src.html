@@ -2943,7 +2943,7 @@ function corridaSVG(D,alto){const W=420,H=Math.round(alto*.7),pl=80,pr=10,pt=12,
   if(D.sem){t0=D.ini;tFim=D.ini+6*864e5;marcas=['seg','ter','qua','qui','sex','sáb'].map((l,i)=>[D.ini+i*864e5+12*3600e3,l]);}
   else if(D.mes){t0=D.ini;tFim=new Date(d0.getFullYear(),d0.getMonth()+1,1).getTime();const nd=new Date(tFim-1).getDate();
     marcas=[1,5,10,15,20,25,nd].map(d=>[new Date(d0.getFullYear(),d0.getMonth(),d).getTime()+(d===nd?86399e3:0),String(d)]);}
-  else{t0=new Date(D.ini).setHours(9,0,0,0);tFim=Math.max(new Date(D.ini).setHours(19,0,0,0),Date.now());marcas=[9,11,13,15,17,19].map(hh=>[new Date(D.ini).setHours(hh,0,0,0),hh+'h']);}
+  else{t0=new Date(D.ini).setHours(8,30,0,0);tFim=Math.max(new Date(D.ini).setHours(19,0,0,0),Math.min(Date.now(),new Date(D.ini).setHours(23,59,0,0)));marcas=[[8.5,'8h30'],[11,'11h'],[13,'13h'],[15,'15h'],[17,'17h'],[19,'19h']].map(([hh,l])=>[new Date(D.ini).setHours(Math.floor(hh),hh%1?30:0,0,0),l]);}
   const ag=Math.min(Date.now(),tFim),bruto=Math.max(1000,...D.P.map(p=>p.tot));
   const passo=[500,1000,2000,2500,5000,10000,20000,25000,50000,100000].find(x=>bruto/x<=4)||200000,max=Math.ceil(bruto*1.08/passo)*passo;
   const X=t=>pl+(W-pl-pr)*Math.max(0,Math.min(1,(t-t0)/(tFim-t0))),Y=v=>H-pb-(H-pb-pt)*v/max;
