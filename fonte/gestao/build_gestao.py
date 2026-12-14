@@ -76,7 +76,7 @@ for a, bb in [("'38 receitas vencendo'", "(GS.receitas_vencendo != null ? GS.rec
 D['script'] = sc
 # ---- Sede: prédio (do kit) + planta do Gemini, com botão Prédio | Planta ----
 db = D['body']; ia = db.index('<main'); ia = db.index('>', ia) + 1; iz = db.rindex('</main>')
-D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{verMapa}}" style="{{tgM}}">🧠 Mapa mental</button><button type="button" onClick="{{verPredio}}" style="{{tgP}}">🏢 Prédio</button><button type="button" onClick="{{verPlanta}}" style="{{tgL}}">🗺️ Mapa da empresa</button><button type="button" onClick="{{verGrafo}}" style="{{tgG}}">🕸️ Graph View</button></div>\n'
+D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{verMapa}}" style="{{tgM}}">🧠 Mapa mental</button><button type="button" onClick="{{verPredio}}" style="{{tgP}}">🏢 Prédio</button><button type="button" onClick="{{verPlanta}}" style="{{tgL}}">🗺️ Mapa da empresa</button><button type="button" onClick="{{verGrafo}}" style="{{tgG}}">🧬 Rede neural</button></div>\n'
   + '<div id="sedeMapa" data-keep="1" style="{{dsM}}"></div>\n<div id="sedePlanta" data-keep="1" style="{{dsL}}"></div>\n<div id="sedeGrafo" data-keep="1" style="{{dsG}}"></div>\n'
   + '<sc-if value="{{vistaPredio}}" hint-placeholder-val="{{ true }}">' + db[ia:iz] + '</sc-if>\n' + db[iz:])
 sc = D['script']
