@@ -95,7 +95,7 @@
       '<a href="#fx-inicio" class="' + (atual === 'inicio' ? 'on' : '') + '"><i>🏠</i>Início</a><div class="sec">MÓDULOS</div>' +
       AREAS.map(function (a) { var on = ar === a; return '<a href="' + hrefT(a[3][0]) + '" class="' + (on ? 'on' : '') + '"><i>' + a[2] + '</i>' + a[1] + '</a>' +
         (on && a[3].length > 1 ? '<div class="sb">' + a[3].map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === atual ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</div>' : ''); }).join('') +
-      '<div class="sec">VER DE OUTRO JEITO</div><a href="#/Sede" class="' + (atual === 'sede' || atual === 'k:Sede' ? 'on' : '') + '"><i>🧠</i>Visualizações</a>' +
+      '<a href="#/Sede" data-emp="1" class="' + (atual === 'sede' || atual === 'k:Sede' ? 'on' : '') + '"><i>🏢</i>Empresa</a>' +
       '<div class="sec">CONTA</div><a href="#" data-gsb="atu"><i>🔄</i>Atualizar</a><a href="#" data-gsb="sair" style="color:#D93A4A"><i>🚪</i>Sair</a>';
   }
   /* Sair de verdade: apaga o login da loja e o PIN deste aparelho e volta para a tela de entrada */
@@ -115,6 +115,7 @@
   window.addEventListener('hashchange', function () { if (/^#\/Sede/.test(location.hash)) try { sessionStorage.setItem('ges-vis', '1'); } catch (e) {} });
   window.GESFX = { abre: abre, fecha: fecha, pessoa: pessoa };
   document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-emp]')) { try { if (!sessionStorage.getItem('ges-emp')) { localStorage.setItem('ges-vista', 'predio'); sessionStorage.setItem('ges-emp', '1'); } } catch (x) {} }
     var k = e.target.closest && e.target.closest('#fx a[href^="#/"], #gsb a[href^="#/"]'); if (k) { fecha(); return; }
     var a = e.target.closest && e.target.closest('a[href^="#fx-"]'); if (!a) return;
     e.preventDefault(); e.stopPropagation(); abre(a.getAttribute('href').slice(4));
