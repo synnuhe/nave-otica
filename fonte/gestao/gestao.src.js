@@ -2,6 +2,7 @@
    Lê o banco só para consulta. Não usa a sincronização do app das vendas (para não misturar o aparelho). */
 (function () {
   'use strict';
+  var HASH0 = location.hash || '';
   var EQ = [['juliana', 'Juliana', 'JU'], ['glaucia', 'Gláucia', 'GL'], ['sandi', 'Sandy', 'SA'], ['nicole', 'Nycole', 'NI'], ['gabriele', 'Gabriele', 'GA']];
   var GERS = { pai: ['pai', 'Synnuhê', 'SY'], mae: ['mae', 'Rúbia', 'RU'] };
   var hoje = new Date();
@@ -84,7 +85,8 @@
     '#gesGate .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}#gesGate .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}#gesGate .dots{font:900 30px monospace;letter-spacing:12px;text-align:center;min-height:40px;color:#2563EB}#gesGate .err{color:#D93A4A;font-weight:700;min-height:20px;font-size:14px}';
   function gate(html) { var g = document.getElementById('gesGate'); if (!g) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); g = document.createElement('div'); g.id = 'gesGate'; document.body.appendChild(g); } g.innerHTML = '<div class="cx"><h1>NAVE <b>GESTÃO</b></h1>' + html + '</div>'; return g; }
   function telaLogin(msg) {
-    gate('<p>Entre com o login da loja (o mesmo do app). Em computador de outra pessoa, saia da conta ao terminar.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username"><input id="gS" type="password" placeholder="Senha" autocomplete="current-password"><div class="err" id="gErr">' + (msg || '') + '</div><button class="on" id="gOk" style="width:100%">Entrar</button>');
+    gate('<p>Entre com o login da loja (o mesmo do app). Em computador de outra pessoa, saia da conta ao terminar.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username"><input id="gS" type="password" placeholder="Senha" autocomplete="current-password"><div class="err" id="gErr">' + (msg || '') + '</div><button class="on" id="gOk" style="width:100%">Entrar</button><a href="#" id="gEsq" style="display:block;text-align:center;margin-top:14px;font-size:14px;color:#2563EB;font-weight:700">Esqueci a senha</a>');
+    document.getElementById('gEsq').onclick = function (e) { e.preventDefault(); telaEsqueci(document.getElementById('gE').value.trim()); };
     document.getElementById('gOk').onclick = async function () { try { await window.NaveNuvem.entrar(document.getElementById('gE').value.trim(), document.getElementById('gS').value); comecar(); } catch (e) { document.getElementById('gErr').textContent = 'E-mail ou senha não conferem.'; } };
   }
   var PINH = null;
@@ -106,7 +108,28 @@
     desenha();
   }
   function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); if (window.__naveStart) window.__naveStart(); carregaMes(); carregaHoje(); setInterval(function () { if (document.visibilityState !== 'hidden') { carregaHoje(); if (G.ehMesAtual()) carregaMes(); } }, 20000); }
+  /* ---------- esqueci a senha: link por e-mail (Supabase) → volta aqui → a pessoa digita a senha nova ---------- */
+  var SB = 'https://ypysfxtfwxjsnwfktivj.supabase.co', SBK = 'sb_publishable_L87sv-fJFhAFZcOyHVybbw_F1L-4A11';
+  function telaEsqueci(em) {
+    gate('<p>Digite o e-mail da conta da loja. Vamos mandar um link para você criar uma senha nova.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username" value="' + String(em || '').replace(/"/g, '') + '"><div class="err" id="gErr"></div><button class="on" id="gOk" style="width:100%">Enviar o link</button><a href="#" id="gVolta" style="display:block;text-align:center;margin-top:14px;font-size:14px;color:#4A5670">‹ Voltar</a>');
+    document.getElementById('gVolta').onclick = function (e) { e.preventDefault(); telaLogin(); };
+    document.getElementById('gOk').onclick = async function () { var e = document.getElementById('gE').value.trim(), er = document.getElementById('gErr'); if (!/@/.test(e)) { er.textContent = 'Digite o e-mail.'; return; }
+      er.textContent = 'Enviando…'; try { var r = await fetch(SB + '/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + '/gestao/'), { method: 'POST', headers: { apikey: SBK, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e }) });
+        if (!r.ok && r.status !== 429) throw 0; gate('<p>Pronto! Se esse e-mail for da conta da loja, chega um link em alguns minutos (olhe também o spam). Abra o link <b>neste mesmo aparelho</b> e crie a senha nova.</p><button class="on" id="gOk" style="width:100%">Voltar ao login</button>'); document.getElementById('gOk').onclick = function () { telaLogin(); }; }
+      catch (x) { er.textContent = 'Não consegui enviar. Confira a internet e tente de novo.'; } };
+  }
+  function telaNovaSenha(tk) {
+    gate('<p>Crie a senha nova da conta da loja (mínimo 8 caracteres). Ela vale também no app das vendas.</p><input id="gS" type="password" placeholder="Senha nova" autocomplete="new-password"><input id="gS2" type="password" placeholder="Repita a senha nova" autocomplete="new-password"><div class="err" id="gErr"></div><button class="on" id="gOk" style="width:100%">Salvar senha nova</button>');
+    document.getElementById('gOk').onclick = async function () { var a = document.getElementById('gS').value, b = document.getElementById('gS2').value, er = document.getElementById('gErr');
+      if (a.length < 8) { er.textContent = 'Use pelo menos 8 caracteres.'; return; } if (a !== b) { er.textContent = 'As duas não bateram.'; return; }
+      er.textContent = 'Salvando…'; try { var r = await fetch(SB + '/auth/v1/user', { method: 'PUT', headers: { apikey: SBK, Authorization: 'Bearer ' + tk.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: a }) }), j = await r.json().catch(function () { return {}; });
+        if (!r.ok) { er.textContent = /same|different/i.test(j.msg || j.error_description || '') ? 'Escolha uma senha diferente da antiga.' : /weak|short|length/i.test(j.msg || '') ? 'Senha fraca demais. Use letras e números.' : 'O link expirou. Peça outro em "Esqueci a senha".'; return; }
+        try { localStorage.setItem('nave-nuvem-sessao', JSON.stringify({ access: tk.access_token, refresh: tk.refresh_token, expira: Date.now() + (+tk.expires_in || 3600) * 1000, email: j.email })); } catch (_) {}
+        location.replace(location.pathname); } catch (x) { er.textContent = 'Sem internet. Tente de novo.'; } };
+  }
   function comecar() {
+    var hs = HASH0; HASH0 = ''; if (/type=recovery/.test(hs) && /access_token=/.test(hs)) { var tk = {}; hs.replace(/^#/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); tk[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }); try { history.replaceState(null, '', location.pathname); } catch (_) {} telaNovaSenha(tk); return; }
+    if (/error_description=/.test(hs)) { try { history.replaceState(null, '', location.pathname); } catch (_) {} telaLogin('O link expirou ou já foi usado. Peça outro em "Esqueci a senha".'); return; }
     if (!window.NaveNuvem || !window.NaveNuvem.status().logado) { telaLogin(); return; }
     var q = null; try { q = sessionStorage.getItem('ges-quem'); } catch (_) {}
     if (q && GERS[q]) { G.quem = GERS[q]; abrir(); } else telaPin();

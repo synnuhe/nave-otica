@@ -1163,7 +1163,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <div class="chips" style="justify-content:flex-end"><button class="chip" type="button" id="qrX">Cancelar</button><button class="chip on" type="button" id="qrOk">Ok</button></div>
 </div></div>
 <!--NAVE-NUVEM-->
-<script>
+<script>/* link de 'esqueci a senha' que caiu no app: leva para a tela de senha nova da gestão */if(/type=recovery|error_description=/.test(location.hash||'')&&!/\/gestao/.test(location.pathname))location.replace('/gestao/'+location.hash);
 const DATA = __DATA__;
 const LOGO = "data:image/png;base64,__LOGO__";
 
