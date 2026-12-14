@@ -545,6 +545,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 #s-wa .wahd button{background:none;border:0;color:var(--ink);font-size:24px;cursor:pointer;padding:2px 8px}#s-wa .wahd .wam small{white-space:normal}
 .rankbt{display:flex;align-items:center;gap:10px;width:100%;margin-top:18px;padding:14px 16px;border-radius:18px;border:1px solid rgba(34,229,255,.4);background:linear-gradient(90deg,rgba(34,229,255,.14),rgba(155,124,255,.10));color:var(--ink);text-align:left;cursor:pointer}
 .rankbt .rk1{font-weight:800;font-size:17px;white-space:nowrap}.rankbt .rk2{flex:1;font-size:13px;color:#FFD86B;font-weight:700}.rankbt .rk3{font-size:24px;color:#7CF0FF}
+#rankTop{position:fixed;top:calc(4px + env(safe-area-inset-top,0px));z-index:39;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,216,107,.45);background:rgba(10,20,50,.6);backdrop-filter:blur(8px);font-size:17px;line-height:1;padding:0;cursor:pointer;box-shadow:0 0 10px rgba(255,216,107,.25)}#rankTop[hidden]{display:none}
 #rankTela{position:fixed;inset:0;z-index:36;overflow-y:auto;background:radial-gradient(120% 80% at 50% 0%,#0B1E4A,#050B1E 70%);padding:calc(env(safe-area-inset-top,0px) + 8px) 14px calc(env(safe-area-inset-bottom,0px) + 30px)}#rankTela[hidden]{display:none}
 #rankTela .rkhd{display:flex;align-items:center;gap:8px;margin:4px 0 4px}#rankTela .rkhd button{background:none;border:0;color:var(--ink);font-size:30px;padding:0 10px 4px 0;cursor:pointer}#rankTela .rkhd b{font-size:19px}
 #rankTela .rkcorpo{max-width:720px;margin:0 auto}#rankTela .corrida{margin-top:6px}
@@ -3225,7 +3226,11 @@ function rankBotao(){return `<button type="button" class="rankbt" id="rankBt"><s
 function abreRanking(){let o=$('rankTela');if(!o){o=document.createElement('div');o.id='rankTela';document.body.appendChild(o);}
   o.innerHTML=`<div class="rkhd"><button type="button" id="rankFecha" aria-label="Voltar">‹</button><b>Ranking de vendas</b></div><div class="rkcorpo">${corridaHTML(true)}</div>`;o.hidden=false;
   $('rankFecha').onclick=()=>{o.hidden=true;};}
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#rankBt'))abreRanking();});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#rankBt,#rankTop'))abreRanking();});
+/* Ranking no topo (Synnuhê, 14/12/2026): troféu discreto ao lado do selo "☁ salvo", em qualquer tela, para quem está logada */
+(()=>{const b=document.createElement('button');b.type='button';b.id='rankTop';b.setAttribute('aria-label','Ranking de vendas');b.textContent='🏆';document.body.appendChild(b);
+  const pos=()=>{const s=document.getElementById('nave-nuvem-selo');const w=s&&s.style.display!=='none'&&s.offsetWidth?s.offsetWidth+16:10;b.style.right=w+'px';b.hidden=!S.sess;};
+  pos();setInterval(pos,1500);})();
 function atualizaPend(){
   const P=pendencias(),n=P.enviar+P.arrumar;
   const b=document.querySelector('.tabbar [data-tab="os"]');let bd=b.querySelector('.badge');
@@ -3234,7 +3239,7 @@ function atualizaPend(){
   if($('rankTela')&&!$('rankTela').hidden&&!S.corAberta){const c=$('rankTela').querySelector('.corrida');if(c)c.outerHTML=corridaHTML(true);}
   const box=$('pendBox');if(!box)return;
   const it=[['enviar',0,'para enviar ao laboratório','var(--amber)','enviar'],['lab',1,'no laboratório','var(--magenta)','no lab'],['arrumar',2,'voltaram: arrumar','var(--cyan)','arrumar'],['retirada',3,'aguardando retirada','var(--green)','retirada']];
-  box.innerHTML=rankBotao()+`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>${P.ass?`<button class="assfx" type="button" data-pe="8"><i></i>🛠 <b>${P.ass}</b> ${P.ass===1?'OS em assistência':'OS em assistência'}<span>ver</span></button>`:''}${(()=>{const A=emAlerta();if(!A.length)return '';const v=A.filter(a=>a.atr>0).length;
+  box.innerHTML=`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>${P.ass?`<button class="assfx" type="button" data-pe="8"><i></i>🛠 <b>${P.ass}</b> ${P.ass===1?'OS em assistência':'OS em assistência'}<span>ver</span></button>`:''}${(()=>{const A=emAlerta();if(!A.length)return '';const v=A.filter(a=>a.atr>0).length;
     return `<button class="assfx alertafx" type="button" id="pendAlerta"><i></i>⏰ <b>${A.length}</b> ${A.length===1?'OS em alerta de prazo':'OS em alerta de prazo'}${v?` · ${v} ${v===1?'atrasada':'atrasadas'}`:''}<span>ver</span></button>`;})()}`;
   box.insertAdjacentHTML('beforeend',waCartao());$('waCard')&&($('waCard').onclick=()=>waAbrir(null));
   $('pendAlerta')&&($('pendAlerta').onclick=verAlertas);
