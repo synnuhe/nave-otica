@@ -3628,7 +3628,7 @@ function desenhaFicha(c,f,X,Y,W,logo){
   // QR
   const svg=f.sub?NAVEQR('NAVE:'+f.sub,62):'';const vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
   /* QR nítido: cada quadradinho com número inteiro de pixels (antes saía borrado e o leitor não pegava) */
-  if(vb&&pd){const mod=Math.max(3,Math.floor(66*k/vb)),q=mod*vb,qx=Math.round(X+W-q),qy=Math.round(Y+2*k);c.save();c.fillStyle='#fff';c.fillRect(qx-2*mod,qy-mod,q+3*mod,q+2*mod);c.translate(qx,qy);c.scale(mod,mod);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
+  /* 14/12/2026: o QR fica só embaixo, grande ("BIPE AQUI") — dois QR na mesma ficha confundiam */
   c.textAlign='right';F(9.5);T('OS principal',740-76,20,'#444');F(13,700);T(d(f.os),740-76,36);F(9.5);T(new Date(f.data).toLocaleDateString('pt-BR'),740-76,50,'#444');c.textAlign='left';
   c.fillStyle='#111';c.fillRect(X,Y+70*k,W,2*k);
   F(9,700);T('CLIENTE',0,92,'#555');F(14,700);T(d(f.cliente),62,93);
@@ -5515,22 +5515,32 @@ function lerQR(continua){quem('Quem está bipando?',p=>{
 let qrStream=null,qrTimer=null;
 function jsqrCarrega(){if(window.jsQR)return Promise.resolve(true);return new Promise(ok=>{const s=document.createElement('script');s.src='jsqr.js';s.onload=()=>ok(!!window.jsQR);s.onerror=()=>ok(false);document.head.appendChild(s);});}
 async function camStart(){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!(await jsqrCarrega()))return;
-  try{qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});}
-  catch(_){$('qrQuem').textContent+=' · câmera não liberada: tire foto ou digite o código';return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('qrQuem').textContent+=' · sem câmera ao vivo: tire foto ou digite o código';return;}
+  const [okJ,okZ]=await Promise.all([jsqrCarrega(),zxCarrega()]);if($('qrBox').hidden)return;
+  const v=$('qrVid');v.setAttribute('playsinline','');v.setAttribute('muted','');v.muted=true;$('qrCam').hidden=false;
+  let feito=false;const achou=t=>{if(feito||!t)return;feito=true;camStop();$('qrBox').hidden=true;try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}processaQR(t);};
+  const VID={facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}};
+  /* 1º caminho: o mesmo do leitor de código de barras (ZXing abre a câmera e lê) — é o que funciona nos iPhones da loja */
+  let abriu=false;
+  if(okZ&&window.ZXing){try{const h=new Map();h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.QR_CODE]);h.set(ZXing.DecodeHintType.TRY_HARDER,true);
+    qrZX=new ZXing.BrowserMultiFormatReader(h,150);
+    await qrZX.decodeFromConstraints({audio:false,video:VID},'qrVid',res=>{if(res)achou(res.getText());});abriu=true;qrStream=v.srcObject||null;}catch(_){try{qrZX&&qrZX.reset();}catch(__){}qrZX=null;}}
+  /* 2º caminho: abre a câmera direto */
+  if(!abriu){try{qrStream=await navigator.mediaDevices.getUserMedia({video:VID,audio:false});}
+    catch(_){try{qrStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});}catch(__){$('qrQuem').textContent+=' · câmera não liberada: tire foto ou digite o código';$('qrCam').hidden=true;return;}}
+    if($('qrBox').hidden){camStop();return;}v.srcObject=qrStream;try{await v.play();}catch(_){}}
   if($('qrBox').hidden){camStop();return;}
-  const v=$('qrVid');v.srcObject=qrStream;$('qrCam').hidden=false;try{await v.play();}catch(_){}
-  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
-  let vez=0;
-  qrTimer=setInterval(()=>{if(!v.videoWidth)return;const vw=v.videoWidth,vh=v.videoHeight;let w,h;
-    /* alterna: quadro inteiro em resolução boa / centro ampliado (QR pequeno da ficha) */
-    if(vez++%2===0){w=Math.min(vw,960);h=Math.round(vh*w/vw);c.width=w;c.height=h;x.drawImage(v,0,0,w,h);}
-    else{const cw=Math.round(vw*.5),ch=Math.round(vh*.5);w=cw;h=ch;c.width=w;c.height=h;x.drawImage(v,Math.round((vw-cw)/2),Math.round((vh-ch)/2),cw,ch,0,0,w,h);}
-    const r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});
-    if(r&&r.data){camStop();$('qrBox').hidden=true;try{navigator.vibrate&&navigator.vibrate(60);}catch(_){}processaQR(r.data);}},180);}
-function camStop(){clearInterval(qrTimer);qrTimer=null;if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null;}const v=$('qrVid');if(v)v.srcObject=null;if($('qrCam'))$('qrCam').hidden=true;}
+  /* jsQR em paralelo no mesmo vídeo: quadro inteiro, centro 70% e centro 45% */
+  if(okJ&&window.jsQR){const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let vez=0,ocupado=false;
+    qrTimer=setInterval(()=>{if(ocupado||feito||!v.videoWidth)return;ocupado=true;try{const vw=v.videoWidth,vh=v.videoHeight,f=[1,.7,.45][vez++%3],cw=Math.round(vw*f),ch=Math.round(vh*f),esc=Math.min(1,900/cw),w=Math.round(cw*esc),h=Math.round(ch*esc);
+      c.width=w;c.height=h;x.drawImage(v,Math.round((vw-cw)/2),Math.round((vh-ch)/2),cw,ch,0,0,w,h);
+      const r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});if(r&&r.data)achou(r.data);}catch(_){}ocupado=false;},160);}
+  if(!okJ&&!okZ)$('qrQuem').textContent+=' · leitor não carregou: tire foto ou digite o código';}
+let qrZX=null;
+function camStop(){clearInterval(qrTimer);qrTimer=null;try{qrZX&&qrZX.reset();}catch(_){}qrZX=null;if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null;}const v=$('qrVid');if(v)v.srcObject=null;if($('qrCam'))$('qrCam').hidden=true;}
 async function qrDaFoto(fl){const bm=await createImageBitmap(fl);
-  if('BarcodeDetector' in window){const r=await new BarcodeDetector({formats:['qr_code']}).detect(bm);return r[0]?r[0].rawValue:null;}
+  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(bm);if(r[0])return r[0].rawValue;}catch(_){}}
+  if(await zxCarrega()){try{const u=URL.createObjectURL(fl);const t=(await new ZXing.BrowserQRCodeReader().decodeFromImageUrl(u)).getText();URL.revokeObjectURL(u);if(t)return t;}catch(_){}}
   if(!(await jsqrCarrega()))return null;const w=Math.min(1200,bm.width),h=Math.round(bm.height*w/bm.width);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bm,0,0,w,h);
   const r=jsQR(x.getImageData(0,0,w,h).data,w,h);return r?r.data:null;}
 document.addEventListener('click',e=>{if(e.target.closest('[data-lerqr]'))lerQR();});
