@@ -76,14 +76,14 @@ for a, bb in [("'38 receitas vencendo'", "(GS.receitas_vencendo != null ? GS.rec
 D['script'] = sc
 # ---- Sede: prédio (do kit) + planta do Gemini, com botão Prédio | Planta ----
 db = D['body']; ia = db.index('<main'); ia = db.index('>', ia) + 1; iz = db.rindex('</main>')
-D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{verMapa}}" style="{{tgM}}">🧠 Mapa mental</button><button type="button" onClick="{{verPredio}}" style="{{tgP}}">🏢 Prédio</button><button type="button" onClick="{{verPlanta}}" style="{{tgL}}">🗺️ Mapa da empresa</button></div>\n'
-  + '<div id="sedeMapa" data-keep="1" style="{{dsM}}"></div>\n<div id="sedePlanta" data-keep="1" style="{{dsL}}"></div>\n'
+D['body'] = (db[:ia] + '\n<div style="flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{verMapa}}" style="{{tgM}}">🧠 Mapa mental</button><button type="button" onClick="{{verPredio}}" style="{{tgP}}">🏢 Prédio</button><button type="button" onClick="{{verPlanta}}" style="{{tgL}}">🗺️ Mapa da empresa</button><button type="button" onClick="{{verGrafo}}" style="{{tgG}}">🕸️ Graph View</button></div>\n'
+  + '<div id="sedeMapa" data-keep="1" style="{{dsM}}"></div>\n<div id="sedePlanta" data-keep="1" style="{{dsL}}"></div>\n<div id="sedeGrafo" data-keep="1" style="{{dsG}}"></div>\n'
   + '<sc-if value="{{vistaPredio}}" hint-placeholder-val="{{ true }}">' + db[ia:iz] + '</sc-if>\n' + db[iz:])
 sc = D['script']
 sc = troca(sc, "    return Object.assign({}, C, { roomPolys,", """    const vista = s.vista || (function () { try { return localStorage.getItem('ges-vista') || 'mapa'; } catch (e) { return 'predio'; } })();
     const verV = (v) => () => { try { localStorage.setItem('ges-vista', v); } catch (e) {} this.setState({ vista: v }); };
     const tg = (on) => 'min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; ' + (on ? 'border: 1px solid rgba(37,99,235,.35); background: #FFFFFF; color: #0E1628; box-shadow: 0 2px 8px rgba(37,99,235,.14)' : 'border: 1px solid rgba(14,22,40,.08); background: rgba(255,255,255,.55); color: #4A5670');
-    return Object.assign({}, C, { vistaPredio: vista === 'predio', vistaPlanta: vista === 'planta', vistaMapa: vista === 'mapa', verPredio: verV('predio'), verPlanta: verV('planta'), verMapa: verV('mapa'), tgP: tg(vista === 'predio'), tgL: tg(vista === 'planta'), tgM: tg(vista === 'mapa'), dsM: 'width: 100%;' + (vista === 'mapa' ? '' : ' display: none'), dsL: 'width: 100%;' + (vista === 'planta' ? '' : ' display: none'), roomPolys,""", onde='Sede vista')
+    return Object.assign({}, C, { vistaPredio: vista === 'predio', vistaPlanta: vista === 'planta', vistaMapa: vista === 'mapa', verPredio: verV('predio'), verPlanta: verV('planta'), verMapa: verV('mapa'), tgP: tg(vista === 'predio'), tgL: tg(vista === 'planta'), tgM: tg(vista === 'mapa'), dsM: 'width: 100%;' + (vista === 'mapa' ? '' : ' display: none'), dsL: 'width: 100%;' + (vista === 'planta' ? '' : ' display: none'), dsG: 'width: 100%;' + (vista === 'grafo' ? '' : ' display: none'), verGrafo: verV('grafo'), tgG: tg(vista === 'grafo'), roomPolys,""", onde='Sede vista')
 # prédio noturno (só no tema escuro)
 CLARO = True  # 14/12/2026: Rúbia pediu a Gestão clara, em vidro (como o Painel)
 for a2, b2 in ([] if CLARO else [("'#F6F9FA'", "'#13254D'"), ("'#DCE5E8'", "'#0D1B3D'"), ("'#EEF3F4'", "'#1B3263'"), ("'#D9E2E5'", "'#162A55'"), ("'#D5DEE1'", "'#2B4A86'"), ("'#C6D1D5'", "'#2B4A86'"),
@@ -160,6 +160,7 @@ ges += '\n' + open(os.path.join(R, 'ia.js'), encoding='utf8').read()
 logo = 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RAIZ, 'fonte', 'publico', 'logo-litz.png'), 'rb').read()).decode()
 ges += '\nwindow.__LOGO_LITZ = ' + json.dumps(logo) + ';\n' + open(os.path.join(R, 'fluxo.js'), encoding='utf8').read()
 ges += '\n' + open(os.path.join(R, 'mapa.js'), encoding='utf8').read()
+ges += '\n' + open(os.path.join(R, 'grafo.js'), encoding='utf8').read()
 # ---- 14/12/2026: o nosso fluxo dentro do kit do Vini (menu, salas do prédio e da planta) ----
 NAV_VELHO = '[["Sede.dc.html", "Sede"], ["Main.dc.html", "Hoje"], ["Mes.dc.html", "Mês"], ["Triagem.dc.html", "Triagem CNPJ"], ["#fx-clientes", "Clientes"], ["#fx-estoque", "Estoque"], ["Financeiro.dc.html", "Financeiro"], ["Fornecedores.dc.html", "Fornecedores"], ["Acesso.dc.html", "Equipe e auditoria"]]'
 NAV_NOVO = json.dumps([["Sede.dc.html", "Sede"], ["#fx-painel", "Painel"], ["#fx-clientes", "Clientes"], ["#fx-produtos", "Produtos"], ["#fx-os", "Ordem de serviço"], ["Main.dc.html", "Vendas"], ["#fx-relatorios", "Relatórios"], ["#fx-financeiro", "Financeiro"], ["#fx-estoque", "Estoque"], ["#fx-patrimonio", "Controle patrimonial"], ["#fx-comissoes", "Gestão de comissões"], ["#fx-cadastros", "Cadastros"]], ensure_ascii=False)
