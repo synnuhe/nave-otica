@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 14:29';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 14:35';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4240,7 +4240,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-iarx
     if(!j||j.legivel===false){msg.className='iamsg warn';msg.textContent='Não consegui ler uma receita nessa foto. Tente de novo com a receita reta, bem iluminada e sem reflexo.'+(j&&j.aviso?' ('+j.aviso+')':'');return;}
     preencheRx(i,j);try{const {url}=await encolheFoto(f,1000,.7);(S.recFotos=S.recFotos||[]).push(url);}catch(_){}
     msg.className='iamsg ok';msg.innerHTML=`✨ Receita lida pela IA. <b>Confira os campos em azul</b> com a receita antes de seguir.${j._transp?' O cilíndrico estava positivo e foi transposto para negativo.':''}${j.aviso?' Atenção: '+String(j.aviso).replace(/</g,'&lt;'):''} <button class="chip" type="button" data-iaok="${i}">Conferido</button>`;
-  }catch(err){msg.className='iamsg warn';msg.textContent=err&&err.code==='not_granted'?'A leitura por IA não foi permitida neste aparelho.':err&&err.code==='rate_limited'?'Muitas leituras seguidas. Espere um pouco e tente de novo.':'Não deu para ler agora. Tente de novo ou digite a receita.';}
+  }catch(err){msg.className='iamsg warn';msg.textContent=err&&err.code==='not_granted'?'A leitura por IA não foi permitida neste aparelho.':err&&err.code==='rate_limited'?'Muitas leituras seguidas. Espere um pouco e tente de novo.':err&&(err.code==='sem_acesso'||/sem login/.test(err.message||''))?'Este aparelho não está com o login da loja: entre com o e-mail da loja e tente de novo.':'Não deu para ler agora ('+String(err&&err.message||'erro').slice(0,80)+'). Tente de novo ou digite a receita.';}
   finally{b.disabled=false;}
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-iaok]');if(!b)return;const i=b.dataset.iaok;
@@ -4418,7 +4418,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-iaed
   try{const {blob}=await encolheFoto(f,1600,.85);const j=await iaRx().json(PROMPT_RX,{images:[blob],modelTier:'default'});
     if(!j||j.legivel===false){msg.className='iamsg warn';msg.textContent='Não consegui ler uma receita nessa foto. Tente de novo com a receita reta e bem iluminada.'+(j&&j.aviso?' ('+j.aviso+')':'');return;}
     preencheEd(k,j);try{const {url}=await encolheFoto(f,1000,.7);const r=S.regs.find(x=>x.os===S.osAberta);if(r){(r.recFotos=r.recFotos||[]).push(url);grava();}}catch(_){}msg.className='iamsg ok';msg.innerHTML=`✨ Receita lida pela IA. <b>Confira os campos em azul</b> e toque em "Salvar na ficha".${j._transp?' O cilíndrico estava positivo e foi transposto.':''}${j.aviso?' Atenção: '+String(j.aviso).replace(/</g,'&lt;'):''}`;
-  }catch(err){msg.className='iamsg warn';msg.textContent=err&&err.code==='rate_limited'?'Muitas leituras seguidas. Espere um pouco.':'Não deu para ler agora. Tente de novo ou digite a receita.';}
+  }catch(err){msg.className='iamsg warn';msg.textContent=err&&err.code==='rate_limited'?'Muitas leituras seguidas. Espere um pouco.':err&&(err.code==='sem_acesso'||/sem login/.test(err.message||''))?'Este aparelho não está com o login da loja: entre com o e-mail da loja e tente de novo.':'Não deu para ler agora ('+String(err&&err.message||'erro').slice(0,80)+'). Tente de novo ou digite a receita.';}
   finally{b.disabled=false;}});
 
 /* 2º par: copiar receita e medidas da ficha de cima (o que estiver na tela ou já salvo) */
