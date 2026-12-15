@@ -3896,7 +3896,7 @@ function desenhaFicha(c,f,X,Y,W,logo){
   // QR
   const svg=f.sub?NAVEQR('NAVE:'+f.sub,62):'';const vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
   /* QR nítido: cada quadradinho com número inteiro de pixels (antes saía borrado e o leitor não pegava) */
-  /* 14/12/2026: o QR fica só embaixo, grande ("BIPE AQUI") — dois QR na mesma ficha confundiam */
+  if(vb&&pd){const q=62*k,qx=X+W-q,qy=Y+2*k;c.save();c.fillStyle='#fff';c.fillRect(qx,qy,q,q);c.translate(qx,qy);c.scale(q/vb,q/vb);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();}
   c.textAlign='right';F(9.5);T('OS principal',740-76,20,'#444');F(13,700);T(d(f.os),740-76,36);F(9.5);T(new Date(f.data).toLocaleDateString('pt-BR'),740-76,50,'#444');c.textAlign='left';
   c.fillStyle='#111';c.fillRect(X,Y+70*k,W,2*k);
   F(9,700);T('CLIENTE',0,92,'#555');F(14,700);T(d(f.cliente),62,93);
@@ -3917,11 +3917,7 @@ function desenhaFicha(c,f,X,Y,W,logo){
   tabela(374,yt,366,multi?['','DNP longe','DNP perto','Altura']:['','DNP','Altura'],['Od','Oe'].map(e=>multi?[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['perto'+e]),d(f.md['alt'+e])]:[e.toUpperCase(),d(f.md['dnp'+e]),d(f.md['alt'+e])]));
   let yo=yt+ht+8;if(aa){c.fillStyle='#f3f3f3';c.fillRect(X,Y+yo*k,W,30*k);c.strokeStyle='#111';c.lineWidth=2*k;c.strokeRect(X,Y+yo*k,W,30*k);c.lineWidth=k;
     F(10.5,700);T('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA',8,yo+19);const w0=c.measureText('ASSISTÊNCIA '+assCod(f,aa)+' · GARANTIA').width/k;F(10.5);T('  Motivo: '+aa.motivo+(aa.det?' ('+aa.det+')':'')+(aa.obs?' · '+aa.obs:''),8+w0,yo+19);yo+=38;}
-  c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);
-  /* QR grande para bipar (≈3 cm): o do cabeçalho é pequeno demais para a câmera do celular */
-  if(vb&&pd){const mod=Math.max(4,Math.floor(124*k/vb)),q=mod*vb,qx=Math.round(X+W-q-mod*2),qy=Math.round(Y+(yo+66)*k);
-    c.save();c.fillStyle='#fff';c.fillRect(qx-mod*2,qy-mod*2,q+mod*4,q+mod*4);c.translate(qx,qy);c.scale(mod,mod);c.fillStyle='#000';c.fill(new Path2D(pd));c.restore();
-    c.textAlign='right';F(10,700);T('BIPE AQUI',(qx-X)/k-16,yo+66+q/k/2-6,'#555');F(16,700);T(aa?assCod(f,aa):d(f.sub),(qx-X)/k-16,yo+66+q/k/2+14);c.textAlign='left';}}
+  c.strokeStyle='#bbb';c.beginPath();c.roundRect?c.roundRect(X,Y+yo*k,W,44*k,6*k):c.rect(X,Y+yo*k,W,44*k);c.stroke();F(9,700);T('OBSERVAÇÕES PARA O LABORATÓRIO',8,yo+14,'#555');F(11);T(String(f.obs||''),8,yo+32);}
 async function fichaCanvases(fichas){
   const PW=1240,PH=1754,M=47,HALF=803,logo=await fichaImg(LABLOGO),cvs=[];
   for(let i=0;i<fichas.length;i+=2){const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
