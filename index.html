@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 14:18';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 14:29';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1177,7 +1177,8 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 <script>/* zerar a base de testes (pedido do Synnuhê em 14/12): roda antes da nuvem, uma vez por aparelho.
    Apaga as OS, a fila de envio, os números de OS reservados, os orçamentos e as fotos guardadas no aparelho.
    Fica: login da loja, PINs, prazos da gerência e preferências do aparelho. */
-(function(){var ID='zera-2026-12-14';try{if(localStorage.getItem('nave-zerado2')===ID)return;
+/* 15/12/2026: zerada de novo (só os testes de clientes; funcionalidades, SS Ótica e treino da IA ficam) */
+(function(){var ID='zera-2026-12-15';try{if(localStorage.getItem('nave-zerado2')===ID)return;
   ['nave-base-v1','nave-base-antes-nuvem','nave-nuvem-fila','nave-nuvem-reserva','nave-nuvem-sinc','nave-orcamentos-v1','nave_atv_q'].forEach(function(k){localStorage.removeItem(k);});
   try{indexedDB.deleteDatabase('nave-fotos');}catch(_){}localStorage.setItem('nave-zerado2',ID);}catch(_){}})();</script>
 <script>
