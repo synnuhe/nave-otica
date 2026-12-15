@@ -366,7 +366,7 @@ function desenha(){var D=P.d;if(!D){return;}
   h+=cartao('CONTAS A PAGAR EM ABERTO','<p class="vz">Entra quando o financeiro for lançado na NAVE.</p>','fut')+
     cartao('CONTAS A RECEBER EM ABERTO','<p class="vz">Entra com o financeiro e os boletos.</p>','fut')+
     cartao('ANIVERSARIANTES DA SEMANA',AN.length?'<div class="ls">'+AN.slice(0,6).map(function(a){return '<div><span>'+(a.hoje?'🎂 ':'')+esc(a.nome)+'</span><small>'+esc(a.dia)+'</small></div>';}).join('')+'</div>':'<p class="vz">Não há nenhum aniversariante esta semana!</p>')+
-    cartao('RECEITAS VENCIDAS','<div class="bn">'+(D.rec_semana!=null?D.rec_semana:'—')+'</div><a class="bt" href="../#fx-clientes">Verificar receitas</a>')+
+    cartao('RECEITAS VENCIDAS','<div class="bn">'+(D.rec_semana!=null?D.rec_semana:'—')+'</div><a class="bt" href="../#fx-receitas">Verificar receitas</a>')+
     cartao('ORDENS DE SERVIÇO A ENTREGAR','<div class="bn">'+(SP.os_entregar!=null?SP.os_entregar:'—')+'</div><a class="bt" href="../#fx-os">Listar O.S.</a>')+
     cartao('PRODUTOS ABAIXO DO ESTOQUE MÍNIMO','<div class="bn" style="color:#B7791F">'+(SP.estoque_min!=null?Number(SP.estoque_min).toLocaleString('pt-BR'):'—')+'</div><a class="bt" href="../#fx-estoque">Listar produtos</a>');
   // ranking
