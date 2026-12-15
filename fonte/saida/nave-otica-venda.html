@@ -1010,6 +1010,10 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
         <div class="chips"><button class="chip" type="button" data-ger="pai">Entrar como Pai</button><button class="chip" type="button" data-ger="mae">Entrar como Mãe</button></div></div>
       <div id="ger" hidden></div>
     </div>
+    <div class="sec" id="cxSec" hidden>
+      <header><h2>💵 Caixa do dia</h2></header>
+      <div id="cxBox"><p class="note">Carregando…</p></div>
+    </div>
     <div class="sec" id="pinSec" hidden>
       <header><h2>Meu PIN</h2><span class="tag t-mute">só você sabe</span></header>
       <p class="note">Troque seu PIN quando quiser. Você digita o atual, escolhe um novo e confirma.</p>
@@ -3471,7 +3475,7 @@ function atualizaPend(){
   if($('rankTela')&&!$('rankTela').hidden&&!S.corAberta){const c=$('rankTela').querySelector('.corrida');if(c)c.outerHTML=corridaHTML(true);}
   const box=$('pendBox');if(!box)return;
   const it=[['enviar',0,'para enviar ao laboratório','var(--amber)','enviar'],['lab',1,'no laboratório','var(--magenta)','no lab'],['arrumar',2,'voltaram: arrumar','var(--cyan)','arrumar'],['retirada',3,'aguardando retirada','var(--green)','retirada']];
-  box.innerHTML=`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>${P.ass?`<button class="assfx" type="button" data-pe="8"><i></i>🛠 <b>${P.ass}</b> ${P.ass===1?'OS em assistência':'OS em assistência'}<span>ver</span></button>`:''}${(()=>{const A=emAlerta();if(!A.length)return '';const v=A.filter(a=>a.atr>0).length;
+  box.innerHTML=`<div class="lbl" style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">Pendências da loja<button class="chip qrbt" type="button" data-lerqr="1">📷 Ler QR da ficha</button></div><button class="osrow" type="button" onclick="cxAbre()" style="--ec:var(--green);margin:10px 0"><div><b>💵 Caixa do dia</b><small>Lançar retirada ou fechar o caixa</small></div><span class="r">›</span></button><div class="pend">${it.map(([k,et,t,c,cu])=>`<button class="pd${P[k]?'':' zero'}" type="button" data-pe="${et}" style="--ec:${c}" aria-label="${P[k]} ${t}"><i></i><b>${P[k]}</b><span class="tl">${t}</span><span class="tc">${cu}</span></button>`).join('')}</div>${P.ass?`<button class="assfx" type="button" data-pe="8"><i></i>🛠 <b>${P.ass}</b> ${P.ass===1?'OS em assistência':'OS em assistência'}<span>ver</span></button>`:''}${(()=>{const A=emAlerta();if(!A.length)return '';const v=A.filter(a=>a.atr>0).length;
     return `<button class="assfx alertafx" type="button" id="pendAlerta"><i></i>⏰ <b>${A.length}</b> ${A.length===1?'OS em alerta de prazo':'OS em alerta de prazo'}${v?` · ${v} ${v===1?'atrasada':'atrasadas'}`:''}<span>ver</span></button>`;})()}`;
   box.insertAdjacentHTML('beforeend',waCartao());$('waCard')&&($('waCard').onclick=()=>waAbrir(null));
   $('pendAlerta')&&($('pendAlerta').onclick=verAlertas);
@@ -4207,7 +4211,60 @@ function aoVivoBase(){
   ${L.length?`<div class="tl">${L.map(([t,id,txt,cor])=>`<div class="tl-i" style="--tc:${cor||'var(--blue)'}"><time>${hm(t)}</time><i></i><span><b>${(pessoa(id)||['',id])[1]}</b> ${txt}</span></div>`).join('')}</div>`:'<p class="note">Nada registrado hoje ainda. Cada vez que alguém assume um cliente, muda de situação ou conclui uma venda, aparece aqui com o horário.</p>'}`;
 }
 const confirmaZera={ok:false};
+/* ---------- Caixa do dia (regras da Rúbia, 15/12/2026): a última vendedora conta o dinheiro ANTES de ver o valor do sistema e fecha com o PIN dela.
+   Não bateu: só fecha quando a gerência libera com o PIN, aqui ou na Gestão. A conta é feita no servidor (caixa_fechar). ---------- */
+const CX={d:null,f:null,esp:0};
+const cxQuando=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const cxNome=id=>id==='pai'?'Synnuhê':id==='mae'?'Rúbia':nomeEq(id);
+const cxR=v=>'R$ '+fmtN(v||0);
+const lerD=t=>{t=String(t||'').trim();if(!t)return null;if(/^\d+\.\d{1,2}$/.test(t))t=t.replace('.',',');if(!/^[\d.]+(,\d{1,2})?$/.test(t))return NaN;return Math.round(parseFloat(t.replace(/\./g,'').replace(',','.'))*100)/100;};
+async function cxCarrega(){const b=$('cxBox');$('cxSec').hidden=!S.sess||!window.NaveNuvem;if($('cxSec').hidden)return;
+  try{CX.d=await NaveNuvem.api('POST','rpc/caixa_ver',{});cxDesenha();}catch(e){b.innerHTML='<p class="note warn">Sem internet. O caixa só fecha com o aparelho conectado.</p>';}}
+function cxDesenha(){const b=$('cxBox'),d=CX.d||{},u=d.ultimo,a=d.aguardando,sd=d.saidas||[];CX.esp=a?a.id:0;
+  const topo=u?`<p class="note">Último fechamento: <b>${esc(cxNome(u.por))}</b>, ${cxQuando(u.em)}${u.lib?' · liberado por '+esc(cxNome(u.lib)):''}. Ficou ${cxR(u.fica)} de troco.</p>`:'<p class="note">Ainda não teve nenhum fechamento na NAVE.</p>';
+  if(a){b.innerHTML=topo+`<div class="faltabox"><b>⏳ Caixa esperando a chefia liberar</b><div><span>${esc(cxNome(a.por))} contou ${cxQuando(a.em)} · ${a.dif<0?'faltam '+cxR(-a.dif):'sobram '+cxR(a.dif)}</span></div><div><span>Motivo: ${esc(a.motivo||'')}</span></div></div>
+    <div class="chips" style="margin-top:12px"><button class="chip on" type="button" data-cxl="mae">Rúbia libera aqui</button><button class="chip on" type="button" data-cxl="pai">Synnuhê libera aqui</button><button class="chip" type="button" id="cxDeNovo">Contar de novo</button></div>`;
+    b.querySelectorAll('[data-cxl]').forEach(x=>x.onclick=()=>{const g=GER[x.dataset.cxl];trocaPinPasso(g,'Liberar o caixa',`${a.dif<0?'Faltam '+cxR(-a.dif):'Sobram '+cxR(a.dif)}. ${cxNome(g[0])}, digite seu PIN para fechar assim mesmo.`,pin=>cxEnvia(()=>NaveNuvem.api('POST','rpc/caixa_liberar',{p_id:a.id,p_ok:true,p_por:g[0],p_pin:pin}),r=>{if(r==='ok'||r==='ja_resolvido'){cxCarrega();return '';}return r;}));});
+    $('cxDeNovo').onclick=cxForm;return;}
+  b.innerHTML=topo+(d.recusado?`<div class="faltabox"><b>✕ ${esc(cxNome(d.recusado.por))} não liberou o caixa</b><div><span>Confira o dinheiro e as retiradas e conte de novo.</span></div></div>`:'')+
+    (sd.length?`<div class="lbl">Retiradas de hoje · ${cxR(sd.reduce((t,x)=>t+ +x.valor,0))}</div><div class="lista">${sd.map(x=>`<div class="osrow" style="--ec:var(--amber)"><div><b>${esc(x.motivo)}</b><small>${esc(cxNome(x.por))} · ${cxQuando(x.em)}</small></div><span class="r">${cxR(x.valor)}</span></div>`).join('')}</div>`:'')+
+    '<div class="chips" style="margin-top:12px"><button class="chip" type="button" id="cxSai">− Lançar retirada</button><button class="chip on" type="button" id="cxFe">Fechar o caixa</button></div>';
+  $('cxSai').onclick=cxSaida;$('cxFe').onclick=cxForm;}
+function cxEnvia(fn,trata){$('shKp').hidden=true;$('shDots').hidden=true;$('shTit').textContent='Salvando…';$('shMsg').textContent='';
+  fn().then(r=>{const e=trata(r);if(!e){fechaSheet();return;}$('shTit').textContent=e==='pin'?'PIN incorreto':'Não salvou';$('shMsg').textContent=e==='pin'?'Nada foi gravado. Tente de novo.':'Confira os valores e tente de novo.';})
+    .catch(()=>{$('shTit').textContent='Sem internet';$('shMsg').textContent='Nada foi gravado. Tente de novo com o aparelho conectado.';});}
+function cxSaida(){$('cxBox').innerHTML=`<div class="f"><label for="cxV">Quanto saiu do caixa</label><input class="in" id="cxV" inputmode="decimal" placeholder="0,00"></div><div class="f"><label for="cxM">Para quê</label><input class="in" id="cxM" maxlength="200" placeholder="Ex.: motoboy, material de limpeza"></div><p class="note warn" id="cxE" role="status"></p><div class="chips"><button class="chip on" type="button" id="cxOk">Lançar retirada</button><button class="chip" type="button" id="cxX">Cancelar</button></div>`;
+  $('cxX').onclick=cxCarrega;$('cxOk').onclick=()=>{const v=lerD(val('cxV')),m=val('cxM');if(!(v>0)){$('cxE').textContent='Confira o valor.';return;}if(m.length<3){$('cxE').textContent='Escreva para que foi o dinheiro.';return;}
+    const e=S.sess;trocaPinPasso(e,'Retirada de '+cxR(v),m+'. Digite seu PIN.',pin=>cxEnvia(()=>NaveNuvem.api('POST','rpc/caixa_saida',{p_valor:v,p_motivo:m,p_por:e[0],p_pin:pin}),r=>{if(r==='ok'){loga(e[0],'lançou retirada do caixa: '+cxR(v)+' · '+m,'var(--amber)');cxCarrega();return '';}return r;}));};}
+function cxForm(){const d=CX.d||{},f=CX.f||{};CX.f=f;
+  $('cxBox').innerHTML=`<p class="note">Conte todo o dinheiro da gaveta, com o troco. Se alguém tirou dinheiro hoje, lance a retirada antes.</p>
+    ${d.primeiro?`<div class="f"><label for="cxA">Troco que já estava na gaveta no começo do dia</label><input class="in" id="cxA" inputmode="decimal" placeholder="0,00" value="${esc(f.a||'')}"></div>`:''}
+    <div class="f"><label for="cxC">Total contado na gaveta</label><input class="in" id="cxC" inputmode="decimal" placeholder="0,00" value="${esc(f.c||'')}"></div>
+    <div class="f"><label for="cxT">Quanto fica de troco para amanhã</label><input class="in" id="cxT" inputmode="decimal" placeholder="0,00" value="${esc(f.t||'')}"></div>
+    <p class="note warn" id="cxE" role="status"></p><div class="chips"><button class="chip on" type="button" id="cxOk">Conferir e fechar</button><button class="chip" type="button" id="cxX">Cancelar</button></div>`;
+  $('cxX').onclick=()=>{CX.f=null;cxCarrega();};
+  $('cxOk').onclick=()=>{f.a=val('cxA');f.c=val('cxC');f.t=val('cxT');const a=d.primeiro?(lerD(f.a)??0):0,c=lerD(f.c),t=lerD(f.t),e=$('cxE');
+    if(c==null||Number.isNaN(c)){e.textContent='Escreva o total que você contou.';return;}if(t==null||Number.isNaN(t)||t>c){e.textContent='Confira o troco: não pode ser maior que o total contado.';return;}if(Number.isNaN(a)){e.textContent='Confira o troco do começo do dia.';return;}
+    const st=NaveNuvem.status();if(!st.online||st.pendentes){NaveNuvem.sincronizar();e.textContent=st.online?'Enviando as últimas vendas deste aparelho. Tente de novo em alguns segundos.':'Sem internet. Conecte o aparelho para fechar.';return;}
+    cxManda(a,c,t,'');};}
+function cxManda(a,c,t,motivo){const e=S.sess;if(!e)return;trocaPinPasso(e,motivo?'Mandar para a chefia':'Fechar o caixa',motivo?'Digite seu PIN. O caixa fica esperando a liberação.':`Contado: ${cxR(c)}. O fechamento fica no nome de ${e[1]}. Digite seu PIN.`,
+  pin=>cxEnvia(()=>NaveNuvem.api('POST','rpc/caixa_fechar',{p_contado:c,p_fica:t,p_motivo:motivo,p_abertura:a,p_por:e[0],p_pin:pin}),r=>{r=r||{};
+    if(r.r==='fechado'){CX.f=null;loga(e[0],'fechou o caixa · '+cxR(c)+' · bateu','var(--green)');cxFim(e,r,t);return '';}
+    if(r.r==='aguardando'){CX.f=null;loga(e[0],'caixa não bateu ('+(r.dif<0?'faltam ':'sobram ')+cxR(Math.abs(r.dif))+') · esperando a chefia','var(--amber)');cxCarrega();return '';}
+    if(r.r==='diferenca'){cxDif(r,a,c,t);return '';}return r.r||'erro';}));}
+function cxFim(e,r,t){cxCarrega().then(()=>$('cxBox').insertAdjacentHTML('afterbegin',`<div class="faltabox" style="border-color:var(--green)"><b style="color:var(--green)">✓ Caixa fechado por ${esc(e[1])}</b><div><span>Bateu certinho: ${cxR(r.contado)}. Ficam ${cxR(t)} de troco; guarde ${cxR(r.contado-t)}.</span></div></div>`));}
+function cxDif(r,a,c,t){$('cxBox').innerHTML=`<div class="faltabox"><b>⚠ Não bateu: ${r.dif<0?'faltam '+cxR(-r.dif):'sobram '+cxR(r.dif)}</b></div>
+    <div class="kv" style="margin:12px 0"><span>Troco do começo</span><b>${cxR(r.abertura)}</b><span>Recebido em dinheiro</span><b>+ ${cxR(r.vendas)}</b><span>Retiradas</span><b>− ${cxR(r.retirado)}</b><span>Deveria ter</span><b>${cxR(r.esperado)}</b><span>Você contou</span><b>${cxR(r.contado)}</b></div>
+    <p class="note">Conte de novo e veja se falta lançar alguma retirada ou venda. Se continuar diferente, a Rúbia ou o Synnuhê precisam liberar.</p>
+    <div class="f"><label for="cxM">O que aconteceu?</label><input class="in" id="cxM" maxlength="400" placeholder="Explique a diferença"></div><p class="note warn" id="cxE" role="status"></p>
+    <div class="chips"><button class="chip on" type="button" id="cxN">Contar de novo</button><button class="chip" type="button" id="cxS2">Lançar retirada</button><button class="chip" type="button" id="cxCh">Mandar para a chefia</button></div>`;
+  $('cxN').onclick=cxForm;$('cxS2').onclick=cxSaida;$('cxCh').onclick=()=>{const m=val('cxM');if(m.length<3){$('cxE').textContent='Escreva o que aconteceu.';$('cxM').focus();return;}cxManda(a,c,t,m);};}
+/* enquanto espera a chefia: avisa na tela quando liberarem (ou não) */
+setInterval(async()=>{if(!CX.esp||!S.sess||!$('sheet').hidden||!window.NaveNuvem)return;try{const id=CX.esp,d=await NaveNuvem.api('POST','rpc/caixa_ver',{});if(d.aguardando&&d.aguardando.id===id)return;CX.d=d;CX.esp=0;const nao=!!d.recusado;
+  folha(nao?'Caixa não liberado':'✓ Caixa liberado',nao?cxNome(d.recusado.por)+' pediu para contar de novo.':'Fechado por '+cxNome((d.ultimo||{}).por)+' · liberado por '+cxNome((d.ultimo||{}).lib)+'.',[{html:'<div class="av">✓</div><div><b>Entendi</b></div>',on:()=>{fechaSheet();if(S.tela==='mais')cxDesenha();}}]);}catch(e){}},20000);
+function cxAbre(){S.aba='mais';show('mais');renderMais();setTimeout(()=>$('cxSec').scrollIntoView({behavior:'smooth',block:'start'}),120);}
 function renderMais(){
+  cxCarrega();
   iaPasta();
   $('gerLock').hidden=!!S.ger;$('ger').hidden=!S.ger;$('gerTag').className='tag '+(S.ger?'t-green':'t-mute');$('gerTag').textContent=S.ger?S.ger[1]:'Bloqueado';
   if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos'],['ia','✨ IA da equipe'],['metas','🎯 Metas'],['atac','📦 Atacado']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
