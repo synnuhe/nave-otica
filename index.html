@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 14:35';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 15:03';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1002,7 +1002,9 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <section class="screen" id="s-cli" hidden>
     <h1>Clientes</h1>
     <p class="sub">Busque por nome, telefone ou CPF.</p>
+    <div class="chips" role="group" aria-label="O que mostrar em Clientes" style="margin-top:14px"><button class="chip on" type="button" data-cab="cli">Clientes</button><button class="chip" type="button" data-cab="rec">👓 Receitas vencendo</button></div>
     <input class="in" id="cliq" autocomplete="off" placeholder="Nome, telefone ou CPF" style="margin:14px 0">
+    <div id="clirec" hidden></div>
     <div class="lista" id="clilist"></div>
     <div id="clid" hidden></div>
   </section>
@@ -3993,7 +3995,32 @@ function rxCartoes(c){const out=[];const nm=x=>norm(String(x||'').split(' ')[0])
       out.push(`<div class="rxcard"><div class="rxh"><b>${fmtData(r.data)}</b><span>${subs.map(esc).join(' · ')}</span>${outro?`<em>${esc(f.cliente)}</em>`:''}</div>
         <table class="rxtab"><tr><th></th><th>Esférico</th><th>Cilíndrico</th><th>Eixo</th><th>Adição</th></tr>${['OD','OE'].map(o=>{const x=rx[o]||{};return `<tr><th>${o}</th><td>${d(x.esf)}</td><td>${d(x.cil)}</td><td>${x.eixo?esc(String(x.eixo).replace(/°/g,''))+'°':'—'}</td><td>${d(x.add)}</td></tr>`}).join('')}</table></div>`);}}
   return out.join('');}
+/* 15/12/2026: receitas vencendo por semana (segunda a domingo), com WhatsApp e a ficha do cliente */
+const REC={sem:null,n:0};
+const recSeg=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7);
+const recIso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+async function renderRec(){
+  const h=new Date(),hj=recIso(h),seg=recSeg(h);if(!REC.sem)REC.sem=seg;
+  const de=REC.sem,ate=new Date(de.getFullYear(),de.getMonth(),de.getDate()+6),dif=Math.round((de-seg)/6048e5),dm=t=>t.slice(8,10)+'/'+t.slice(5,7),vez=++REC.n;
+  $('clid').hidden=true;$('clilist').hidden=false;$('clirec').hidden=false;
+  $('clirec').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><button class="chip" type="button" id="recA" aria-label="Semana anterior">‹</button><div style="text-align:center"><b>${dif===0?'Esta semana':dif===1?'Semana que vem':dif===-1?'Semana passada':'Semana'}</b><br><small style="color:var(--muted)">${dm(recIso(de))} a ${dm(recIso(ate))}</small></div><button class="chip" type="button" id="recP" aria-label="Próxima semana">›</button></div>`;
+  const anda=n=>{REC.sem=new Date(de.getFullYear(),de.getMonth(),de.getDate()+7*n);renderRec();};$('recA').onclick=()=>anda(-1);$('recP').onclick=()=>anda(1);
+  const ar={p_de:recIso(de),p_ate:recIso(ate)};if(!SS.cache.has('ges_receitas_periodo'+JSON.stringify(ar)))$('clilist').innerHTML='<p class="note">Procurando as receitas…</p>';
+  const T=await ssRpc('ges_receitas_periodo',ar);if(vez!==REC.n||S.cliAba!=='rec'||$('clilist').hidden)return;
+  if(!T){$('clilist').innerHTML='<p class="note warn">Não consegui buscar as receitas. Confira a internet e tente de novo.</p>';return;}
+  const q=norm(val('cliq')).trim(),qd=val('cliq').replace(/\D/g,''),L=T.filter(c=>!q||norm(c.nome).includes(q)||(qd.length>3&&(c.tels||[]).join(' ').replace(/\D/g,'').includes(qd)));
+  const sm=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];let ult='';
+  $('clilist').innerHTML=L.map(c=>{const t=(c.tels||[])[0]||'',zap=t.replace(/\D/g,'').length>=10,d=new Date(c.val+'T12:00');
+    const cab=c.val!==ult?`<div class="lbl" style="margin-top:8px">${dm(c.val)} · ${c.val===hj?'hoje':sm[d.getDay()]}${c.val<hj?' · já venceu':''} · ${L.filter(x=>x.val===c.val).length}</div>`:'';ult=c.val;
+    return cab+`<div class="osrow" style="--ec:${c.nova?'var(--green,#35D39A)':'var(--violet,#8B5CFF)'};flex-wrap:wrap"><div style="flex:1 1 200px"><b>${esc(c.nome)}</b><small>${esc(t||'sem telefone')} · ${c.ult?'última compra '+ssDia(c.ult):'sem compra registrada'}</small>${c.nova?`<small style="color:var(--green,#35D39A)">já tem receita nova, até ${ssDia(c.nova)}</small>`:''}</div><div class="chips" style="flex:0 0 auto">${zap?`<button class="chip" type="button" data-rz="${c.id}">WhatsApp</button>`:''}<button class="chip" type="button" data-rf="${c.id}">Histórico</button></div></div>`;}).join('')
+    +(L.length?'<p class="note">O WhatsApp abre com a mensagem pronta; confira antes de enviar. Receitas copiadas do sistema antigo em 10/12/2026.</p>':`<p class="note">${q?'Ninguém com essa busca nesta semana.':'Nenhuma receita vence nesta semana.'}</p>`);
+  $('clilist').querySelectorAll('[data-rf]').forEach(b=>b.onclick=()=>{$('clirec').hidden=true;fichaSS(+b.dataset.rf);});
+  $('clilist').querySelectorAll('[data-rz]').forEach(b=>b.onclick=()=>{const c=T.find(x=>x.id===+b.dataset.rz);let n=c.tels[0].replace(/\D/g,'');if(n.length<=11)n='55'+n;
+    abreLink('https://wa.me/'+n+'?text='+encodeURIComponent('Olá, '+String(c.nome||'').trim().split(' ')[0]+'! Aqui é da Litz Armações. Sua receita '+(c.val<hj?'venceu em '+dm(c.val):c.val===hj?'vence hoje, '+dm(c.val):'vence em '+dm(c.val))+'. Que tal agendar um novo exame?'));});
+}
+document.querySelectorAll('[data-cab]').forEach(b=>b.onclick=()=>{S.cliAba=b.dataset.cab;document.querySelectorAll('[data-cab]').forEach(x=>x.classList.toggle('on',x===b));$('cliq').value='';renderCli();});
 function renderCli(){
+  if(S.cliAba==='rec')return renderRec();$('clirec').hidden=true;REC.n++;clearTimeout(SS.cliT);
   const q=norm(val('cliq')),qd=val('cliq').replace(/\D/g,'');
   const L=clientes().filter(c=>!q||norm(c.nome).includes(q)||(qd&&((c.tel||'').replace(/\D/g,'').includes(qd)||(c.cpf||'').replace(/\D/g,'').includes(qd))))
     .sort((a,b)=>Math.max(...b.regs.map(r=>r.data))-Math.max(...a.regs.map(r=>r.data)));
