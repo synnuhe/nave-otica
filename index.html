@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 16:49';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 19:39';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -101,6 +101,12 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .t-red{color:#FFB3C0;border-color:rgba(255,84,112,.55);background:rgba(255,84,112,.08)}
 
 /* Fila */
+.tarefas{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-top:14px;padding:14px 18px;border-radius:20px;border:1.5px solid rgba(255,255,255,.14);background:rgba(10,31,68,.7);color:var(--ink,#fff);font:inherit;cursor:pointer}
+.tarefas .ti{font-size:26px}.tarefas b{display:block;font-size:17px}.tarefas small{display:block;color:var(--faint,#9AA8C7);font-size:13px;margin-top:2px}
+.tarefas .tn{margin-left:auto;min-width:30px;height:30px;border-radius:15px;background:#FFC400;color:#1A1200;font-weight:900;display:grid;place-items:center;padding:0 8px}
+.tarefas.nova{border-color:#FFC400;animation:tarPulse 1.3s ease-in-out infinite}.tarefas.nova small{color:#FFD27A}
+@keyframes tarPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,196,0,.55)}50%{box-shadow:0 0 0 12px rgba(255,196,0,0)}}
+@media (prefers-reduced-motion:reduce){.tarefas.nova{animation:none}}
 .vez{display:flex;align-items:center;gap:20px;width:100%;text-align:left;padding:24px;border-radius:28px;border:1.5px solid var(--cyan);background:rgba(10,31,68,.9);margin-top:18px;animation:pulse 2.4s ease-in-out infinite}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(34,229,255,.08),0 0 34px rgba(34,229,255,.35)}50%{box-shadow:0 0 0 8px rgba(34,229,255,.04),0 0 60px rgba(34,229,255,.6)}}
 .av{flex:none;display:grid;place-items:center;border-radius:50%;font-family:var(--display);font-weight:700;border:2px solid var(--c,var(--blue));color:var(--c,var(--blue));background:color-mix(in srgb,var(--c,var(--blue)) 14%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c,var(--blue)) 55%,transparent)}
@@ -905,6 +911,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <section class="screen" id="s-fila">
     <h1>Fila de atendimento</h1>
     <p class="sub">Toque no seu nome para atender. Se for outra pessoa, ela digita o PIN dela.</p>
+    <button class="tarefas" id="tarefasBt" type="button" hidden><span class="ti">📋</span><span><b>Minhas tarefas</b><small id="tarefasSub">Nenhuma mensagem da chefa hoje</small></span><span class="tn" id="tarefasN" hidden></span></button>
     <button class="vez" id="vez" type="button"></button>
     <div class="eqhd"><span class="lbl">Equipe</span><span class="leg"><i class="c-livre"></i>Livre<i class="c-mais"></i>Pega +1<i class="c-ocupada"></i>Ocupada<i class="c-pausa"></i>Pausa</span></div>
     <div class="lista" id="fila"></div>
@@ -1544,7 +1551,23 @@ const TODOS=()=>EQUIPE.concat(Object.values(GER));
 function sessUI(){const e=S.sess;$('sairBt').hidden=!e;$('pinSec').hidden=!e;if(typeof iaUI==='function'){if(!e)$('iaBox').hidden=true;iaUI();if(e&&!IA.cfg)iaCarregaCfg();}if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
 function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
   $('enMsg').textContent='';$('enMsg').className='emsg';$('entrada').hidden=false;sessUI();}
-function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();}
+function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);}
+/* ---------- Minhas tarefas (15/12/2026, pedido do Synnuhê): mensagens do dia que a chefia (Rúbia/Synnuhê) manda pela Gestão
+   ou pela IA dela. Ficam na tela de início, piscando enquanto houver mensagem nova. Sem mensagem: "Nenhuma mensagem da chefa hoje". */
+let TAREFAS=[];
+const tarHoje=()=>{const d=new Date();d.setHours(0,0,0,0);return d.toISOString();};
+function tarParse(t){const m=/^Recado da chefia\s*\(([^)]+)\)\s*:?\s*([\s\S]*)$/.exec(t||'');return m?{de:m[1],txt:m[2]}:{de:'Chefia',txt:String(t||'').replace(/^Recado da chefia\s*:?\s*/,'')};}
+async function tarefasAtualiza(){const bt=$('tarefasBt');if(!bt)return;const p=S.sess;if(!p||ehGer(p[0])||!window.NaveNuvem){bt.hidden=true;return;}bt.hidden=false;
+  try{TAREFAS=await iaApi('GET',`ia_lembretes?select=id,texto,feito,feito_em,criado_em&quem=eq.${p[0]}&texto=like.Recado%20da%20chefia*&criado_em=gte.${encodeURIComponent(tarHoje())}&order=criado_em.desc&limit=30`)||[];}catch(_){return;}
+  const n=TAREFAS.filter(x=>!x.feito).length;bt.classList.toggle('nova',n>0);$('tarefasN').hidden=!n;$('tarefasN').textContent=n;
+  $('tarefasSub').textContent=!TAREFAS.length?'Nenhuma mensagem da chefa hoje':n?(n===1?'1 mensagem nova da chefa':n+' mensagens novas da chefa'):'Tudo feito hoje ✓';}
+function tarefasAbre(){const p=S.sess;if(!p)return;const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  if(!TAREFAS.length){folha('📋 Minhas tarefas','Nenhuma mensagem da chefa hoje.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
+  folha('📋 Minhas tarefas','Mensagens da chefa para você hoje. Toque em uma quando terminar.',[...TAREFAS.map(x=>{const m=tarParse(x.texto);return {html:`<div class="av">${x.feito?'✓':'💬'}</div><div><b style="${x.feito?'text-decoration:line-through;opacity:.6':''}">${esc(m.txt)}</b><small>${esc(m.de)} · ${hm(x.criado_em)}${x.feito?' · feito às '+hm(x.feito_em):' · toque quando fizer'}</small></div>`,on:()=>{if(x.feito)return;x.feito=true;x.feito_em=new Date().toISOString();
+    iaApi('PATCH','ia_lembretes?id=eq.'+x.id,{feito:true,feito_em:x.feito_em},{Prefer:'return=minimal'}).catch(()=>{});loga(p[0],'fez a tarefa da chefia: '+m.txt.slice(0,80));tarefasAtualiza();tarefasAbre();}};}),{html:'<div><b>Fechar</b></div>',on:fechaSheet}]);}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#tarefasBt'))tarefasAbre();});
+setInterval(()=>{if(S.sess&&!document.hidden)tarefasAtualiza();},60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.sess)tarefasAtualiza();});
 function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
   const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
   if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda guardada. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas guardadas. Qual quer continuar?',[

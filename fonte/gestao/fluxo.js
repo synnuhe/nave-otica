@@ -6,7 +6,7 @@
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
   var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'Ordem de serviço', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Todos os clientes', '👥'], ['varejo', 'Varejo', '🛍️'], ['receitas', 'Receitas vencendo', '👓'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦'],
-    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Financeiro', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾']];
+    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Financeiro', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋']];
   /* 14/12/2026: menu nas áreas do SS que a Rúbia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
   var AREAS = [['painel', 'Painel', '📊', ['painel']], ['clientes', 'Clientes', '👥', ['clientes', 'varejo', 'receitas', 'atac', 'wa']], ['produtos', 'Produtos', '👓', ['produtos']], ['os', 'Ordem de serviço', '🔬', ['os']],
     ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['financeiro', 'caixa']],
@@ -69,7 +69,7 @@
       '<nav>' + AREAS.map(function (a) { return '<a href="' + hrefT(a[3][0]) + '" class="' + (a === areaDe(tela) ? 'on' : '') + '">' + a[2] + ' ' + a[1] + '</a>'; }).join('') + '</nav>' +
       (areaDe(tela)[3].length > 1 ? '<nav class="sub">' + areaDe(tela)[3].filter(visivel).map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === tela || x === DENTRO[tela] ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</nav>' : '') + '</div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem })[tela]();
+    ({ tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem })[tela]();
   }
   function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; }
   /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rúbia) ---------- */
@@ -89,11 +89,11 @@
       b.addEventListener('click', function (e) { if (e.target.closest('a') && innerWidth <= 900) b.classList.remove('ab'); });
       document.body.classList.add('gsb-on'); }
     var b2 = document.getElementById('gsb'); if (!b2) return;
-    var hs = (location.hash || '').replace(/^#\/?/, ''), atual = F.tela || (hs && hs !== 'Sede' ? (hs === 'Main' ? 'vivo' : 'k:' + hs) : 'sede'), ar = atual === 'sede' || atual === 'inicio' ? null : areaDe(atual);
+    var hs = (location.hash || '').replace(/^#\/?/, ''), atual = F.tela || (hs && hs !== 'Sede' ? (hs === 'Main' ? 'vivo' : 'k:' + hs) : 'sede'), ar = atual === 'sede' || atual === 'inicio' || atual === 'tarefas' ? null : areaDe(atual);
     var chave = atual + '|' + (ar ? ar[0] : ''); if (b2.__k === chave) return; b2.__k = chave;
     var logo = (document.querySelector('#gsbLogo') || {}).src;
     b2.innerHTML = '<div class="lg"><img src="' + (window.__LOGO_LITZ || '') + '" alt="Litz"><div><b>Gestão</b><small>Litz Armações</small></div></div>' +
-      '<a href="#fx-inicio" class="' + (atual === 'inicio' ? 'on' : '') + '"><i>🏠</i>Início</a><div class="sec">MÓDULOS</div>' +
+      '<a href="#fx-inicio" class="' + (atual === 'inicio' ? 'on' : '') + '"><i>🏠</i>Início</a><a href="#fx-tarefas" class="' + (atual === 'tarefas' ? 'on' : '') + '"><i>📋</i>Tarefas da equipe</a><div class="sec">MÓDULOS</div>' +
       AREAS.map(function (a) { var on = ar === a; return '<a href="' + hrefT(a[3][0]) + '" class="' + (on ? 'on' : '') + '"><i>' + a[2] + '</i>' + a[1] + '</a>' +
         (on && a[3].length > 1 ? '<div class="sb">' + a[3].filter(visivel).map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === atual || x === DENTRO[atual] ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</div>' : ''); }).join('') +
       '<a href="#/Sede" data-emp="1" class="' + (atual === 'sede' || atual === 'k:Sede' ? 'on' : '') + '"><i>🏢</i>Empresa</a>' +
@@ -780,6 +780,35 @@
         '<div class="c w6"><h2>Precisa de você</h2>' + (AL.length ? AL.map(function (a) { return '<a href="#fx-' + a[0] + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid rgba(14,22,40,.07);margin-top:6px;text-decoration:none;color:#0E1628"><span style="width:10px;height:10px;border-radius:50%;background:' + (a[4] === 'r' ? '#E0364B' : '#D9A21B') + '"></span><span>' + a[1] + ' ' + a[2] + '</span><b style="margin-left:auto">' + a[3] + '</b><span style="color:#8A95AB">›</span></a>'; }).join('') : '<p class="vz">Tudo em dia ✓</p>') + '</div>' +
         '<div class="c w6"><h2>Corrida de hoje</h2>' + (PP.length ? PP.map(function (x, i) { return '<div style="display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;margin-top:8px">' + avatar(x.p) + '<div><div style="font-weight:700;font-size:14px">' + (i === 0 ? '🏆 ' : '') + esc(x.p.nome) + ' <small style="color:#8A95AB;font-weight:600">' + x.n + ' vendas</small></div><div style="height:7px;border-radius:7px;background:rgba(14,22,40,.07);margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:' + (x.v / mx * 100) + '%;background:' + x.p.cor + '"></i></div></div><b>' + R(x.v) + '</b></div>'; }).join('') : '<p class="vz">Nenhuma venda ainda hoje.</p>') + '<a href="#fx-corrida" style="display:inline-flex;margin-top:12px;font-weight:750;color:#2563EB;text-decoration:none">Corrida da semana e do mês →</a></div>' +
         '<div class="c"><h2>Módulos</h2>' + grade(AREAS.map(function (a) { return [hrefT(a[3][0]), a[2], a[1], a[3].map(nomeT).join(' · ')]; })) + '</div>');
+    }).catch(falha);
+  }
+
+  /* ---------- Tarefas da equipe (15/12/2026): a Rúbia/Synnuhê manda a mensagem do dia para uma vendedora ou para todas.
+     Aparece no app delas em "Minhas tarefas", piscando na tela de início, até ela marcar como feita. ---------- */
+  function tTarefas() { $('fxTop').innerHTML = '';
+    var quem = 'mae'; try { quem = sessionStorage.getItem('ges-quem') || 'mae'; } catch (e) {} var de = quem === 'pai' ? 'Synnuhê' : 'Rúbia';
+    F.tp = F.tp || {};
+    var hoje = new Date(); hoje.setHours(0, 0, 0, 0); var d7 = new Date(+hoje - 6 * 864e5);
+    api('GET', 'ia_lembretes?select=id,quem,texto,feito,feito_em,criado_em&texto=like.Recado%20da%20chefia*&criado_em=gte.' + encodeURIComponent(d7.toISOString()) + '&order=criado_em.desc&limit=300').then(function (L) { L = L || [];
+      var grupos = {}; L.forEach(function (x) { var m = /^Recado da chefia\s*\(([^)]+)\)\s*:?\s*([\s\S]*)$/.exec(x.texto || '') || [0, 'Chefia', x.texto]; var k = m[2] + '|' + String(x.criado_em).slice(0, 16); (grupos[k] = grupos[k] || { txt: m[2], de: m[1], em: x.criado_em, p: [] }).p.push(x); });
+      var G = Object.keys(grupos).map(function (k) { return grupos[k]; }).sort(function (a, b) { return a.em < b.em ? 1 : -1; });
+      var EQV = EQ.filter(function (e) { return e[0] !== 'simone'; });
+      var chip = function (id, nome) { return '<button type="button" class="ch' + (F.tp[id] ? ' on' : '') + '" data-tp="' + id + '">' + nome + '</button>'; };
+      var dd = function (t) { var x = new Date(t); return (+x >= +hoje ? 'hoje ' : dia(x) + ' ') + hm(+x); };
+      M('<div class="c w6"><h2>Mandar tarefa</h2><p class="sub">A mensagem aparece no app da vendedora em <b>📋 Minhas tarefas</b>, piscando na tela de início, até ela marcar como feita.</p>' +
+        '<div class="bar" style="margin:10px 0">' + chip('todas', 'Todas') + EQV.map(function (e) { return chip(e[0], e[1]); }).join('') + '</div>' +
+        '<textarea id="tpTxt" rows="4" placeholder="Ex.: Hoje ligar para as receitas vencendo da semana e oferecer a promoção em dobro." style="width:100%;box-sizing:border-box;border-radius:14px;border:1px solid rgba(14,22,40,.12);padding:12px;font:15px -apple-system,system-ui;resize:vertical">' + esc(F.tpTxt || '') + '</textarea>' +
+        '<div id="tpErr" style="color:#D93A4A;font-weight:700;min-height:20px;margin-top:6px"></div><button class="btn" id="tpEnv">Mandar como ' + de + '</button></div>' +
+        '<div class="c w6"><h2>Hoje, por vendedora</h2><table><tbody>' + EQV.map(function (e) { var M2 = L.filter(function (x) { return x.quem === e[0] && +new Date(x.criado_em) >= +hoje; }), f = M2.filter(function (x) { return x.feito; }).length;
+          return '<tr><td>' + avatar(pessoa(e[0])) + '<b>' + e[1] + '</b></td><td>' + (M2.length ? (f === M2.length ? '<span class="pl g">tudo feito</span>' : '<span class="pl x" style="background:#FFF4D6;color:#93650B">' + (M2.length - f) + ' a fazer</span>') : '<small style="color:#8A95AB">nenhuma mensagem hoje</small>') + '</td><td class="n">' + M2.length + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<div class="c"><h2>Mandadas nos últimos 7 dias</h2><div style="overflow-x:auto"><table><thead><tr><th>Quando</th><th>Tarefa</th><th>Para</th></tr></thead><tbody>' +
+        (G.length ? G.map(function (g) { return '<tr><td style="white-space:nowrap">' + dd(g.em) + '<br><small style="color:#8A95AB">' + esc(g.de) + '</small></td><td>' + esc(g.txt) + '</td><td>' + g.p.map(function (x) { var pp = pessoa(x.quem); return '<span style="display:inline-flex;align-items:center;gap:4px;margin:2px 8px 2px 0;font-size:13px">' + (x.feito ? '✅' : '⏳') + ' ' + esc(pp.nome) + (x.feito ? ' <small style="color:#8A95AB">' + hm(+new Date(x.feito_em)) + '</small>' : '') + '</span>'; }).join('') + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="vz">Nenhuma tarefa mandada ainda.</td></tr>') + '</tbody></table></div></div>');
+      document.querySelectorAll('#fx [data-tp]').forEach(function (b) { b.onclick = function () { var id = b.dataset.tp; if (id === 'todas') { var on = !F.tp.todas; F.tp = {}; if (on) { F.tp.todas = 1; EQV.forEach(function (e) { F.tp[e[0]] = 1; }); } } else { F.tp[id] = !F.tp[id]; delete F.tp.todas; } F.tpTxt = $('tpTxt').value; tTarefas(); }; });
+      $('tpTxt').oninput = function () { F.tpTxt = this.value; };
+      $('tpEnv').onclick = function () { var t = $('tpTxt').value.trim(), para = EQV.map(function (e) { return e[0]; }).filter(function (id) { return F.tp[id]; });
+        if (!para.length) { $('tpErr').textContent = 'Escolha para quem (ou Todas).'; return; } if (!t) { $('tpErr').textContent = 'Escreva a tarefa.'; $('tpTxt').focus(); return; }
+        $('tpErr').textContent = ''; $('tpEnv').disabled = true; var agora = new Date().toISOString();
+        api('POST', 'ia_lembretes', para.map(function (q) { return { quem: q, texto: ('Recado da chefia (' + de + '): ' + t).slice(0, 500), quando: agora }; })).then(function () { F.tpTxt = ''; F.tp = {}; tTarefas(); }).catch(function (e) { $('tpEnv').disabled = false; $('tpErr').textContent = 'Não mandou: ' + (e && e.message || 'sem internet'); }); };
     }).catch(falha);
   }
 })();
