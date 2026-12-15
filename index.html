@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 15:55';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-15 16:07';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2586,7 +2586,13 @@ $('copiaMed').onclick=()=>{['dnpOd','dnpOe','pertoOd','pertoOe','altOd','altOe',
 $('fim').onclick=()=>{const {saldo}=totais();
   if(!S.pags.length&&saldo>0&&!S.fimSemPagOk){folha('Cliente ainda não pagou','A venda fica guardada com tudo (receita, medidas, armação e lente) como “aguardando pagamento”. Não conta como venda e a ficha do laboratório só libera quando o cliente pagar. Qual o motivo?',
     ['Cartão não passou','Vai pensar','Volta outro dia','Foi buscar o dinheiro'].map(m=>({html:'<div class="av">⏳</div><div><b>'+m+'</b><small>Guardar a venda aguardando pagamento</small></div>',on:()=>{fechaSheet();S.fimSemPagOk=m;$('fim').click();}})));return;}
-  const motivoSP=S.fimSemPagOk;S.fimSemPagOk=null;if(S.canal==='atacado'&&!S.atacCli&&val('nome').trim().length>=2){const d=val('cpf').replace(/\D/g,'');if(d.length===11||d.length===14)NaveNuvem.api('POST','rpc/atac_salvar_cliente',{p:{doc:docFmt(d),nome:val('nome').trim(),tel:val('tel').trim()},p_quem:(S.pessoa||S.dona)[0]}).catch(()=>{});}S.feito=true;registraVenda(motivoSP);loga(S.dona[0],motivoSP?`guardou a venda de ${val('nome')||'cliente'} sem pagamento (${motivoSP}) · ${brl(totais().tot)}`:`concluiu a venda de ${val('nome')||'cliente'} · ${brl(totais().tot)}`+(S.dona[0]!==S.pessoa[0]?' (finalizada por '+S.pessoa[1]+')':''),'var(--green)');const ajuda=S.dona[0]!==S.pessoa[0];const r0=S.regs[0]||{sub:[],avulsos:[]};
+  /* 15/12/2026: entrada abaixo de 30% não bloqueia, mas avisa e fica registrada no nome de quem fechou */
+  const pgEnt=S.pags.reduce((s,p)=>s+p.valor,0),totEnt=totais().tot,entBaixa=S.pags.length>0&&saldo>0&&totEnt>0&&pgEnt<totEnt*.3-.005;
+  if(entBaixa&&!S.fimEntOk){folha('Entrada abaixo de 30%',`Entrada de ${brl(pgEnt)} em ${brl(totEnt)} (${Math.floor(pgEnt/totEnt*100)}%). O certo é pelo menos ${brl(Math.ceil(totEnt*30)/100)}. Se o cliente não buscar, você vai ter que justificar para a gerência. A comissão desta venda só conta quando o cliente pagar.`,
+    [{html:'<div class="av" style="--c:#3DFF9A">💳</div><div><b>Receber mais entrada</b><small>Voltar ao pagamento</small></div>',on:()=>fechaSheet()},
+     {html:'<div class="av">✍️</div><div><b>Fechar assim mesmo</b><small>Fica registrado no nome de '+esc(S.pessoa[1])+'</small></div>',on:()=>{fechaSheet();S.fimEntOk=true;$('fim').click();}}]);return;}
+  const entReg=entBaixa?{pct:Math.floor(pgEnt/totEnt*100),pago:Math.round(pgEnt*100)/100,por:S.pessoa[0],em:Date.now()}:null;S.fimEntOk=false;
+  const motivoSP=S.fimSemPagOk;S.fimSemPagOk=null;if(S.canal==='atacado'&&!S.atacCli&&val('nome').trim().length>=2){const d=val('cpf').replace(/\D/g,'');if(d.length===11||d.length===14)NaveNuvem.api('POST','rpc/atac_salvar_cliente',{p:{doc:docFmt(d),nome:val('nome').trim(),tel:val('tel').trim()},p_quem:(S.pessoa||S.dona)[0]}).catch(()=>{});}S.feito=true;registraVenda(motivoSP,entReg);loga(S.dona[0],motivoSP?`guardou a venda de ${val('nome')||'cliente'} sem pagamento (${motivoSP}) · ${brl(totais().tot)}`:`concluiu a venda de ${val('nome')||'cliente'} · ${brl(totais().tot)}`+(S.dona[0]!==S.pessoa[0]?' (finalizada por '+S.pessoa[1]+')':''),'var(--green)');const ajuda=S.dona[0]!==S.pessoa[0];const r0=S.regs[0]||{sub:[],avulsos:[]};
   const pg=S.pags.map(p=>`${p.meio}${p.meio==='Crédito'?' '+p.parc+'x':''} ${brl(p.valor)}`).join(' + ')||'sem entrada';
   $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>${(()=>{const pv=viaPrevisao(r0);return pv?`<div class="pvbox">📅 Previsão de entrega: <b>${fmtPv(pv)}</b><small>conta só dias úteis (sem sábado, domingo e feriado) + ${cfgPrazo().montagem||0} de montagem</small></div>`:'';})()}Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
     ${faltasOS(r0).length?`<div class="faltabox"><b>⚠ Faltam dados para o laboratório</b>${faltasOS(r0).map(x=>`<div><span>${x.sub}</span><em>${x.itens.join(' · ')}</em></div>`).join('')}<button type="button" class="chip on" id="feitoCompletar">Completar agora</button></div>`:''}
@@ -3205,7 +3211,7 @@ function seedExemplo(){
 }
 
 /* ---------- registrar a venda concluída como OS ---------- */
-function registraVenda(semPag){setTimeout(grava,0);
+function registraVenda(semPag,entReg){setTimeout(grava,0);
   const R=S.res||{};
   const rxTxt=['OD','OE'].map(o=>{const g=c=>val(`rx1-${o}-${c}`);if(!g('esf'))return '';
     const sg=(S.sinal[`rx1-${o}-esf`]||'-')==='-'?'−':'+';return `${o} ${sg}${g('esf')}${g('cil')?' −'+g('cil'):''}${g('eixo')?' × '+g('eixo'):''}${g('add')?' ad +'+g('add'):''}`}).filter(Boolean).join(' · ');
@@ -3224,6 +3230,7 @@ function registraVenda(semPag){setTimeout(grava,0);
     arm:S.armModo[1]==='cli'?'Do cliente':val('arm1'),ex:false,hist:[...S.hist],nf:false,eventos:[[Date.now(),'Venda concluída por '+S.pessoa[1]]],
     fotos:[...(S.oculos||[]).flatMap(o=>o.fotos||[]),...(S.fotos?.[1]||[]),...(promoAtiva()?S.fotos?.[2]||[]:[])],
     fichas:fichasTodas,recFotos:[...(S.recFotos||[])]});
+  if(entReg){const r0=S.regs[0];r0.entBaixa=entReg;r0.eventos.push([Date.now(),`Entrada de ${entReg.pct}% (abaixo de 30%) · fechada por ${S.pessoa[1]} · comissão só conta quando o cliente pagar`]);}
   if(semPag){const r0=S.regs[0];r0.semPag=true;r0.semPagDesde=Date.now();r0.semPagMotivo=semPag;r0.eventos.push([Date.now(),'Cliente ainda não pagou ('+semPag+') · venda guardada por '+S.pessoa[1]]);}
   sinc(S.regs[0]);
 }
@@ -3570,7 +3577,7 @@ function abrirOS(os){
   const r=S.regs.find(x=>x.os===os);if(!r)return;S.osAberta=os;S.acertoMeio=S.acertoMeio||'Pix';const op=opAtual();
   sinc(r);const sd=saldoDe(r),pago=pagoDe(r);
   const F=r.fichas||[],vol=F.filter(f=>f.st>=2).length;const FL=faltasOS(r);
-  $('osd').innerHTML=`${r.semPag?`<div class="faltabox" style="margin-bottom:12px"><b>${r.perdida?'✕ Venda perdida':'⏳ Cliente ainda não pagou'}${r.semPagMotivo?' · '+esc(r.semPagMotivo):''}</b><div><span>${r.perdida?'Passou de '+SEMPAG_DIAS+' dias sem pagamento. Se o cliente voltar, registre o pagamento abaixo que a venda volta a valer.':'Guardada em '+fmtData(r.semPagDesde||r.data)+'. A ficha do laboratório e a via do cliente liberam quando ele pagar. Vira venda perdida em '+Math.max(0,SEMPAG_DIAS-Math.floor((Date.now()-(r.semPagDesde||r.data))/864e5))+' dia(s).'}</span></div><div class="chips" style="margin-top:8px"><button class="chip on" type="button" id="spZap">💬 Chamar no WhatsApp</button></div></div>`:''}
+  $('osd').innerHTML=`${r.entBaixa&&saldoDe(r)>0?`<div class="faltabox" style="margin-bottom:12px"><b>⚠ Entrada de ${r.entBaixa.pct}% (abaixo de 30%)</b><div><span>Fechada por ${esc(pessoa(r.entBaixa.por)[1])}. A comissão desta venda só conta quando o cliente pagar.</span></div></div>`:''}${r.semPag?`<div class="faltabox" style="margin-bottom:12px"><b>${r.perdida?'✕ Venda perdida':'⏳ Cliente ainda não pagou'}${r.semPagMotivo?' · '+esc(r.semPagMotivo):''}</b><div><span>${r.perdida?'Passou de '+SEMPAG_DIAS+' dias sem pagamento. Se o cliente voltar, registre o pagamento abaixo que a venda volta a valer.':'Guardada em '+fmtData(r.semPagDesde||r.data)+'. A ficha do laboratório e a via do cliente liberam quando ele pagar. Vira venda perdida em '+Math.max(0,SEMPAG_DIAS-Math.floor((Date.now()-(r.semPagDesde||r.data))/864e5))+' dia(s).'}</span></div><div class="chips" style="margin-top:8px"><button class="chip on" type="button" id="spZap">💬 Chamar no WhatsApp</button></div></div>`:''}
   <div class="sec">
     ${op?`<div class="opchip"><span class="av" style="--c:var(--cyan)">${op[1][0]}</span><span><small>${ehGer(op[0])?'Gerência':'Com o aparelho'}</small><b>${op[1]}</b></span></div>`:`<div class="opchip"><span class="av" style="--c:var(--mute,#8a94a8)">👁</span><span><small>Consulta livre</small><b>O PIN é pedido só ao salvar</b></span></div>`}
     <header><h2 style="font-size:26px">${r.os}</h2><span class="tag" style="color:${ETCOR[r.etapa]};border-color:currentColor">${ETAPAS[r.etapa]}</span></header>
