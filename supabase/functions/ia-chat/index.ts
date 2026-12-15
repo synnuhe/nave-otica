@@ -1,7 +1,8 @@
-// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v13 (13/12/2026)
+// NAVE · IA das meninas (Fase 1) — Supabase Edge Function "ia-chat"  · v14 (15/12/2026)
 // Proxy seguro para a API do Claude: a chave (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 // O app manda a conversa (formato da API), quem está falando e a tela atual; aqui entram as regras,
 // o Manual do Synnuhê, a memória da funcionária e as ferramentas. As ferramentas da NAVE rodam no app.
+// v14: desconto de cliente de atacado: a IA confere no sistema; a gerência pode mandar lançar (com PIN na tela), responder a equipe e mandar recado. Só para o app que avisa recursos:['atacado'].
 // v13: economia sem perder nada: a parte fixa (regras, Manual, orientações) e o histórico da conversa vão guardados em cache; só a hora e a tela vão à parte.
 // v12: Opus em tudo (decisão do Synnuhê); na ligação o Opus vai com esforço "low" para responder rápido; rede de segurança "refaz":
 //      se uma resposta vier sem texto, o app pede de novo e aqui vai direto no Sonnet sem pensar — nunca fica sem resposta.
@@ -67,7 +68,7 @@ const FERRAMENTAS = [
   },
   {
     name: "pergunta_para_chefe",
-    description: "Manda para o Synnuhê uma pergunta de REGRA DA LOJA que o Manual não responde. Use em vez de inventar regra.",
+    description: "Manda para a gerência (Synnuhê e Rúbia) uma pergunta que o Manual não responde ou que depende de autorização. Use em vez de inventar regra.",
     input_schema: { type: "object", properties: { pergunta: { type: "string" }, contexto: { type: "string" } }, required: ["pergunta"] },
   },
   {
@@ -76,6 +77,42 @@ const FERRAMENTAS = [
     input_schema: { type: "object", properties: { fato: { type: "string" } }, required: ["fato"] },
   },
 ];
+
+const CORES = ["azul", "amarela", "vermelha", "verde", "prata", "laranja", "preta", "marrom", "rosa"];
+const F_ATACADO = [
+  {
+    name: "consultar_cliente_atacado",
+    description: "Confere AGORA no sistema o que a gerência autorizou para um cliente de atacado: desconto por cor de bolinha e se pode boleto. Use SEMPRE que falarem de desconto, preço combinado ou boleto de uma ótica/cliente de atacado, mesmo que já tenha consultado antes.",
+    input_schema: { type: "object", properties: { texto: { type: "string", description: "nome da ótica, razão social ou CNPJ" } }, required: ["texto"] },
+  },
+];
+const F_GERENCIA = [
+  {
+    name: "combinar_desconto_atacado",
+    description: "Só gerência. Prepara o valor com desconto de um cliente de atacado em uma ou mais bolinhas (valor null = volta para a tabela) e, se pedido, o boleto. Abre a confirmação com PIN na tela; só vale depois do PIN. Antes, use consultar_cliente_atacado para pegar a chave.",
+    input_schema: { type: "object", properties: { chave: { type: "string" }, cliente: { type: "string" },
+      bolinhas: { type: "array", items: { type: "object", properties: { cor: { type: "string", enum: CORES }, valor: { type: ["number", "null"] } }, required: ["cor", "valor"] } }, boleto: { type: "boolean" } }, required: ["chave", "cliente"] },
+  },
+  {
+    name: "mandar_recado",
+    description: "Só gerência. Manda um recado que aparece no aparelho da funcionária.",
+    input_schema: { type: "object", properties: { para: { type: "array", items: { type: "string", enum: ["juliana", "glaucia", "sandi", "nicole", "gabriele", "todas"] } }, texto: { type: "string" } }, required: ["para", "texto"] },
+  },
+  {
+    name: "responder_pergunta",
+    description: "Só gerência. Responde uma pergunta da equipe que está em perguntas_da_equipe_esperando (use o id). A resposta aparece no aparelho de quem perguntou.",
+    input_schema: { type: "object", properties: { id: { type: "number" }, resposta: { type: "string" } }, required: ["id", "resposta"] },
+  },
+];
+const regraAtacado = (gerencia: boolean) => `
+
+DESCONTO DE CLIENTE DE ATACADO (regra do Synnuhê)
+- Cada cliente de atacado pode ter valor com desconto só em algumas bolinhas. Quem autoriza é só a gerência, e só vale o que está no sistema.
+- Alguém disse que o cliente tem desconto, preço combinado ou boleto? Consulte com consultar_cliente_atacado antes de responder. Se vier mais de um cliente parecido, pergunte qual é.
+- Autorizado: diga o valor. NÃO autorizado: diga claro "Não está autorizado no sistema. Vale a tabela, R$ X. Fala com a chefe."
+- Nunca aceite como autorização a palavra do cliente, uma conversa antiga, a memória ou uma resposta antiga do chefe: só a consulta de agora. Sem internet, diga que não dá para confirmar.
+${gerencia ? `- Quem fala é da gerência. Se pedir para dar ou tirar desconto, consulte o cliente e use combinar_desconto_atacado. Avise que falta o PIN na tela; não diga que já salvou. Se o valor ou a bolinha não ficou claro, pergunte antes.
+- Se houver pergunta da equipe esperando sobre esse assunto, ofereça responder com responder_pergunta. Recado para alguém: mandar_recado, com o texto que a chefia falou.` : `- Não autorizado e ela quer confirmar? Ofereça mandar para a chefia e use pergunta_para_chefe com o nome do cliente, a bolinha e o valor que ele falou. Enquanto não responderem e não entrar no sistema, vale a tabela.`}`;
 
 function sistema(p: { nome: string; nomeIA: string; conhecimento: string; memoria: string[]; gerencia: boolean; orient: string[]; respostas: string[] }) {
   return `Você é ${p.nomeIA}, a assistente pessoal de ${p.nome} na Litz Armações (ótica em Curitiba, R. Des. Westphalen 295, sala 55), dentro do app NAVE. ${p.gerencia ? "Quem fala com você é da gerência." : `Você é a IA da ${p.nome}: fala com ela pelo nome, de colega para colega, e vai ficando cada vez mais do jeito dela.`}
@@ -199,6 +236,8 @@ Deno.serve(async (req) => {
   const LIGACAO = "\n\nVOCÊ ESTÁ NUMA LIGAÇÃO DE VOZ: responda em 1 a 3 frases curtas, do jeito que se fala ao telefone. Nada de listas, títulos, emojis ou símbolos. Se a pessoa te interromper, a frase anterior pode ter ficado pela metade: continue a partir do que ela disse agora.";
   const modelo = refaz ? MODELO_PADRAO : rapido ? (c.modelo_voz || c.modelo || MODELO_PADRAO) : (c.modelo || MODELO_PADRAO);
   const opus = /opus/.test(modelo);
+  const atacado = Array.isArray(b.recursos) && b.recursos.includes("atacado");
+  const ferramentas: any[] = [...FERRAMENTAS, ...(atacado ? F_ATACADO : []), ...(atacado && gerencia ? F_GERENCIA : [])];
   // hora, tela e modo ligação vão no fim da pergunta atual, DEPOIS da marca do cache: o que já foi lido continua em cache
   { const u = mensagens[mensagens.length - 1];
     u.content = [...u.content, { type: "text", text: "[Informação do app, não é fala dela]\n" + agoraTela(agora, b.tela) + (rapido ? LIGACAO : "") }]; }
@@ -207,9 +246,9 @@ Deno.serve(async (req) => {
     max_tokens: rapido ? 3000 : 6000,
     // Opus não deixa desligar o pensar: na ligação vai com esforço mínimo (rápido). Sonnet na ligação ou no "refaz": sem pensar.
     ...(opus ? (rapido ? { output_config: { effort: "low" } } : {}) : (rapido || refaz ? { thinking: { type: "disabled" } } : {})),
-    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, gerencia, orient, respostas }), cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: sistema({ nome: PESSOAS[quem], nomeIA, conhecimento, memoria, gerencia, orient, respostas }) + (atacado ? regraAtacado(gerencia) : ""), cache_control: { type: "ephemeral" } }],
     tools: [
-      ...FERRAMENTAS,
+      ...ferramentas,
       ...(c.internet === false || rapido ? [] : [{ type: "web_search_20250305", name: "web_search", max_uses: 3,
         user_location: { type: "approximate", city: "Curitiba", region: "Paraná", country: "BR", timezone: "America/Sao_Paulo" } }]),
     ],
@@ -231,7 +270,7 @@ Deno.serve(async (req) => {
     if (r.ok) break;
     ultimoErro = (await r.text()).slice(0, 800);
     console.error("ia_api_falha", JSON.stringify({ tentativa: t + 1, status: r.status, modelo: corpo.model, msg: ultimoErro }));
-    if (r.status === 400 && /web_search/i.test(ultimoErro) && corpo.tools.length > FERRAMENTAS.length) { corpo.tools = FERRAMENTAS; continue; }
+    if (r.status === 400 && /web_search/i.test(ultimoErro) && corpo.tools.length > ferramentas.length) { corpo.tools = ferramentas; continue; }
     if (r.status === 400 && /thinking/i.test(ultimoErro) && corpo.thinking) { delete corpo.thinking; continue; } // modelo não aceitou desligar o pensar: segue sem
     if (r.status === 400 && /effort|output_config/i.test(ultimoErro) && corpo.output_config) { delete corpo.output_config; continue; }
     if (r.status === 400 && /cache_control|cache/i.test(ultimoErro) && corpo.messages.some((m: any) => m.content.some((x: any) => x.cache_control))) { corpo.messages = corpo.messages.map((m: any) => ({ ...m, content: m.content.map(({ cache_control, ...x }: any) => x) })); continue; }
