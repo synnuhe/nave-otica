@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-16 12:16';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-16 12:58';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -104,7 +104,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .tarefas{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-top:14px;padding:14px 18px;border-radius:20px;border:1.5px solid rgba(255,255,255,.14);background:rgba(10,31,68,.7);color:var(--ink,#fff);font:inherit;cursor:pointer}
 .tarefas .ti{font-size:26px}.tarefas b{display:block;font-size:17px}.tarefas small{display:block;color:var(--faint,#9AA8C7);font-size:13px;margin-top:2px}
 .tarefas .tn{margin-left:auto;min-width:30px;height:30px;border-radius:15px;background:#FFC400;color:#1A1200;font-weight:900;display:grid;place-items:center;padding:0 8px}
-.tarefas.nova{border-color:#FFC400;animation:tarPulse 1.3s ease-in-out infinite}.tarefas.nova small{color:#FFD27A}
+.tarefas.esc{margin-top:10px}.tarefas.esc .tn{background:rgba(34,229,255,.18);color:#7CF0FF}.tarefas.nova{border-color:#FFC400;animation:tarPulse 1.3s ease-in-out infinite}.tarefas.nova small{color:#FFD27A}
 @keyframes tarPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,196,0,.55)}50%{box-shadow:0 0 0 12px rgba(255,196,0,0)}}
 @media (prefers-reduced-motion:reduce){.tarefas.nova{animation:none}}
 .vez{display:flex;align-items:center;gap:20px;width:100%;text-align:left;padding:24px;border-radius:28px;border:1.5px solid var(--cyan);background:rgba(10,31,68,.9);margin-top:18px;animation:pulse 2.4s ease-in-out infinite}
@@ -913,6 +913,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     <h1>Fila de atendimento</h1>
     <p class="sub">Toque no seu nome para atender. Se for outra pessoa, ela digita o PIN dela.</p>
     <button class="tarefas" id="tarefasBt" type="button" hidden><span class="ti">📋</span><span><b>Minhas tarefas</b><small id="tarefasSub">Nenhuma mensagem da chefa hoje</small></span><span class="tn" id="tarefasN" hidden></span></button>
+    <button class="tarefas esc" id="escalaBt" type="button" hidden><span class="ti">📅</span><span><b>Escala de hoje</b><small id="escalaSub">Carregando…</small></span><span class="tn" id="escalaN" hidden></span></button>
     <button class="vez" id="vez" type="button"></button>
     <div class="eqhd"><span class="lbl">Equipe</span><span class="leg"><i class="c-livre"></i>Livre<i class="c-mais"></i>Pega +1<i class="c-ocupada"></i>Ocupada<i class="c-pausa"></i>Pausa</span></div>
     <div class="lista" id="fila"></div>
@@ -1552,7 +1553,7 @@ const TODOS=()=>EQUIPE.concat(Object.values(GER));
 function sessUI(){const e=S.sess;$('sairBt').hidden=!e;$('pinSec').hidden=!e;if(typeof iaUI==='function'){if(!e)$('iaBox').hidden=true;iaUI();if(e&&!IA.cfg)iaCarregaCfg();}if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
 function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
   $('enMsg').textContent='';$('enMsg').className='emsg';$('entrada').hidden=false;sessUI();}
-function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);}
+function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();},400);}
 /* ---------- Minhas tarefas (15/12/2026, pedido do Synnuhê): mensagens do dia que a chefia (Rúbia/Synnuhê) manda pela Gestão
    ou pela IA dela. Ficam na tela de início, piscando enquanto houver mensagem nova. Sem mensagem: "Nenhuma mensagem da chefa hoje". */
 let TAREFAS=[];
@@ -1567,8 +1568,50 @@ function tarefasAbre(){const p=S.sess;if(!p)return;const hm=t=>new Date(t).toLoc
   folha('📋 Minhas tarefas','Mensagens da chefa para você hoje. Toque em uma quando terminar.',[...TAREFAS.map(x=>{const m=tarParse(x.texto);return {html:`<div class="av">${x.feito?'✓':'💬'}</div><div><b style="${x.feito?'text-decoration:line-through;opacity:.6':''}">${esc(m.txt)}</b><small>${esc(m.de)} · ${hm(x.criado_em)}${x.feito?' · feito às '+hm(x.feito_em):' · toque quando fizer'}</small></div>`,on:()=>{if(x.feito)return;x.feito=true;x.feito_em=new Date().toISOString();
     iaApi('PATCH','ia_lembretes?id=eq.'+x.id,{feito:true,feito_em:x.feito_em},{Prefer:'return=minimal'}).catch(()=>{});loga(p[0],'fez a tarefa da chefia: '+m.txt.slice(0,80));tarefasAtualiza();tarefasAbre();}};}),{html:'<div><b>Fechar</b></div>',on:fechaSheet}]);}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#tarefasBt'))tarefasAbre();});
-setInterval(()=>{if(S.sess&&!document.hidden)tarefasAtualiza();},60e3);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.sess)tarefasAtualiza();});
+/* ---------- Escala 5x2: folgas e ordem do almoço (16/12/2026). A Rúbia monta na Gestão; aqui cada uma vê o dia,
+   pede troca de folga (a colega confirma com o PIN e a gerência aprova na Gestão) e troca o almoço do dia com uma colega
+   (a colega confirma com o PIN; fica registrado). ---------- */
+const ESC={};const isoD=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+const diaBR=s=>{const d=new Date(s+'T12:00:00');return d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');};
+const HORAS_ALM=['11:30','12:30','13:30','14:30','15:30','16:30'];
+async function escalaAtualiza(){const bt=$('escalaBt');if(!bt)return;const p=S.sess;if(!p||!window.NaveNuvem){bt.hidden=true;return;}bt.hidden=false;
+  const h=new Date(),hj=isoD(h),ini=isoD(new Date(h.getFullYear(),h.getMonth(),1)),fim=isoD(new Date(h.getFullYear(),h.getMonth()+2,0)),mes=hj.slice(0,7),dw=h.getDay();
+  try{const r=await Promise.all([iaApi('GET',`escala_folga?select=data,quem&data=gte.${ini}&data=lte.${fim}`),dw?iaApi('GET',`escala_almoco?select=ordem,horas&mes=eq.${mes}&dia_semana=eq.${dw}`):[],iaApi('GET',`escala_almoco_dia?select=ordem,horas&data=eq.${hj}`),iaApi('GET',`escala_trocas?select=*&status=eq.pendente&order=pedido_em.desc&limit=50`)]);
+    ESC.fol=r[0]||[];ESC.trocas=r[3]||[];const dia=(r[2]||[])[0],base=(r[1]||[])[0];ESC.temAlm=!!(dia||base);
+    const folHoje=ESC.fol.filter(x=>x.data===hj).map(x=>x.quem);ESC.folHoje=folHoje;
+    const o0=(dia||base||{}).ordem||[],horas=(dia||base||{}).horas||[];
+    ESC.alm=o0.map((id,i)=>({id,h:horas[i]||HORAS_ALM[i]||''})).filter(x=>!folHoje.includes(x.id)); // cada uma mantém o horário dela; quem está de folga saiESC.hj=hj;}catch(_){$('escalaSub').textContent='Sem conexão para ver a escala';return;}
+  const eu=ESC.alm.find(x=>x.id===p[0]),fol=ESC.folHoje.map(id=>pessoa(id)[1]);
+  $('escalaSub').textContent=!dw?'Domingo: folga de todas':[fol.length?'Folga hoje: '+fol.join(', '):'Ninguém de folga hoje',eu?'Seu almoço: '+eu.h:ESC.alm.length?'Almoço: '+ESC.alm.map(x=>pessoa(x.id)[1]+' '+x.h).join(' · '):(ESC.temAlm?'':'Almoço ainda não definido')].filter(Boolean).join(' · ');
+  const minhas=ESC.trocas.filter(t=>t.quem===p[0]||t.com===p[0]).length;$('escalaN').hidden=!minhas;$('escalaN').textContent=minhas?'⏳':'';}
+function escalaAbre(){const p=S.sess;if(!p)return;if(!ESC.hj){escalaAtualiza().then(escalaAbre);return;}
+  const hj=ESC.hj,minhasF=(ESC.fol||[]).filter(x=>x.quem===p[0]&&x.data>=hj).map(x=>x.data).sort(),pend=(ESC.trocas||[]).filter(t=>t.quem===p[0]||t.com===p[0]);
+  const linhas=[{html:`<div class="av">🛋️</div><div><b>Folga hoje</b><small>${ESC.folHoje.length?ESC.folHoje.map(id=>esc(pessoa(id)[1])).join(', '):'ninguém'}</small></div>`,on:()=>{}},
+    {html:`<div class="av">🍽️</div><div><b>Almoço de hoje</b><small>${ESC.alm.length?ESC.alm.map((x,i)=>(i+1)+'º '+esc(pessoa(x.id)[1])+' '+x.h).join(' · '):'ainda não definido pela gerência'}</small></div>`,on:()=>{}},
+    {html:`<div class="av">📅</div><div><b>Minhas próximas folgas</b><small>${minhasF.length?minhasF.slice(0,6).map(diaBR).join(' · '):'nenhuma marcada'}</small></div>`,on:()=>{}},
+    ...pend.map(t=>({html:`<div class="av">⏳</div><div><b>Troca de folga esperando a gerência</b><small>${esc(pessoa(t.quem)[1])} ${diaBR(t.data_de)} ⇄ ${esc(pessoa(t.com)[1])} ${diaBR(t.data_para)}</small></div>`,on:()=>{}}))];
+  if(!ehGer(p[0])){if(ESC.alm.some(x=>x.id===p[0]))linhas.push({html:'<div class="av">🔁</div><div><b>Trocar meu almoço de hoje</b><small>Está em venda e não quer sair? Troque com uma colega</small></div>',on:escTrocaAlm});
+    linhas.push({html:'<div class="av">🔁</div><div><b>Pedir troca de folga</b><small>Com antecedência. A colega confirma com o PIN e a gerência aprova</small></div>',on:escTrocaFolga});}
+  linhas.push({html:'<div><b>Fechar</b></div>',on:fechaSheet});folha('📅 Escala',diaBR(hj)+(ESC.alm.length?'':' · a gerência ainda não definiu o almoço'),linhas);}
+function escTrocaAlm(){const p=S.sess,outras=ESC.alm.filter(x=>x.id!==p[0]).map(x=>pessoa(x.id));if(!outras.length){folha('Trocar almoço','Não há colega no almoço de hoje para trocar.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
+  escolher('Trocar almoço com…','Toque na colega. Ela confirma com o PIN dela.',outras,c=>pedirPin(c,'Troca de almoço','Confirme com o seu PIN: você troca o horário do almoço de hoje com '+p[1],async c2=>{
+    const o=ESC.alm.map(x=>x.id),i=o.indexOf(p[0]),j=o.indexOf(c2[0]);[o[i],o[j]]=[o[j],o[i]];const hs=ESC.alm.map(x=>x.h); // troca a posição, os horários ficam
+    try{await iaApi('POST','escala_almoco_dia',{data:ESC.hj,ordem:o,horas:hs,por:p[0]},{Prefer:'resolution=merge-duplicates,return=minimal'});
+      await iaApi('POST','escala_trocas',{tipo:'almoco',quem:p[0],com:c2[0],data_de:ESC.hj,status:'feita',motivo:'troca de almoço no dia'},{Prefer:'return=minimal'});}catch(_){folha('Sem conexão','Não deu para salvar a troca agora. Tente de novo.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
+    loga(p[0],'trocou o almoço de hoje com '+c2[1]);fechaSheet();await escalaAtualiza();escalaAbre();}));}
+function escTrocaFolga(){const p=S.sess,am=isoD(Date.now()+864e5),minhas=(ESC.fol||[]).filter(x=>x.quem===p[0]&&x.data>=am).map(x=>x.data).sort();
+  if(!minhas.length){folha('Pedir troca de folga','Você não tem folga marcada a partir de amanhã. A troca é pedida com antecedência.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
+  folha('Qual folga sua?','Escolha a folga que você quer trocar.',minhas.map(d=>({html:`<div class="av">📅</div><div><b>${diaBR(d)}</b></div>`,on:()=>{
+    const cols=EQUIPE.filter(e=>e[0]!==p[0]&&(ESC.fol||[]).some(x=>x.quem===e[0]&&x.data>=am&&x.data!==d));
+    if(!cols.length){folha('Pedir troca de folga','Nenhuma colega tem folga marcada para trocar com você.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
+    escolher('Trocar com quem?','Toque na colega.',cols,c=>{const dels=(ESC.fol||[]).filter(x=>x.quem===c[0]&&x.data>=am&&x.data!==d).map(x=>x.data).sort();
+      folha('Qual folga da '+c[1]+'?','Você fica com essa folga e ela fica com a sua ('+diaBR(d)+').',dels.map(d2=>({html:`<div class="av">📅</div><div><b>${diaBR(d2)}</b></div>`,on:()=>pedirPin(c,'Troca de folga','Confirme com o seu PIN: '+p[1]+' folga '+diaBR(d2)+' e você folga '+diaBR(d)+'. Depois a gerência aprova.',async c2=>{
+        try{await iaApi('POST','escala_trocas',{tipo:'folga',quem:p[0],com:c2[0],data_de:d,data_para:d2,status:'pendente'},{Prefer:'return=minimal'});}catch(_){folha('Sem conexão','Não deu para mandar o pedido. Tente de novo.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
+        loga(p[0],'pediu troca de folga com '+c2[1]+': '+diaBR(d)+' ⇄ '+diaBR(d2));
+        folha('✓ Pedido enviado','A gerência vai aprovar ou não na Gestão. A resposta chega em 📋 Minhas tarefas.',[{html:'<div><b>Ok</b></div>',on:()=>{fechaSheet();escalaAtualiza();}}]);})})));});}})));}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#escalaBt'))escalaAbre();});
+setInterval(()=>{if(S.sess&&!document.hidden){tarefasAtualiza();escalaAtualiza();}},60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.sess){tarefasAtualiza();escalaAtualiza();}});
 function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
   const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
   if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda guardada. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas guardadas. Qual quer continuar?',[
