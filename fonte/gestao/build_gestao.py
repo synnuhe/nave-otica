@@ -188,6 +188,13 @@ saida = cab + json.dumps(S, ensure_ascii=False) + resto
 saida = saida.replace('ENTERPRISE', 'GESTÃO').replace('Sede · NAVE Enterprise', 'Empresa · Litz Armações')
 saida = saida.replace('</body>', '<script>\n' + nuv + '\n</script>\n<script>\n' + ges + '\n</script>\n</body>', 1)
 os.makedirs(os.path.join(RAIZ, 'gestao'), exist_ok=True)
+# 16/12/2026 (regra do Synnuhê): confere a sintaxe de todo o JavaScript antes de gravar; com erro, não grava nem publica
+import subprocess, tempfile, shutil as _sh
+if _sh.which('node'):
+    for _i, _js in enumerate(re.findall(r'<script>(.*?)</script>', saida, re.S)):
+        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf8') as _f: _f.write(_js)
+        _r = subprocess.run(['node', '--check', _f.name], capture_output=True, text=True)
+        if _r.returncode: raise SystemExit('ERRO DE SINTAXE no script %d da Gestão — NÃO publique:\n%s' % (_i, _r.stderr[:1500]))
 open(os.path.join(RAIZ, 'gestao', 'index.html'), 'w', encoding='utf8').write(saida)
 import shutil
 for _f in ('apple-touch-icon.png', 'icone-192.png', 'icone-512.png'): shutil.copy(os.path.join(RAIZ, 'fonte', 'gestao', 'pwa', _f), os.path.join(RAIZ, 'gestao', _f))
