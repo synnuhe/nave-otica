@@ -401,6 +401,7 @@
     var ocupado = function () {
       try { if (typeof VZ !== 'undefined' && VZ.modo) return true; } catch (e) {}
       try { if (typeof IA !== 'undefined' && IA.fila) return true; } catch (e) {} // IA respondendo: espera
+      try { if (window.naveOcupado && window.naveOcupado()) return true; } catch (e) {} /* no meio de venda/OS/folha: só atualiza depois */
       var a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value);
     };
     var vendo = false;

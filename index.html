@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-16 14:39';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-16 14:41';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1415,6 +1415,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     var ocupado = function () {
       try { if (typeof VZ !== 'undefined' && VZ.modo) return true; } catch (e) {}
       try { if (typeof IA !== 'undefined' && IA.fila) return true; } catch (e) {} // IA respondendo: espera
+      try { if (window.naveOcupado && window.naveOcupado()) return true; } catch (e) {} /* no meio de venda/OS/folha: só atualiza depois */
       var a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value);
     };
     var vendo = false;
@@ -1575,7 +1576,11 @@ const TODOS=()=>EQUIPE.concat(Object.values(GER));
 function sessUI(){const e=S.sess;$('sairBt').hidden=!e;$('pinSec').hidden=!e;if(typeof iaUI==='function'){if(!e)$('iaBox').hidden=true;iaUI();if(e&&!IA.cfg)iaCarregaCfg();}if(e){$('sairAv').textContent=e[1][0];$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}}
 function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
   $('enMsg').textContent='';$('enMsg').className='emsg';$('entrada').hidden=false;sessUI();}
-function iniciaSess(e){S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();if(typeof resCarrega==='function')resCarrega();},400);}
+/* 16/12/2026 (Synnuhê): a sessão do PIN fica no aparelho até ela tocar em Sair — nem o tempo parado nem a
+   atualização automática do app pedem o PIN de novo. */
+const SESS_K='nave-sess';
+window.naveOcupado=()=>!!(S.tela==='venda'||S.tela==='osd'||S.tela==='orc'||($('sheet')&&!$('sheet').hidden));
+function iniciaSess(e){try{localStorage.setItem(SESS_K,e[0]);}catch(_){}S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();if(typeof resCarrega==='function')resCarrega();},400);}
 /* ---------- Minhas tarefas (15/12/2026, pedido do Synnuhê): mensagens do dia que a chefia (Rúbia/Synnuhê) manda pela Gestão
    ou pela IA dela. Ficam na tela de início, piscando enquanto houver mensagem nova. Sem mensagem: "Nenhuma mensagem da chefa hoje". */
 let TAREFAS=[];
@@ -1674,7 +1679,7 @@ function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderF
     ...minhas.map(x=>({html:`<div class="av">${(x.cliente||'?')[0]}</div><div><b>${esc(x.cliente||'Cliente sem nome')}</b><small>${x.os} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,
       on:()=>{fechaSheet();guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));}})),
     {html:'<div class="av">☰</div><div><b>Ir para a fila</b><small>As vendas continuam guardadas</small></div>',on:fechaSheet}]);}
-function sairSess(){if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S.sess=null;S.ger=null;S.pessoa=null;S.dona=null;topo();renderFila();show('fila');abreEntrada();}
+function sairSess(){try{localStorage.removeItem(SESS_K);}catch(_){}if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S.sess=null;S.ger=null;S.pessoa=null;S.dona=null;topo();renderFila();show('fila');abreEntrada();}
 /* quem vai mexer: a dona da sessão segue direto; outra pessoa digita o PIN e o aparelho passa a ser dela */
 function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e=pessoa(id);
   pedirPin(e,'Olá, '+e[1].replace(/ \(.*\)/,''),(S.sess?S.sess[1].replace(/ \(.*\)/,'')+' está com o aparelho. ':'')+'Digite o PIN de '+e[1].replace(/ \(.*\)/,''),p=>{
@@ -3256,7 +3261,9 @@ async function gerIACarrega(){const box=$('gerIA');if(!box)return;
       folha('IA · '+e[1].replace(/ \(.*\)/,''),L.length?'Últimas conversas (mais antigas em cima).':'Ainda não usou a IA.',L.map(x=>({html:`<div class="av" style="--c:${x.papel==='user'?'var(--cyan)':'#8B5CFF'}">${x.papel==='user'?e[1][0]:'IA'}</div><div><b style="font-weight:600">${esc(x.texto.slice(0,400))}</b><small>${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.tipo&&x.tipo!=='texto'?' · '+x.tipo:''}${x.modo?' · '+x.modo:''}</small></div>`,on:()=>{}})));});
   }catch(e){box.innerHTML='<p class="note">Sem internet para carregar a IA da equipe.</p>';}}
 
-renderFila();render();abreEntrada();
+renderFila();render();
+{let sid=null;try{sid=localStorage.getItem(SESS_K);}catch(_){}const eS=sid&&TODOS().find(x=>x[0]===sid);
+ if(eS){$('entrada').hidden=true;entrou(eS);}else abreEntrada();}
 /* ================= PASTAS: OS, Clientes, Mais ================= */
 const ETAPAS=['Para enviar ao laboratório','No laboratório','Voltou: arrumar','Aguardando retirada','Entregue'];
 const ETCOR=['var(--amber)','var(--magenta)','var(--cyan)','var(--green)','var(--faint)'];
