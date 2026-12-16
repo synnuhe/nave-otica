@@ -1572,7 +1572,7 @@ async function escalaAtualiza(){const bt=$('escalaBt');if(!bt)return;const p=S.s
     ESC.fol=r[0]||[];ESC.trocas=r[3]||[];const dia=(r[2]||[])[0],base=(r[1]||[])[0];ESC.temAlm=!!(dia||base);
     const folHoje=ESC.fol.filter(x=>x.data===hj).map(x=>x.quem);ESC.folHoje=folHoje;
     const o0=(dia||base||{}).ordem||[],horas=(dia||base||{}).horas||[];
-    ESC.alm=o0.map((id,i)=>({id,h:horas[i]||HORAS_ALM[i]||''})).filter(x=>!folHoje.includes(x.id)); // cada uma mantém o horário dela; quem está de folga saiESC.hj=hj;}catch(_){$('escalaSub').textContent='Sem conexão para ver a escala';return;}
+    ESC.alm=o0.map((id,i)=>({id,h:horas[i]||HORAS_ALM[i]||''})).filter(x=>!folHoje.includes(x.id)); /* cada uma mantém o horário dela; quem está de folga sai */ESC.hj=hj;}catch(_){$('escalaSub').textContent='Sem conexão para ver a escala';return;}
   const eu=ESC.alm.find(x=>x.id===p[0]),fol=ESC.folHoje.map(id=>pessoa(id)[1]);
   $('escalaSub').textContent=!dw?'Domingo: folga de todas':[fol.length?'Folga hoje: '+fol.join(', '):'Ninguém de folga hoje',eu?'Seu almoço: '+eu.h:ESC.alm.length?'Almoço: '+ESC.alm.map(x=>pessoa(x.id)[1]+' '+x.h).join(' · '):(ESC.temAlm?'':'Almoço ainda não definido')].filter(Boolean).join(' · ');
   const minhas=ESC.trocas.filter(t=>t.quem===p[0]||t.com===p[0]).length;$('escalaN').hidden=!minhas;$('escalaN').textContent=minhas?'⏳':'';}
@@ -1587,7 +1587,7 @@ function escalaAbre(){const p=S.sess;if(!p)return;if(!ESC.hj){escalaAtualiza().t
   linhas.push({html:'<div><b>Fechar</b></div>',on:fechaSheet});folha('📅 Escala',diaBR(hj)+(ESC.alm.length?'':' · a gerência ainda não definiu o almoço'),linhas);}
 function escTrocaAlm(){const p=S.sess,outras=ESC.alm.filter(x=>x.id!==p[0]).map(x=>pessoa(x.id));if(!outras.length){folha('Trocar almoço','Não há colega no almoço de hoje para trocar.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
   escolher('Trocar almoço com…','Toque na colega. Ela confirma com o PIN dela.',outras,c=>pedirPin(c,'Troca de almoço','Confirme com o seu PIN: você troca o horário do almoço de hoje com '+p[1],async c2=>{
-    const o=ESC.alm.map(x=>x.id),i=o.indexOf(p[0]),j=o.indexOf(c2[0]);[o[i],o[j]]=[o[j],o[i]];const hs=ESC.alm.map(x=>x.h); // troca a posição, os horários ficam
+    const o=ESC.alm.map(x=>x.id),i=o.indexOf(p[0]),j=o.indexOf(c2[0]);[o[i],o[j]]=[o[j],o[i]];const hs=ESC.alm.map(x=>x.h); /* troca a posição, os horários ficam */
     try{await iaApi('POST','escala_almoco_dia',{data:ESC.hj,ordem:o,horas:hs,por:p[0]},{Prefer:'resolution=merge-duplicates,return=minimal'});
       await iaApi('POST','escala_trocas',{tipo:'almoco',quem:p[0],com:c2[0],data_de:ESC.hj,status:'feita',motivo:'troca de almoço no dia'},{Prefer:'return=minimal'});}catch(_){folha('Sem conexão','Não deu para salvar a troca agora. Tente de novo.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
     loga(p[0],'trocou o almoço de hoje com '+c2[1]);fechaSheet();await escalaAtualiza();escalaAbre();}));}
