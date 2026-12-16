@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-16 14:21';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-16 14:28';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -914,8 +914,6 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     <h1>Fila de atendimento</h1>
     <p class="sub">Toque no seu nome para atender. Se for outra pessoa, ela digita o PIN dela.</p>
     <button class="tarefas" id="tarefasBt" type="button" hidden><span class="ti">📋</span><span><b>Minhas tarefas</b><small id="tarefasSub">Nenhuma mensagem da chefa hoje</small></span><span class="tn" id="tarefasN" hidden></span></button>
-    <button class="tarefas esc" id="resBt" type="button" hidden><span class="ti">🧺</span><span><b>Reservas de óculos</b><small id="resSub">…</small></span><span class="tn" id="resN" hidden></span></button>
-    <button class="tarefas esc" id="escalaBt" type="button" hidden><span class="ti">📅</span><span><b>Escala de hoje</b><small id="escalaSub">Carregando…</small></span><span class="tn" id="escalaN" hidden></span></button>
     <button class="vez" id="vez" type="button"></button>
     <div class="eqhd"><span class="lbl">Equipe</span><span class="leg"><i class="c-livre"></i>Livre<i class="c-mais"></i>Pega +1<i class="c-ocupada"></i>Ocupada<i class="c-pausa"></i>Pausa</span></div>
     <div class="lista" id="fila"></div>
@@ -1023,15 +1021,10 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <!-- MAIS -->
   <section class="screen" id="s-mais" hidden>
     <h1>Mais</h1>
-    <div class="sec" style="margin-top:16px">
-      <header><h2>Gerência</h2><span class="tag" id="gerTag">Bloqueado</span></header>
-      <div id="gerLock"><p class="note">Dashboard do mês, vendas ao vivo e vendas passadas para a gerência. Só para o Pai e a Mãe.</p>
-        <div class="chips"><button class="chip" type="button" data-ger="pai">Entrar como Pai</button><button class="chip" type="button" data-ger="mae">Entrar como Mãe</button></div></div>
-      <div id="ger" hidden></div>
-    </div>
-    <div class="sec" id="cxSec" hidden>
-      <header><h2>💵 Caixa do dia</h2></header>
-      <div id="cxBox"><p class="note">Carregando…</p></div>
+    <div class="sec" id="escSec">
+      <header><h2>📅 Escala e almoço</h2><span class="tag t-mute" id="escalaN" hidden></span></header>
+      <p class="note" id="escalaSub">Carregando…</p>
+      <div class="chips"><button class="chip on" type="button" id="escalaBt">Ver escala · trocar almoço · pedir troca de folga</button></div>
     </div>
     <div class="sec" id="resSec">
       <header><h2>🧺 Reservas de óculos</h2><span class="tag t-mute" id="resTag">…</span></header>
@@ -1049,6 +1042,16 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
         <div class="chips" style="margin-top:10px"><button class="chip on" type="button" id="resSalva">✓ Guardar reserva</button><button class="chip" type="button" id="resCancela">Cancelar</button></div>
       </div>
       <div class="lista" id="resLista"><p class="note">Carregando…</p></div>
+    </div>
+    <div class="sec" style="margin-top:16px">
+      <header><h2>Gerência</h2><span class="tag" id="gerTag">Bloqueado</span></header>
+      <div id="gerLock"><p class="note">Dashboard do mês, vendas ao vivo e vendas passadas para a gerência. Só para o Pai e a Mãe.</p>
+        <div class="chips"><button class="chip" type="button" data-ger="pai">Entrar como Pai</button><button class="chip" type="button" data-ger="mae">Entrar como Mãe</button></div></div>
+      <div id="ger" hidden></div>
+    </div>
+    <div class="sec" id="cxSec" hidden>
+      <header><h2>💵 Caixa do dia</h2></header>
+      <div id="cxBox"><p class="note">Carregando…</p></div>
     </div>
     <div class="sec" id="pinSec" hidden>
       <header><h2>Meu PIN</h2><span class="tag t-mute">só você sabe</span></header>
@@ -1593,7 +1596,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#ta
 const ESC={};const isoD=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
 const diaBR=s=>{const d=new Date(s+'T12:00:00');return d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');};
 const HORAS_ALM=['11:30','12:30','13:30','14:30','15:30','16:30'];
-async function escalaAtualiza(){const bt=$('escalaBt');if(!bt)return;const p=S.sess;if(!p||!window.NaveNuvem){bt.hidden=true;return;}bt.hidden=false;
+async function escalaAtualiza(){const bt=$('escalaBt');if(!bt)return;const p=S.sess;if(!p||!window.NaveNuvem)return;
   const h=new Date(),hj=isoD(h),ini=isoD(new Date(h.getFullYear(),h.getMonth(),1)),fim=isoD(new Date(h.getFullYear(),h.getMonth()+2,0)),mes=hj.slice(0,7),dw=h.getDay();
   try{const r=await Promise.all([iaApi('GET',`escala_folga?select=data,quem&data=gte.${ini}&data=lte.${fim}`),dw?iaApi('GET',`escala_almoco?select=ordem,horas&mes=eq.${mes}&dia_semana=eq.${dw}`):[],iaApi('GET',`escala_almoco_dia?select=ordem,horas&data=eq.${hj}`),iaApi('GET',`escala_trocas?select=*&status=eq.pendente&order=pedido_em.desc&limit=50`)]);
     ESC.fol=r[0]||[];ESC.trocas=r[3]||[];const dia=(r[2]||[])[0],base=(r[1]||[])[0];ESC.temAlm=!!(dia||base);
@@ -1602,7 +1605,7 @@ async function escalaAtualiza(){const bt=$('escalaBt');if(!bt)return;const p=S.s
     ESC.alm=o0.map((id,i)=>({id,h:horas[i]||HORAS_ALM[i]||''})).filter(x=>!folHoje.includes(x.id)); /* cada uma mantém o horário dela; quem está de folga sai */ESC.hj=hj;}catch(_){$('escalaSub').textContent='Sem conexão para ver a escala';return;}
   const eu=ESC.alm.find(x=>x.id===p[0]),fol=ESC.folHoje.map(id=>pessoa(id)[1]);
   $('escalaSub').textContent=!dw?'Domingo: folga de todas':[fol.length?'Folga hoje: '+fol.join(', '):'Ninguém de folga hoje',eu?'Seu almoço: '+eu.h:ESC.alm.length?'Almoço: '+ESC.alm.map(x=>pessoa(x.id)[1]+' '+x.h).join(' · '):(ESC.temAlm?'':'Almoço ainda não definido')].filter(Boolean).join(' · ');
-  const minhas=ESC.trocas.filter(t=>t.quem===p[0]||t.com===p[0]).length;$('escalaN').hidden=!minhas;$('escalaN').textContent=minhas?'⏳':'';}
+  const minhas=ESC.trocas.filter(t=>t.quem===p[0]||t.com===p[0]).length;$('escalaN').hidden=!minhas;$('escalaN').textContent=minhas?'⏳ troca esperando':'';}
 function escalaAbre(){const p=S.sess;if(!p)return;if(!ESC.hj){escalaAtualiza().then(escalaAbre);return;}
   const hj=ESC.hj,minhasF=(ESC.fol||[]).filter(x=>x.quem===p[0]&&x.data>=hj).map(x=>x.data).sort(),pend=(ESC.trocas||[]).filter(t=>t.quem===p[0]||t.com===p[0]);
   const linhas=[{html:`<div class="av">🛋️</div><div><b>Folga hoje</b><small>${ESC.folHoje.length?ESC.folHoje.map(id=>esc(pessoa(id)[1])).join(', '):'ninguém'}</small></div>`,on:()=>{}},
@@ -1637,7 +1640,6 @@ const resDia=s=>s?new Date(s+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'s
 async function resCarrega(){if(!window.NaveNuvem)return;try{RES.L=await iaApi('GET','reservas?select=*&status=eq.ativa&order=previsao.asc.nullslast,em.desc&limit=300')||[];}catch(_){if($('resLista'))$('resLista').innerHTML='<p class="note">Sem conexão para ver as reservas.</p>';return;}resRender();}
 function resRender(){const hj=isoD(new Date()),L=RES.L,venc=L.filter(r=>r.previsao&&r.previsao<hj).length;
   if($('resTag')){$('resTag').textContent=L.length+(L.length===1?' guardada':' guardadas')+(venc?' · '+venc+' vencida'+(venc>1?'s':''):'');$('resTag').className='tag '+(venc?'t-amber':'t-mute');}
-  const bt=$('resBt');if(bt){bt.hidden=!S.sess;$('resSub').textContent=L.length?L.length+(L.length===1?' reserva no cestinho':' reservas no cestinho')+(venc?' · '+venc+' passou da data':''):'Nenhuma reserva no cestinho';$('resN').hidden=!venc;$('resN').textContent=venc;}
   const box=$('resLista');if(!box)return;
   box.innerHTML=L.length?L.map(r=>{const v=r.previsao&&r.previsao<hj,ft=(r.fotos||[])[0],tel=String(r.tel||'').replace(/\D/g,'');
     return `<div class="resit${v?' venc':''}">${ft?`<img src="data:image/jpeg;base64,${ft}" alt="Foto da reserva de ${escH(r.cliente)}" data-rft="${r.id}">`:'<div class="resph">🧺</div>'}<div class="resinf"><b>${escH(r.cliente)}</b><small>${escH(r.armacao||'armação')}${r.tel?' · '+escH(r.tel):''}</small><small>${v?'⏰ passou de ':'guardar até '}${resDia(r.previsao)||'sem data'} · reservou: ${escH(pessoa(r.por)[1])} ${new Date(r.em).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}${r.obs?' · '+escH(r.obs):''}</small>
@@ -1662,7 +1664,7 @@ $('resSalva').onclick=async()=>{const p=S.sess,cli=$('resCli').value.trim(),tel=
   $('resSalva').disabled=true;try{await iaApi('POST','reservas',{cliente:cli,tel,armacao:arm||null,obs:$('resObs').value.trim()||null,previsao:$('resPrev').value||null,fotos:RES.fotos,por:p[0]},{Prefer:'return=minimal'});}
   catch(_){$('resErr').textContent='Sem conexão: a reserva não foi salva. Tente de novo.';$('resSalva').disabled=false;return;}
   $('resSalva').disabled=false;loga(p[0],'reservou armação para '+cli);$('resForm').hidden=true;resCarrega();};
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#resBt')){S.aba='mais';show('mais');renderMais();setTimeout(()=>$('resSec').scrollIntoView({behavior:'smooth',block:'start'}),120);}});
+
 setInterval(()=>{if(S.sess&&!document.hidden){tarefasAtualiza();escalaAtualiza();}},60e3);
 setInterval(()=>{if(S.sess&&!document.hidden)resCarrega();},180e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.sess){tarefasAtualiza();escalaAtualiza();}});
@@ -4417,7 +4419,7 @@ setInterval(async()=>{if(!CX.esp||!S.sess||!$('sheet').hidden||!window.NaveNuvem
   folha(nao?'Caixa não liberado':'✓ Caixa liberado',nao?cxNome(d.recusado.por)+' pediu para contar de novo.':'Fechado por '+cxNome((d.ultimo||{}).por)+' · liberado por '+cxNome((d.ultimo||{}).lib)+'.',[{html:'<div class="av">✓</div><div><b>Entendi</b></div>',on:()=>{fechaSheet();if(S.tela==='mais')cxDesenha();}}]);}catch(e){}},20000);
 function cxAbre(){S.aba='mais';show('mais');renderMais();setTimeout(()=>$('cxSec').scrollIntoView({behavior:'smooth',block:'start'}),120);}
 function renderMais(){
-  cxCarrega();resCarrega();
+  cxCarrega();resCarrega();escalaAtualiza();
   iaPasta();
   $('gerLock').hidden=!!S.ger;$('ger').hidden=!S.ger;$('gerTag').className='tag '+(S.ger?'t-green':'t-mute');$('gerTag').textContent=S.ger?S.ger[1]:'Bloqueado';
   if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos'],['ia','✨ IA da equipe'],['metas','🎯 Metas'],['atac','📦 Atacado']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
