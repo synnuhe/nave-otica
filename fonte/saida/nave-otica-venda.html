@@ -179,6 +179,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .picked .pr{grid-row:2/span 2;grid-column:2;font-family:var(--display);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;align-self:center}
 .picked .pr s{color:var(--faint);font-size:14px;display:block;text-align:right}
 .picked .x{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--muted);padding:4px 0;font-weight:600}
+.picked .pkac{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.picked .pkac .chip{min-height:38px}.picked .pkdel{border-color:rgba(255,90,110,.55)!important;color:#FF8A9A!important;background:rgba(255,90,110,.08)!important}
 .par2{border-top:1px dashed var(--line);padding-top:14px;display:grid;gap:10px}
 .note{font-size:13.5px;color:var(--muted)}
 .warn{color:#FFD27A}
@@ -2272,12 +2273,16 @@ function lensUI(n){
   if(n===0&&S.promo==null){box.innerHTML='<p class="note">Escolha primeiro se é um par só ou promoção em dobro. Depois digite a lente.</p>';return;}
   if(L.sel){const o=L.sel, gratis=n===1&&promoAtiva();
     const outro=n===1?S.lens[0].sel:S.lens[1].sel,emPromo=promoAtiva()&&outro,
-      caro=emPromo&&(n===1?o.preco>valL(S.lens[0]):outro.preco>valL(L));
+      caro=emPromo&&!cabe2(S.lens[0].sel,S.lens[1].sel);
     const tipoP=S.promo==='familia'?'dobro família':'em dobro';
-    box.innerHTML=`${caro?`<div class="alerta-par"><b>⚠ Está errado: o 2º par não pode ser mais caro que o 1º</b><span>1º par: <b>${brl(valL(S.lens[0]))}</b>${S.lens[0].desc!=null?' (valor de tabela)':''} · 2º par: <b>${brl(S.lens[1].sel.preco)}</b></span><span>Na promoção ${tipoP}, o óculos de <b>maior valor é sempre o 1º par</b>; o 2º par tem lente de valor igual ou menor e sai de graça. Refaça: coloque a lente mais cara no 1º par e a mais barata no 2º.</span></div>`:''}<div class="picked"${caro?' style="border-color:var(--amber);background:rgba(255,176,32,.07);box-shadow:none"':''}><span class="k">${FAB[o.fab].nome.toUpperCase()}${gratis?' · 2º PAR GRÁTIS':n===0?' · '+({nao:'UM PAR',dobro:'EM DOBRO',familia:'DOBRO FAMÍLIA'}[S.promo]||'UM PAR'):''}</span><b>${o.produto}</b><span class="pr">${gratis?`<s>${brl(o.preco)}</s>${brl(0)}`:L.desc!=null?`<s>${brl(o.preco)}</s>${brl(L.desc)}`:brl(o.preco)}</span><small>${o.material} · ${o.linha} · ${o.tratamento}${o.cod?' · cód. '+o.cod:''}</small><button class="x" type="button" data-trocar="${n}">Trocar lente</button></div>
+    box.innerHTML=`${caro?`<div class="alerta-par"><b>⚠ Está errado: este 2º par não cabe na promoção</b><span>1º par: <b>${brl(valL(S.lens[0]))}</b>${S.lens[0].desc!=null?' (valor de tabela)':''} · 2º par: <b>${brl(S.lens[1].sel.preco)}</b></span><span>Na promoção ${tipoP}, o óculos de <b>maior valor é sempre o 1º par</b>; o 2º par tem lente de valor igual ou menor e sai de graça. Refaça: coloque a lente mais cara no 1º par e a mais barata no 2º.</span></div>`:''}<div class="picked"${caro?' style="border-color:var(--amber);background:rgba(255,176,32,.07);box-shadow:none"':''}><span class="k">${FAB[o.fab].nome.toUpperCase()}${gratis?' · 2º PAR GRÁTIS':n===0?' · '+({nao:'UM PAR',dobro:'EM DOBRO',familia:'DOBRO FAMÍLIA'}[S.promo]||'UM PAR'):''}</span><b>${o.produto}</b><span class="pr">${gratis?`<s>${brl(o.preco)}</s>${brl(0)}`:L.desc!=null?`<s>${brl(o.preco)}</s>${brl(L.desc)}`:brl(o.preco)}</span><small>${o.material} · ${o.linha} · ${o.tratamento}${o.cod?' · cód. '+o.cod:''}</small><div class="pkac"><button class="chip" type="button" data-trocar="${n}">↺ Trocar lente</button><button class="chip pkdel" type="button" data-excluir="${n}">✕ Excluir lente</button></div></div>
     ${gratis?'':L.desc!=null?`<div class="ldesc ok"><span>✓ Desconto aplicado: <b>${brl(o.preco-L.desc)}</b> (${((o.preco-L.desc)/o.preco*100).toFixed(1).replace('.',',')}%) · lente por <b>${brl(L.desc)}</b></span><button type="button" class="chip" data-ldtira="${n}">Tirar desconto</button></div>`
       :`<div class="ldesc"><label for="ldesc${n}">Valor da lente com desconto</label><div class="ldrow"><input class="in" id="ldesc${n}" inputmode="numeric" autocomplete="off" placeholder="0,00" value="${L.descTxt||''}"><span class="ou">ou</span><input class="in pc" id="pc-ldesc${n}" inputmode="numeric" placeholder="%" data-pct-base="${o.preco}" data-pct-para="ldesc${n}" aria-label="Desconto em porcentagem"><button type="button" class="chip on" data-ldok="${n}">Aceitar</button></div><p class="note warn" id="ldmsg${n}" style="margin:0"></p></div>`}`;
     box.querySelector('[data-trocar]').onclick=()=>{L.sel=null;L.desc=null;L.descTxt='';render();setTimeout(()=>$('lq'+n)?.focus(),0)};
+    /* 16/12/2026: excluir a lente ali mesmo (lançou errado), sem ter que ir até o resumo lá embaixo */
+    box.querySelector('[data-excluir]').onclick=()=>{const nome=o.produto;L.sel=null;L.desc=null;L.descTxt='';L.q=n===1&&S.lens[0].sel?S.lens[0].sel.fab+' ':'';L.chips={};L.aviso='';
+      if(n===0&&S.lens[1].sel){S.lens[1].sel=null;S.lens[1].desc=null;S.lens[1].aviso='A lente do 2º par também saiu, porque a do 1º par foi excluída. Escolha as duas de novo.';}
+      render();status();setTimeout(()=>$('lq'+n)?.focus(),0);};
     const di=$('ldesc'+n);if(di){di.oninput=()=>{const d=apagou(di).replace(/^0+/,'').slice(0,9);di.value=d?(+d/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';di.dataset.ant=di.value;L.descTxt=di.value;$('ldmsg'+n).textContent='';di.closest('.ldesc').classList.toggle('pend',!!di.value.trim());};di.closest('.ldesc').classList.toggle('pend',!!di.value.trim());
       di.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();box.querySelector('[data-ldok]').click();}};}
     const ok=box.querySelector('[data-ldok]');if(ok)ok.onclick=()=>{const v=(+(di.value||'').replace(/\D/g,''))/100;
@@ -2294,7 +2299,7 @@ function lensUI(n){
   const f=fab?FAB[fab]:null;
   const teto=n===1&&S.lens[0].sel?valL(S.lens[0]):null;
   if(teto!==null) lista=lista.filter(o=>cabe2(S.lens[0].sel,o));
-  const linha1=n===1&&S.lens[0].sel&&linhaPR(S.lens[0].sel)>=0?S.lens[0].sel.produto:'';
+  const linha1=n===1&&S.promo!=='familia'&&S.lens[0].sel&&linhaPR(S.lens[0].sel)>=0?S.lens[0].sel.produto:'';
   const acima=linha1?LINHA_PR.slice(LINHA_PR.indexOf(linha1)+1):[];
   const tipo={nao:'um par',dobro:'em dobro',familia:'dobro família'}[S.promo]||'um par';
   const promo=f?`<span class="tag ${S.promo==='nao'?'t-mute':'t-green'}"><i></i>${f.nome} · ${n===1?'2º par grátis':tipo}</span>`:'';
@@ -2345,13 +2350,14 @@ function familiaOk(){if(!familia())return true;const c=sobrenome(val('nome')),f=
    (ex.: 1º par Máxima → 2º par nunca Supera nem EVO, mesmo que o tratamento ou o índice deixem mais barato). */
 const LINHA_PR=['One','Start D+','Like','Select','Maxima','Supera','EVO'];
 const linhaPR=o=>o&&o.fab==='PR'?LINHA_PR.indexOf(o.produto):-1;
-const cabe2=(a,b)=>!!a&&!!b&&b.fab===a.fab&&b.preco<=a.preco&&!(linhaPR(a)>=0&&linhaPR(b)>linhaPR(a));
+/* Dobro família (Prime): vale só o valor de tabela (o 1º par é sempre o de maior valor); a ordem das linhas é do em dobro. */
+const cabe2=(a,b,pr)=>!!a&&!!b&&b.fab===a.fab&&b.preco<=a.preco&&((pr||S.promo)==='familia'||!(linhaPR(a)>=0&&linhaPR(b)>linhaPR(a)));
 const valL=L=>L&&L.sel?L.sel.preco:0; // valor de TABELA da lente (o desconto da loja não entra na regra do 2º par)
 function par2Ok(){const a=S.lens[0].sel,b=S.lens[1].sel;return !promoAtiva()||!a||!b||cabe2(a,b);}
 /* confere todos os óculos da OS (os guardados e o da tela): em dobro/família, 2º par nunca acima do 1º */
 function promoErros(){const E=[];const OC=S.oculos||[],pos=Math.min(S.ocPos??OC.length,OC.length);const num=k=>k<pos?k+1:k+2;
   OC.forEach((o,k)=>{const g=o.g;if(!g||!(g.promo==='dobro'||g.promo==='familia'))return;const a=g.lens[0],b=g.lens[1];if(a==null||b==null||a.sel==null||b.sel==null)return;
-    const va=LENTES[a.sel].preco,vb=LENTES[b.sel].preco;if(!cabe2(LENTES[a.sel],LENTES[b.sel]))E.push({n:num(k),k,va,vb,nome:o.nome});});
+    const va=LENTES[a.sel].preco,vb=LENTES[b.sel].preco;if(!cabe2(LENTES[a.sel],LENTES[b.sel],g.promo))E.push({n:num(k),k,va,vb,nome:o.nome});});
   if(grau()&&!par2Ok())E.push({n:OC.length?pos+1:1,k:-1,va:valL(S.lens[0]),vb:S.lens[1].sel.preco,nome:nomeOcAtual()});
   return E;}
 function promoUI(){
