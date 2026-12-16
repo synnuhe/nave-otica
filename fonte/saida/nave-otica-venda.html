@@ -2295,6 +2295,7 @@ function lensUI(n){
   const teto=n===1&&S.lens[0].sel?valL(S.lens[0]):null;
   if(teto!==null) lista=lista.filter(o=>cabe2(S.lens[0].sel,o));
   const linha1=n===1&&S.lens[0].sel&&linhaPR(S.lens[0].sel)>=0?S.lens[0].sel.produto:'';
+  const acima=linha1?LINHA_PR.slice(LINHA_PR.indexOf(linha1)+1):[];
   const tipo={nao:'um par',dobro:'em dobro',familia:'dobro família'}[S.promo]||'um par';
   const promo=f?`<span class="tag ${S.promo==='nao'?'t-mute':'t-green'}"><i></i>${f.nome} · ${n===1?'2º par grátis':tipo}</span>`:'';
   const soPrime=S.promo==='familia';
@@ -2310,7 +2311,8 @@ function lensUI(n){
     for(const [k,nome] of FACETAS){const vs=[...new Set(lista.map(o=>o[k]))]; if(vs.length>1&&!L.chips[k]){fac=`<div class="lbl">${nome}</div><div class="chips">${vs.slice(0,24).map(v=>`<button class="chip" type="button" data-fk="${k}" data-fv="${v}">${v}</button>`).join('')}</div>`;break;}}
     const ativos=Object.entries(L.chips).map(([k,v])=>`<button class="chip on" type="button" data-rm="${k}" aria-label="Remover ${v}">${v} ✕</button>`).join('');
     corpo=`${ativos?`<div class="chips">${ativos}</div>`:''}${fac}
-      <div class="count">${lista.length} ${lista.length===1?'opção':'opções'} · do menor para o maior preço${teto!==null?' · só até '+brl(teto)+' (valor da 1ª lente)'+(linha1?' e linha '+linha1+' ou abaixo':''):''}</div>
+      <div class="count">${lista.length} ${lista.length===1?'opção':'opções'} · do menor para o maior preço${teto!==null?' · só até '+brl(teto)+' (valor da 1ª lente)'+(linha1?' e, nas multifocais, linha '+linha1+' ou abaixo (visão simples e ocupacional podem)':''):''}</div>
+      ${acima.length&&acima.some(x=>norm(L.q).includes(norm(x)))?`<p class="note warn">${acima.join(' e ')} não entra${acima.length>1?'m':''} como 2º par de uma ${linha1}. Para levar, lance ${acima.length>1?'a linha mais alta':'ela'} como 1º par e a ${linha1} como 2º.</p>`:''}
       ${lista.length===1?'<p class="note conf">Achou a lente. Toque nela para confirmar e ela entra no orçamento.</p>':''}
       <div class="res">${lista.slice(0,60).map(o=>`<button class="opt${lista.length===1?' unica':''}" type="button" data-id="${o.id}"><b>${o.produto}</b><span class="pr">${brl(o.preco)}</span><small>${o.material} · ${o.linha} · ${o.tratamento}</small>${lista.length===1?'<span class="okb">✓ Confirmar esta lente</span>':''}</button>`).join('')||'<p class="note">Nada encontrado. Apague uma palavra ou toque num filtro.</p>'}</div>`;
   }
