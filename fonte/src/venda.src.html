@@ -2068,7 +2068,7 @@ function lensUI(n){
   const teto=n===1&&S.lens[0].sel?valL(S.lens[0]):null;
   if(teto!==null) lista=lista.filter(o=>cabe2(S.lens[0].sel,o));
   const linha1=n===1&&S.promo!=='familia'&&S.lens[0].sel&&linhaPR(S.lens[0].sel)>=0?S.lens[0].sel.produto:'';
-  const acima=linha1?LINHA_PR.slice(LINHA_PR.indexOf(linha1)+1):[];
+  const acima=linha1?linhasAcima(S.lens[0].sel):[];
   const tipo={nao:'um par',dobro:'em dobro',familia:'dobro família'}[S.promo]||'um par';
   const promo=f?`<span class="tag ${S.promo==='nao'?'t-mute':'t-green'}"><i></i>${f.nome} · ${n===1?'2º par grátis':tipo}</span>`:'';
   const soPrime=S.promo==='familia';
@@ -2085,7 +2085,7 @@ function lensUI(n){
     const ativos=Object.entries(L.chips).map(([k,v])=>`<button class="chip on" type="button" data-rm="${k}" aria-label="Remover ${v}">${v} ✕</button>`).join('');
     corpo=`${ativos?`<div class="chips">${ativos}</div>`:''}${fac}
       <div class="count">${lista.length} ${lista.length===1?'opção':'opções'} · do menor para o maior preço${teto!==null?' · só até '+brl(teto)+' (valor da 1ª lente)'+(linha1?' e, nas multifocais, linha '+linha1+' ou abaixo (visão simples e ocupacional podem)':''):''}</div>
-      ${acima.length&&acima.some(x=>norm(L.q).includes(norm(x)))?`<p class="note warn">${acima.join(' e ')} não entra${acima.length>1?'m':''} como 2º par de uma ${linha1}. Para levar, lance ${acima.length>1?'a linha mais alta':'ela'} como 1º par e a ${linha1} como 2º.</p>`:''}
+      ${(()=>{const hit=acima.filter(x=>norm(L.q).split(/\s+/).slice(1).filter(Boolean).some(t=>norm(x).includes(t)));return hit.length?`<p class="note warn">${hit.slice(0,3).join(', ')} ${hit.length>1?'são linhas':'é linha'} acima da ${linha1} e não entra${hit.length>1?'m':''} como 2º par. Para levar, lance a linha mais alta como 1º par e a ${linha1} como 2º.</p>`:'';})()}
       ${lista.length===1?'<p class="note conf">Achou a lente. Toque nela para confirmar e ela entra no orçamento.</p>':''}
       <div class="res">${lista.slice(0,60).map(o=>`<button class="opt${lista.length===1?' unica':''}" type="button" data-id="${o.id}"><b>${o.produto}</b><span class="pr">${brl(o.preco)}</span><small>${o.material} · ${o.linha} · ${o.tratamento}</small>${lista.length===1?'<span class="okb">✓ Confirmar esta lente</span>':''}</button>`).join('')||'<p class="note">Nada encontrado. Apague uma palavra ou toque num filtro.</p>'}</div>`;
   }
@@ -2116,8 +2116,11 @@ document.addEventListener('focusout',e=>{if(e.target.id!=='familiar')return;cons
 function familiaOk(){if(!familia())return true;const c=sobrenome(val('nome')),f=val('familiar');return !!c&&!!f&&f.split(/\s+/).length>1&&sobrenome(f)===c;}
 /* 16/12/2026 (Synnuhê): no em dobro da Prime o 2º par também não pode ser de uma linha acima da do 1º
    (ex.: 1º par Máxima → 2º par nunca Supera nem EVO, mesmo que o tratamento ou o índice deixem mais barato). */
-const LINHA_PR=['One','Start D+','Like','Select','Maxima','Supera','EVO'];
-const linhaPR=o=>o&&o.fab==='PR'?LINHA_PR.indexOf(o.produto):-1;
+/* Vale para todas as tabelas (Prime, Zeiss, Hoya, Haytek, Litz by Prime): a ordem das linhas multifocais de cada fabricante
+   sai do próprio preço de tabela (o menor preço de cada linha). Ex. Prime: One < Start D+ < Drive/Sport Pro < Like < Select < Máxima < Supera < EVO. */
+let _RK=null;function rankMF(){if(_RK)return _RK;const m={};LENTES.forEach(o=>{if(o.familia!=='Multifocal')return;const k=o.fab+'|'+o.produto;m[k]=Math.min(m[k]??1e9,o.preco);});return _RK=m;}
+const linhaPR=o=>o&&o.familia==='Multifocal'?(rankMF()[o.fab+'|'+o.produto]??-1):-1;
+const linhasAcima=a=>{const r=linhaPR(a);if(r<0)return [];const R=rankMF();return [...new Set(Object.keys(R).filter(k=>k.startsWith(a.fab+'|')&&R[k]>r).sort((x,y)=>R[x]-R[y]).map(k=>k.split('|')[1]))];};
 /* Dobro família (Prime): vale só o valor de tabela (o 1º par é sempre o de maior valor); a ordem das linhas é do em dobro. */
 const cabe2=(a,b,pr)=>!!a&&!!b&&b.fab===a.fab&&b.preco<=a.preco&&((pr||S.promo)==='familia'||!(linhaPR(a)>=0&&linhaPR(b)>linhaPR(a)));
 const valL=L=>L&&L.sel?L.sel.preco:0; // valor de TABELA da lente (o desconto da loja não entra na regra do 2º par)
