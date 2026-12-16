@@ -23,4 +23,11 @@ open(os.path.join(site,'nave-nuvem.js'),'w',encoding='utf8').write(nuvem)  # usa
 sw=open(os.path.join(site,'sw.js'),encoding='utf8').read().replace('__VERSAO__',hashlib.md5(html.encode()).hexdigest()[:8])
 open(os.path.join(site,'sw.js'),'w',encoding='utf8').write(sw)
 open(os.path.join(site,'versao.txt'),'w',encoding='utf8').write(versao)  # o app compara e se atualiza sozinho
+# 16/12/2026: confere a sintaxe de todo o JavaScript antes de publicar (um erro travou a tela do PIN)
+import re, subprocess, tempfile, shutil as _sh
+if _sh.which('node'):
+    for _i, _js in enumerate(re.findall(r'<script>(.*?)</script>', pagina, re.S)):
+        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf8') as _f: _f.write(_js)
+        _r = subprocess.run(['node', '--check', _f.name], capture_output=True, text=True)
+        if _r.returncode: raise SystemExit('ERRO DE SINTAXE no script %d — NÃO publique:\n%s' % (_i, _r.stderr[:1500]))
 print('ok', versao, len(html)//1024, 'KB')
