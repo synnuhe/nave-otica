@@ -2142,14 +2142,14 @@ function lensUI(n){
     const outro=n===1?S.lens[0].sel:S.lens[1].sel,emPromo=promoAtiva()&&outro,
       caro=emPromo&&!cabe2(S.lens[0].sel,S.lens[1].sel);
     const tipoP=S.promo==='familia'?'dobro família':'em dobro';
-    box.innerHTML=`${caro?`<div class="alerta-par"><b>⚠ Está errado: este 2º par não cabe na promoção</b><span>1º par: <b>${brl(valL(S.lens[0]))}</b>${S.lens[0].desc!=null?' (valor de tabela)':''} · 2º par: <b>${brl(S.lens[1].sel.preco)}</b></span><span>Na promoção ${tipoP}, o óculos de <b>maior valor é sempre o 1º par</b>; o 2º par tem lente de valor igual ou menor e sai de graça. Refaça: coloque a lente mais cara no 1º par e a mais barata no 2º.</span></div>`:''}<div class="picked"${caro?' style="border-color:var(--amber);background:rgba(255,176,32,.07);box-shadow:none"':''}><span class="k">${FAB[o.fab].nome.toUpperCase()}${gratis?' · 2º PAR GRÁTIS':n===0?' · '+({nao:'UM PAR',dobro:'EM DOBRO',familia:'DOBRO FAMÍLIA'}[S.promo]||'UM PAR'):''}</span><b>${o.produto}</b><span class="pr">${gratis?`<s>${brl(o.preco)}</s>${brl(0)}`:L.desc!=null?`<s>${brl(o.preco)}</s>${brl(L.desc)}`:brl(o.preco)}</span><small>${o.material} · ${o.linha} · ${o.tratamento}${o.cod?' · cód. '+o.cod:''}</small><div class="pkac"><button class="chip" type="button" data-trocar="${n}">↺ Trocar lente</button><button class="chip pkdel" type="button" data-excluir="${n}">✕ Excluir lente</button></div></div>
+    box.innerHTML=`${caro?`<div class="alerta-par"><b>⚠ Está errado: este 2º par não cabe na promoção</b><span>1º par: <b>${brl(valL(S.lens[0]))}</b>${S.lens[0].desc!=null?' (valor de tabela)':''} · 2º par: <b>${brl(S.lens[1].sel.preco)}</b></span><span>Na promoção ${tipoP}, o óculos de <b>maior valor é sempre o 1º par</b>; o 2º par tem lente de valor igual ou menor e sai de graça. Refaça: coloque a lente mais cara no 1º par e a mais barata no 2º.</span></div>`:''}<div class="picked"${caro?' style="border-color:var(--amber);background:rgba(255,176,32,.07);box-shadow:none"':''}><span class="k">${FAB[o.fab].nome.toUpperCase()}${gratis?' · 2º PAR GRÁTIS':n===0?' · '+({nao:'UM PAR',dobro:'EM DOBRO',familia:'DOBRO FAMÍLIA'}[S.promo]||'UM PAR'):''}</span><b>${o.produto}</b><span class="pr">${gratis?`<s>${brl(o.preco)}</s>${brl(0)}`:L.desc!=null?`<s>${brl(o.preco)}</s>${brl(L.desc)}`:brl(o.preco)}</span><small>${o.material} · ${o.linha} · ${o.tratamento}${o.cod?' · cód. '+o.cod:''}</small>${n===1&&promoAtiva()&&S.lens[0].sel&&indNum(o)&&indNum(S.lens[0].sel)>indNum(o)?`<p class="note warn" style="grid-column:1/-1;margin:6px 0 0">A tabela traz ${o.indice}, mas o 2º par deve seguir o índice do 1º par (<b>${S.lens[0].sel.indice}</b>). Já coloquei na observação da ficha do 2º par: “${IND_OBS(S.lens[0].sel.indice)}”.</p>`:''}<div class="pkac"><button class="chip" type="button" data-trocar="${n}">↺ Trocar lente</button><button class="chip pkdel" type="button" data-excluir="${n}">✕ Excluir lente</button></div></div>
     ${gratis?'':L.desc!=null?`<div class="ldesc ok"><span>✓ Desconto aplicado: <b>${brl(o.preco-L.desc)}</b> (${((o.preco-L.desc)/o.preco*100).toFixed(1).replace('.',',')}%) · lente por <b>${brl(L.desc)}</b></span><button type="button" class="chip" data-ldtira="${n}">Tirar desconto</button></div>`
       :`<div class="ldesc"><label for="ldesc${n}">Valor da lente com desconto</label><div class="ldrow"><input class="in" id="ldesc${n}" inputmode="numeric" autocomplete="off" placeholder="0,00" value="${L.descTxt||''}"><span class="ou">ou</span><input class="in pc" id="pc-ldesc${n}" inputmode="numeric" placeholder="%" data-pct-base="${o.preco}" data-pct-para="ldesc${n}" aria-label="Desconto em porcentagem"><button type="button" class="chip on" data-ldok="${n}">Aceitar</button></div><p class="note warn" id="ldmsg${n}" style="margin:0"></p></div>`}`;
     box.querySelector('[data-trocar]').onclick=()=>{L.sel=null;L.desc=null;L.descTxt='';render();setTimeout(()=>$('lq'+n)?.focus(),0)};
     /* 16/12/2026: excluir a lente ali mesmo (lançou errado), sem ter que ir até o resumo lá embaixo */
     box.querySelector('[data-excluir]').onclick=()=>{const nome=o.produto;L.sel=null;L.desc=null;L.descTxt='';L.q=n===1&&S.lens[0].sel?S.lens[0].sel.fab+' ':'';L.chips={};L.aviso='';
       if(n===0&&S.lens[1].sel){S.lens[1].sel=null;S.lens[1].desc=null;S.lens[1].aviso='A lente do 2º par também saiu, porque a do 1º par foi excluída. Escolha as duas de novo.';}
-      render();status();setTimeout(()=>$('lq'+n)?.focus(),0);};
+      indAviso();render();status();setTimeout(()=>$('lq'+n)?.focus(),0);};
     const di=$('ldesc'+n);if(di){di.oninput=()=>{const d=apagou(di).replace(/^0+/,'').slice(0,9);di.value=d?(+d/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';di.dataset.ant=di.value;L.descTxt=di.value;$('ldmsg'+n).textContent='';di.closest('.ldesc').classList.toggle('pend',!!di.value.trim());};di.closest('.ldesc').classList.toggle('pend',!!di.value.trim());
       di.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();box.querySelector('[data-ldok]').click();}};}
     const ok=box.querySelector('[data-ldok]');if(ok)ok.onclick=()=>{const v=(+(di.value||'').replace(/\D/g,''))/100;
@@ -2199,7 +2199,7 @@ function lensUI(n){
   box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{L.sel=LENTES[+b.dataset.id];L.desc=null;L.descTxt='';
     if(n===0&&S.lens[1].sel&&!cabe2(L.sel,S.lens[1].sel)){const tirada=S.lens[1].sel;S.lens[1].sel=null;S.lens[1].desc=null;
       S.lens[1].aviso=`A lente do 2º par (${tirada.produto} · ${brl(tirada.preco)}) foi tirada: não cabe mais no 1º par (${L.sel.produto} · ${brl(L.sel.preco)}). Escolha de novo, até ${brl(L.sel.preco)}${linhaPR(L.sel)>=0?', linha '+L.sel.produto+' ou abaixo':''}.`;}
-    if(n===1)S.lens[1].aviso='';render();
+    if(n===1)S.lens[1].aviso='';indAviso();render();
     if(n===0&&!S.lens[0].sel)return; if(n===0&&familia())return; setTimeout(()=>ir(n===0?'rx1':'rx2',true),60);});
 }
 
@@ -2222,7 +2222,14 @@ const linhaPR=o=>o&&o.familia==='Multifocal'?(rankMF()[o.fab+'|'+o.produto]??-1)
 const linhasAcima=a=>{const r=linhaPR(a);if(r<0)return [];const R=rankMF();return [...new Set(Object.keys(R).filter(k=>k.startsWith(a.fab+'|')&&R[k]>r).sort((x,y)=>R[x]-R[y]).map(k=>k.split('|')[1]))];};
 /* Dobro família (Prime): vale só o valor de tabela (o 1º par é sempre o de maior valor); a ordem das linhas é do em dobro. */
 const cabe2=(a,b,pr)=>!!a&&!!b&&b.fab===a.fab&&b.preco<=a.preco&&((pr||S.promo)==='familia'||!(linhaPR(a)>=0&&linhaPR(b)>linhaPR(a)));
-const valL=L=>L&&L.sel?L.sel.preco:0; // valor de TABELA da lente (o desconto da loja não entra na regra do 2º par)
+/* 16/12/2026 (Synnuhê): algumas tabelas (ex.: solar/coloração da Prime) só trazem 1.50, mas o laboratório faz no índice do 1º par.
+   Quando o 2º par fica com índice menor, a NAVE põe na observação da ficha do 2º par: seguir o índice do 1º par. */
+const IND_OBS=i=>'Índice: fazer no mesmo índice do 1º par ('+i+')';
+const indNum=o=>parseFloat(String(o&&o.indice||'').replace(',','.'))||0;
+function indAviso(){const a=S.lens[0].sel,b=S.lens[1].sel,el=$('obs2');if(!el)return;const t=el.value,re=/\s*·?\s*Índice: fazer no mesmo índice do 1º par \([^)]*\)/;
+  if(promoAtiva()&&a&&b&&indNum(b)&&indNum(a)>indNum(b)){const txt=IND_OBS(a.indice);if(!t.includes(txt)){el.value=(t.replace(re,'').trim()?t.replace(re,'').trim()+' · ':'')+txt;}}
+  else if(re.test(t))el.value=t.replace(re,'').trim();}
+const valL=L=>L&&L.sel?L.sel.preco:0; /* valor de TABELA da lente (o desconto da loja não entra na regra do 2º par) */
 function par2Ok(){const a=S.lens[0].sel,b=S.lens[1].sel;return !promoAtiva()||!a||!b||cabe2(a,b);}
 /* confere todos os óculos da OS (os guardados e o da tela): em dobro/família, 2º par nunca acima do 1º */
 function promoErros(){const E=[];const OC=S.oculos||[],pos=Math.min(S.ocPos??OC.length,OC.length);const num=k=>k<pos?k+1:k+2;
