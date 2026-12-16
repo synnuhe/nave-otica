@@ -96,7 +96,12 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .tarefas{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-top:14px;padding:14px 18px;border-radius:20px;border:1.5px solid rgba(255,255,255,.14);background:rgba(10,31,68,.7);color:var(--ink,#fff);font:inherit;cursor:pointer}
 .tarefas .ti{font-size:26px}.tarefas b{display:block;font-size:17px}.tarefas small{display:block;color:var(--faint,#9AA8C7);font-size:13px;margin-top:2px}
 .tarefas .tn{margin-left:auto;min-width:30px;height:30px;border-radius:15px;background:#FFC400;color:#1A1200;font-weight:900;display:grid;place-items:center;padding:0 8px}
-.tarefas.esc{margin-top:10px}.resform{display:grid;gap:4px;margin:12px 0;padding:14px;border-radius:16px;border:1px solid var(--line,rgba(120,170,255,.24));background:rgba(255,255,255,.03)}.resfotos{display:flex;gap:8px;flex-wrap:wrap}.resfotos span{position:relative}.resfotos img{width:84px;height:84px;object-fit:cover;border-radius:12px}.resfotos button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:12px;border:0;background:#FF5A6E;color:#fff}
+.tarefas.esc{margin-top:10px}
+.mmenu{position:fixed;inset:0;z-index:40;background:rgba(2,6,16,.55)}.mmbox{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 78px);width:min(310px,84vw);max-height:calc(100dvh - 140px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:22px;border:1px solid var(--line);background:rgba(6,14,34,.97);box-shadow:0 18px 50px rgba(0,0,0,.55);animation:mmSobe .22s ease-out}
+@keyframes mmSobe{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.mmi{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;cursor:pointer}.mmi .ti{font-size:22px}.mmi b{display:block;font-size:15.5px}.mmi small{display:block;color:var(--faint,#9AA8C7);font-size:12.5px;margin-top:1px}
+.mmi .tn{margin-left:auto;min-width:26px;height:26px;border-radius:13px;background:#FFC400;color:#1A1000;font-weight:900;display:grid;place-items:center;padding:0 7px}.mmi.nova{border-color:#FFC400;animation:tarPulse 1.3s ease-in-out infinite}.mmi.nova small{color:#FFD27A}
+@media (prefers-reduced-motion:reduce){.mmbox{animation:none}.mmi.nova{animation:none}}.resform{display:grid;gap:4px;margin:12px 0;padding:14px;border-radius:16px;border:1px solid var(--line,rgba(120,170,255,.24));background:rgba(255,255,255,.03)}.resfotos{display:flex;gap:8px;flex-wrap:wrap}.resfotos span{position:relative}.resfotos img{width:84px;height:84px;object-fit:cover;border-radius:12px}.resfotos button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:12px;border:0;background:#FF5A6E;color:#fff}
 .resit{display:flex;gap:12px;padding:12px;border-radius:16px;border:1px solid var(--line,rgba(120,170,255,.24));background:rgba(255,255,255,.03);margin-top:10px}.resit.venc{border-color:rgba(255,176,32,.6);background:rgba(255,176,32,.07)}.resit img,.resph{width:72px;height:72px;flex:none;object-fit:cover;border-radius:12px;display:grid;place-items:center;font-size:30px;background:rgba(255,255,255,.05);cursor:pointer}.resinf{flex:1;min-width:0}.resinf b{display:block;font-size:16px}.resinf small{display:block;color:var(--faint,#9AA8C7);font-size:13px;margin-top:2px}.resinf .chips{margin-top:8px}.tarefas.esc .tn{background:rgba(34,229,255,.18);color:#7CF0FF}.tarefas.nova{border-color:#FFC400;animation:tarPulse 1.3s ease-in-out infinite}.tarefas.nova small{color:#FFD27A}
 @keyframes tarPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,196,0,.55)}50%{box-shadow:0 0 0 12px rgba(255,196,0,0)}}
 @media (prefers-reduced-motion:reduce){.tarefas.nova{animation:none}}
@@ -905,13 +910,16 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <section class="screen" id="s-fila">
     <h1>Fila de atendimento</h1>
     <p class="sub">Toque no seu nome para atender. Se for outra pessoa, ela digita o PIN dela.</p>
-    <button class="tarefas" id="tarefasBt" type="button" hidden><span class="ti">📋</span><span><b>Minhas tarefas</b><small id="tarefasSub">Nenhuma mensagem da chefa hoje</small></span><span class="tn" id="tarefasN" hidden></span></button>
     <button class="vez" id="vez" type="button"></button>
     <div class="eqhd"><span class="lbl">Equipe</span><span class="leg"><i class="c-livre"></i>Livre<i class="c-mais"></i>Pega +1<i class="c-ocupada"></i>Ocupada<i class="c-pausa"></i>Pausa</span></div>
     <div class="lista" id="fila"></div>
     <p class="dica">Toque no seu nome para atender ou voltar aos seus clientes. Toque na etiqueta colorida para avisar se pode pegar mais um cliente.</p>
-    <div id="pendBox"></div>
     <p class="sub" id="aparelho" hidden style="margin-top:16px"></p>
+  </section>
+
+  <!-- PENDÊNCIAS DA LOJA (16/12/2026: saíram do Início; abrem pelo menu do Mais) -->
+  <section class="screen" id="s-pend" hidden>
+    <div id="pendBox"></div>
   </section>
 
   <!-- WhatsApp da loja (13/12/2026: tela pronta; a conexão com o WhatsApp entra depois) -->
@@ -1172,6 +1180,18 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   <button type="button" data-tab="mais"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>Mais</button>
 </nav>
 
+<div class="mmenu" id="mmenu" hidden>
+  <div class="mmbox" role="menu" aria-label="Mais opções">
+    <button class="mmi" id="tarefasBt" type="button" role="menuitem"><span class="ti">📋</span><span><b>Minhas tarefas</b><small id="tarefasSub">Nenhuma mensagem da chefa hoje</small></span><span class="tn" id="tarefasN" hidden></span></button>
+    <button class="mmi" type="button" role="menuitem" data-mm="pend"><span class="ti">🧾</span><span><b>Pendências da loja</b><small id="mmPendSub">enviar, laboratório, arrumar, retirada</small></span></button>
+    <button class="mmi" type="button" role="menuitem" data-mm="qr"><span class="ti">📷</span><span><b>Ler QR da ficha</b></span></button>
+    <button class="mmi" type="button" role="menuitem" data-mm="caixa"><span class="ti">💵</span><span><b>Caixa do dia</b><small>retirada ou fechar o caixa</small></span></button>
+    <button class="mmi" type="button" role="menuitem" data-mm="wa"><span class="ti">💬</span><span><b>WhatsApp da loja</b></span></button>
+    <button class="mmi" type="button" role="menuitem" data-mm="escala"><span class="ti">📅</span><span><b>Escala e almoço</b></span></button>
+    <button class="mmi" type="button" role="menuitem" data-mm="reservas"><span class="ti">🧺</span><span><b>Reservas de óculos</b></span></button>
+    <button class="mmi" type="button" role="menuitem" data-mm="mais"><span class="ti">⚙️</span><span><b>Gerência, PIN e ajustes</b></span></button>
+  </div>
+</div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shTit">
   <div class="box">
     <div class="av" id="shAv" style="--c:var(--cyan);width:64px;height:64px;font-size:26px" hidden></div>
@@ -1496,11 +1516,13 @@ const val=id=>($(id)?.value||'').trim();
 const num=s=>{const v=parseFloat(String(s).replace(/\./g,'').replace(',','.'));return isFinite(v)?v:0};
 
 /* ---------- telas ---------- */
-function show(t){if(t==='fila'||t==='pin'||t==='venda')S.opOS=null;S.tela=t;for(const s of ['fila','pin','venda','outra','prod','orc','os','osd','cli','mais','wa']) $('s-'+s).hidden=s!==t;
+function show(t){if(t==='fila'||t==='pin'||t==='venda')S.opOS=null;S.tela=t;for(const s of ['fila','pin','venda','outra','prod','orc','os','osd','cli','mais','wa','pend']) $('s-'+s).hidden=s!==t;if($('mmenu'))$('mmenu').hidden=true;
   if(S.regs){atualizaPend();grava();}
-  document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.classList.toggle('on',(t==='fila'||t==='pin'||t==='venda'||t==='wa')?b.dataset.tab==='inicio':b.dataset.tab===S.aba));
+  document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.classList.toggle('on',(t==='fila'||t==='pin'||t==='venda')?b.dataset.tab==='inicio':(t==='wa'||t==='pend')?b.dataset.tab==='mais':b.dataset.tab===S.aba));
   window.scrollTo({top:0});}
 document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
+  if(t==='mais'){const m=$('mmenu');m.hidden=!m.hidden;if(!m.hidden&&typeof tarefasAtualiza==='function')tarefasAtualiza();return;}
+  $('mmenu').hidden=true;
   if(t==='inicio'){renderFila();show('fila');return}
   abrirPasta(t);if(t==='produtos')setTimeout(()=>$('pq').focus(),50);});
 const pessoa=id=>EQUIPE.find(e=>e[0]===id)||Object.values(GER).find(g=>g[0]===id)||[id,id||'—','',''];
@@ -1581,12 +1603,24 @@ function tarParse(t){const m=/^Recado da chefia\s*\(([^)]+)\)\s*:?\s*([\s\S]*)$/
 async function tarefasAtualiza(){const bt=$('tarefasBt');if(!bt)return;const p=S.sess;if(!p||ehGer(p[0])||!window.NaveNuvem){bt.hidden=true;return;}bt.hidden=false;
   try{TAREFAS=await iaApi('GET',`ia_lembretes?select=id,texto,feito,feito_em,criado_em&quem=eq.${p[0]}&texto=like.Recado%20da%20chefia*&criado_em=gte.${encodeURIComponent(tarHoje())}&order=criado_em.desc&limit=30`)||[];}catch(_){return;}
   const n=TAREFAS.filter(x=>!x.feito).length;bt.classList.toggle('nova',n>0);$('tarefasN').hidden=!n;$('tarefasN').textContent=n;
-  $('tarefasSub').textContent=!TAREFAS.length?'Nenhuma mensagem da chefa hoje':n?(n===1?'1 mensagem nova da chefa':n+' mensagens novas da chefa'):'Tudo feito hoje ✓';}
+  $('tarefasSub').textContent=!TAREFAS.length?'Nenhuma mensagem da chefa hoje':n?(n===1?'1 mensagem nova da chefa':n+' mensagens novas da chefa'):'Tudo feito hoje ✓';maisBadge();}
 function tarefasAbre(){const p=S.sess;if(!p)return;const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   if(!TAREFAS.length){folha('📋 Minhas tarefas','Nenhuma mensagem da chefa hoje.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
   folha('📋 Minhas tarefas','Mensagens da chefa para você hoje. Toque em uma quando terminar.',[...TAREFAS.map(x=>{const m=tarParse(x.texto);return {html:`<div class="av">${x.feito?'✓':'💬'}</div><div><b style="${x.feito?'text-decoration:line-through;opacity:.6':''}">${esc(m.txt)}</b><small>${esc(m.de)} · ${hm(x.criado_em)}${x.feito?' · feito às '+hm(x.feito_em):' · toque quando fizer'}</small></div>`,on:()=>{if(x.feito)return;x.feito=true;x.feito_em=new Date().toISOString();
     iaApi('PATCH','ia_lembretes?id=eq.'+x.id,{feito:true,feito_em:x.feito_em},{Prefer:'return=minimal'}).catch(()=>{});loga(p[0],'fez a tarefa da chefia: '+m.txt.slice(0,80));tarefasAtualiza();tarefasAbre();}};}),{html:'<div><b>Fechar</b></div>',on:fechaSheet}]);}
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#tarefasBt'))tarefasAbre();});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#tarefasBt')){$('mmenu').hidden=true;tarefasAbre();}});
+/* 16/12/2026 (Synnuhê): o Início fica só com a fila; o resto abre pelo botão Mais, numa coluna que sobe à direita. */
+$('mmenu').addEventListener('click',e=>{if(e.target===$('mmenu')){$('mmenu').hidden=true;return;}const b=e.target.closest('[data-mm]');if(!b)return;const k=b.dataset.mm;$('mmenu').hidden=true;
+  const vaiMais=id=>{S.aba='mais';show('mais');renderMais();if(id)setTimeout(()=>{const x=$(id);if(x&&!x.hidden)x.scrollIntoView({behavior:'smooth',block:'start'});},250);};
+  if(k==='pend'){S.aba='mais';show('pend');atualizaPend();}
+  else if(k==='qr')lerQR();
+  else if(k==='caixa')vaiMais('cxSec');
+  else if(k==='wa')waAbrir(null);
+  else if(k==='escala'){escalaAtualiza().then(escalaAbre);}
+  else if(k==='reservas')vaiMais('resSec');
+  else vaiMais('');});
+function maisBadge(){const b=document.querySelector('.tabbar [data-tab="mais"]');if(!b)return;let bd=b.querySelector('.badge');if(!bd){bd=document.createElement('span');bd.className='badge';b.appendChild(bd);}
+  const n=(TAREFAS||[]).filter(x=>!x.feito).length;bd.textContent=n;bd.hidden=!n;}
 /* ---------- Escala 5x2: folgas e ordem do almoço (16/12/2026). A Rúbia monta na Gestão; aqui cada uma vê o dia,
    pede troca de folga (a colega confirma com o PIN e a gerência aprova na Gestão) e troca o almoço do dia com uma colega
    (a colega confirma com o PIN; fica registrado). ---------- */
