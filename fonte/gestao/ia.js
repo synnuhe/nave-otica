@@ -39,7 +39,7 @@
     '#gIA .bl{flex:1;padding:9px 12px;border-radius:14px;font-size:14.5px;line-height:1.45}#gIA .u{background:rgba(34,229,255,.10);border:1px solid rgba(34,229,255,.28)}#gIA .a{background:rgba(255,255,255,.04);border:1px solid rgba(120,170,255,.16)}' +
     '#gIA .ac{background:rgba(255,208,48,.08);border:1px dashed rgba(255,208,48,.4);font-size:13px;color:#FFE08A}#gIA .tg{display:inline-block;font:700 11px Inter;color:#9DB0D0;margin-bottom:3px}' +
     '#gIA .cx{padding:14px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(120,170,255,.2);margin-bottom:10px}#gIA .cx h4{margin:0 0 6px;font-size:15px}#gIA .mu{color:#9DB0D0;font-size:13px}' +
-    '#gIA input,#gIA textarea,#gIA select{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(120,170,255,.28);background:rgba(255,255,255,.05);color:#EAF1FF;font:15px Inter,sans-serif;padding:10px 12px;margin:4px 0 10px}#gIA textarea{min-height:90px;resize:vertical}#gIA select option{color:#04122B}' +
+    '#gIA input,#gIA textarea,#gIA select{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(120,170,255,.28);background:rgba(255,255,255,.05);color:#EAF1FF;font:15px Inter,sans-serif;padding:10px 12px;margin:4px 0 10px}#gIA textarea{min-height:90px;resize:vertical}#gIA .pc{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(4,18,43,.55);border:1px solid rgba(120,170,255,.25);font-size:14px}#gIA .pc.ok2{border-color:rgba(61,255,154,.45);background:rgba(61,255,154,.08)}#gIA .rpb{display:block;margin-top:8px}#gIA select option{color:#04122B}' +
     '#gIA label{font-size:13px;color:#9DB0D0;font-weight:700}#gIA .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#gIA .err{color:#FF8A9E;font-weight:700}#gIA .ok{color:#3DFF9A;font-weight:700}' +
     '#gIA ul{margin:4px 0 0 18px;padding:0}#gIA li{margin:4px 0;line-height:1.4}#gIA .off{opacity:.45}' +
     '#gIAbtn{position:fixed;right:16px;bottom:16px;z-index:8000;border-radius:999px;padding:12px 18px;font:800 15px Inter,sans-serif;color:#04122B;background:#22E5FF;border:0;box-shadow:0 0 24px rgba(34,229,255,.45);cursor:pointer}';
@@ -60,8 +60,10 @@
         api('GET', 'ia_orientacoes?select=*&order=atualizado_em.desc&limit=500'),
         api('GET', 'ia_perguntas_chefe?select=*&order=criado_em.desc&limit=150'),
         api('GET', 'ia_conhecimento?select=chave,titulo,texto,atualizado_em&order=chave'),
-        S.quem ? api('GET', 'ia_perfil?select=quem,memoria,nome_ia&quem=eq.' + S.quem) : Promise.resolve(null)]);
-      S.conv = r[0] || []; S.ori = r[1] || []; S.perg = r[2] || []; S.man = r[3] || []; S.mem = r[4] && r[4][0] ? r[4][0] : null;
+        S.quem ? api('GET', 'ia_perfil?select=quem,memoria,nome_ia&quem=eq.' + S.quem) : Promise.resolve(null),
+        api('GET', 'ia_pareceres?select=*&order=em.desc&limit=300').catch(function () { return []; })]);
+      S.par = r[5] || []; S.conv = r[0] || []; var lids = S.par.map(function (p) { return p.lembrete_id; }).filter(Boolean).slice(0, 150);
+      if (lids.length) { var LB = await api('GET', 'ia_lembretes?select=id,feito&id=in.(' + lids.join(',') + ')').catch(function () { return []; }); (LB || []).forEach(function (l) { S.par.forEach(function (p) { if (p.lembrete_id === l.id) p.feito = l.feito; }); }); } S.ori = r[1] || []; S.perg = r[2] || []; S.man = r[3] || []; S.mem = r[4] && r[4][0] ? r[4][0] : null;
     } catch (e) { S.erro = /401/.test(String(e && e.message)) ? 'A sessão da loja expirou: recarregue a página.' : 'Sem conexão com o banco. Tente de novo.'; }
     S.carregando = false; desenha();
   }
@@ -72,6 +74,15 @@
       acoes: L.filter(function (x) { return x.papel === 'acao'; }).length, pri: u.length ? hhmm(u[0].em) : '—', ult: u.length ? hhmm(u[u.length - 1].em) : '—',
       chefe: L.filter(function (x) { return x.modo === 'chefe'; }).length };
   }
+  /* 16/12/2026: a gerência responde (dá um parecer) em cima de qualquer mensagem da funcionária. A resposta vai para
+     "Minhas tarefas" dela no app (pisca até ela marcar como feita) e fica guardada aqui, ligada à mensagem e à OS. */
+  function ctxDe(x) { var c = x.contexto || {}, v = c.venda || {}; return { os: v.os || null, cliente: v.cliente || null }; }
+  function blocoResposta(x) {
+    var P = (S.par || []).filter(function (p) { return String(p.conv_id) === String(x.id); }), h = '';
+    P.slice().reverse().forEach(function (p) { h += '<div class="pc ok2">✓ <b>' + esc(nomeDe(p.por)) + '</b> respondeu às ' + hhmm(p.em) + (p.feito ? ' · ' + esc(nomeDe(x.quem)) + ' já viu e marcou feito' : ' · chegou em Minhas tarefas dela') + '<br>' + fmt(p.texto) + '</div>'; });
+    if (S.respAberta === x.id) h += '<div class="pc"><textarea id="rp' + x.id + '" placeholder="Sua resposta ou parecer para a ' + esc(nomeDe(x.quem)) + (ctxDe(x).os ? ' sobre a ' + esc(ctxDe(x).os) : '') + '"></textarea><div class="row"><button class="pri" data-ac="mandaParecer" data-id="' + x.id + '">Mandar para a ' + esc(nomeDe(x.quem)) + '</button><button data-ac="fechaParecer">Cancelar</button><span id="iaMsg"></span></div></div>';
+    else if (x.quem !== 'pai' && x.quem !== 'mae') h += '<button class="min rpb" data-ac="abreParecer" data-id="' + x.id + '">💬 ' + (P.length ? 'Responder de novo' : 'Responder / dar parecer') + '</button>';
+    return h; }
   function abaConversas() {
     var L = S.conv || []; if (!L.length) return '<div class="cx mu">Nenhuma conversa com a IA ' + (S.quem ? 'da ' + nomeDe(S.quem) : 'da equipe') + ' neste dia.</div>';
     var st = stats(L), h = '<div class="kp">' + [['Perguntas', st.n], ['Por voz', st.voz], ['Com foto', st.foto], ['Ações da IA', st.acoes], ['Regra da loja', st.chefe], ['Primeira · última', st.pri + ' · ' + st.ult]]
@@ -81,7 +92,7 @@
       if (!S.quem) { var s2 = stats(g[1]); h += '<div class="pess">' + esc(nomeDe(g[0])) + ' · ' + s2.n + ' pergunta' + (s2.n === 1 ? '' : 's') + ' · ' + s2.pri + '–' + s2.ult + '</div>'; }
       g[1].forEach(function (x) {
         var c = x.contexto || {}, tela = c.tela ? c.tela + (c.venda && c.venda.os ? ' · ' + (/^\d/.test(c.venda.os) ? 'OS ' : '') + c.venda.os : '') + (c.venda && c.venda.cliente ? ' · ' + c.venda.cliente : '') : '';
-        if (x.papel === 'user') h += '<div class="ln"><div class="hr">' + hhmm(x.em) + '</div><div class="bl u"><span class="tg">' + esc(nomeDe(x.quem)) + ' · ' + ({ voz: '🎙️ falou', foto: '📷 foto', texto: '✍️ escreveu' }[x.tipo] || x.tipo) + (tela ? ' · na tela ' + esc(tela) : '') + '</span><br>' + fmt(x.texto) + '</div></div>';
+        if (x.papel === 'user') h += '<div class="ln"><div class="hr">' + hhmm(x.em) + '</div><div class="bl u"><span class="tg">' + esc(nomeDe(x.quem)) + ' · ' + ({ voz: '🎙️ falou', foto: '📷 foto', texto: '✍️ escreveu' }[x.tipo] || x.tipo) + (tela ? ' · na tela ' + esc(tela) : '') + '</span><br>' + fmt(x.texto) + blocoResposta(x) + '</div></div>';
         else if (x.papel === 'acao') h += '<div class="ln"><div class="hr">' + hhmm(x.em) + '</div><div class="bl ac">⚙️ A IA ' + esc(x.texto) + '</div></div>';
         else h += '<div class="ln"><div class="hr">' + hhmm(x.em) + '</div><div class="bl a"><span class="tg">IA' + (x.modo === 'chefe' ? ' · jeito do chefe (Manual)' : x.modo === 'geral' ? ' · explicação geral' : x.modo === 'acao' ? ' · fez uma ação' : '') + '</span><br>' + fmt(x.texto) + '</div></div>';
       });
@@ -181,8 +192,19 @@
       if (a === 'togOri') { var o2 = S.ori.find(function (x) { return String(x.id) === d.id; }); await api('PATCH', 'ia_orientacoes?id=eq.' + d.id, { ativo: !o2.ativo, atualizado_em: new Date().toISOString() }, { Prefer: 'return=minimal' }); S.mantemScroll = true; return carregar(); }
       if (a === 'delOri') { if (!confirm('Apagar esta orientação? A IA deixa de seguir.')) return; await api('DELETE', 'ia_orientacoes?id=eq.' + d.id, null, { Prefer: 'return=minimal' }); S.mantemScroll = true; return carregar(); }
       if (a === 'delMem') { var M = ((S.mem && S.mem.memoria) || []).slice(); M.splice(+d.i, 1); await api('PATCH', 'ia_perfil?quem=eq.' + S.quem, { memoria: M, atualizado_em: new Date().toISOString() }, { Prefer: 'return=minimal' }); S.mantemScroll = true; return carregar(); }
+      if (a === 'abreParecer') { S.respAberta = +d.id; S.mantemScroll = true; desenha(); var ta = document.getElementById('rp' + d.id); if (ta) ta.focus(); return; }
+      if (a === 'fechaParecer') { S.respAberta = null; S.mantemScroll = true; return desenha(); }
+      if (a === 'mandaParecer') { var x = (S.conv || []).find(function (c) { return String(c.id) === d.id; }), tp = (document.getElementById('rp' + d.id).value || '').trim(); if (!x || !tp) return;
+        var cx = ctxDe(x), por = quemPede(), quando = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        var txt = 'Recado da chefia (' + nomeDe(por) + ')' + (cx.os ? ' sobre a ' + cx.os + (cx.cliente ? ' · ' + cx.cliente : '') : '') + ': ' + tp + ' · Você perguntou: ' + String(x.texto || '').slice(0, 200);
+        var lb = await api('POST', 'ia_lembretes', { quem: x.quem, texto: txt.slice(0, 900), quando: new Date().toISOString(), os: cx.os }, { Prefer: 'return=representation' });
+        await api('POST', 'ia_pareceres', { conv_id: x.id, quem: x.quem, os: cx.os, cliente: cx.cliente, texto: tp.slice(0, 4000), por: por, lembrete_id: lb && lb[0] ? lb[0].id : null }, { Prefer: 'return=minimal' });
+        S.respAberta = null; S.mantemScroll = true; return carregar(); }
       if (a === 'responder') { var t = (document.getElementById('pr' + d.id).value || '').trim(); if (!t) return;
-        await api('PATCH', 'ia_perguntas_chefe?id=eq.' + d.id, { resposta: t.slice(0, 4000), respondido_por: quemPede(), respondido_em: new Date().toISOString() }, { Prefer: 'return=minimal' }); S.mantemScroll = true; return carregar(); }
+        await api('PATCH', 'ia_perguntas_chefe?id=eq.' + d.id, { resposta: t.slice(0, 4000), respondido_por: quemPede(), respondido_em: new Date().toISOString() }, { Prefer: 'return=minimal' });
+        var pq = (S.perg || []).find(function (x) { return String(x.id) === d.id; }); /* a resposta também chega em "Minhas tarefas" de quem perguntou */
+        if (pq && pq.quem && pq.quem !== 'pai' && pq.quem !== 'mae') await api('POST', 'ia_lembretes', { quem: pq.quem, texto: ('Recado da chefia (' + nomeDe(quemPede()) + '): ' + t + ' · Você perguntou: ' + String(pq.pergunta || '').slice(0, 200)).slice(0, 900), quando: new Date().toISOString() }, { Prefer: 'return=minimal' }).catch(function () {});
+        S.mantemScroll = true; return carregar(); }
       if (a === 'editMan') { S.editMan = d.k; return desenha(); }
       if (a === 'cancMan') { S.editMan = null; return desenha(); }
       if (a === 'salvarMan') { var tx = document.getElementById('mt').value; await api('PATCH', 'ia_conhecimento?chave=eq.' + encodeURIComponent(d.k), { texto: tx, atualizado_em: new Date().toISOString() }, { Prefer: 'return=minimal' }); S.editMan = null; await carregar(); return; }
