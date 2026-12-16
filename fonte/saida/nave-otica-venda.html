@@ -97,6 +97,9 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .tarefas .ti{font-size:26px}.tarefas b{display:block;font-size:17px}.tarefas small{display:block;color:var(--faint,#9AA8C7);font-size:13px;margin-top:2px}
 .tarefas .tn{margin-left:auto;min-width:30px;height:30px;border-radius:15px;background:#FFC400;color:#1A1200;font-weight:900;display:grid;place-items:center;padding:0 8px}
 .tarefas.esc{margin-top:10px}
+#s-mais .sec.msoff{display:none!important}
+.esci{display:grid;gap:4px;padding:12px 14px;margin:8px 0;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.esci b{font-size:15px}.esci span{color:var(--muted,#9DB0D0);font-size:14px;display:flex;flex-wrap:wrap;gap:6px}.esci i{font-style:normal;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.06)}.esci i.eu{background:rgba(34,229,255,.18);color:#9EF3FF;font-weight:800}.esci.pe{border-color:rgba(255,176,32,.5)}
+.qrini{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;padding:14px;border-radius:18px;border:1.5px solid rgba(34,229,255,.45);background:rgba(34,229,255,.08);color:#BFF7FF;font:800 16px Inter,sans-serif;cursor:pointer}.qrini span{font-size:22px}
 .tarband{display:flex;align-items:center;gap:12px;width:100%;margin:16px 0 4px;padding:14px 16px;border-radius:18px;border:1.5px solid #FFC400;background:linear-gradient(90deg,rgba(255,196,0,.2),rgba(255,196,0,.06));color:#FFE9A8;font:inherit;cursor:pointer;animation:tarPulse 1.3s ease-in-out infinite;text-align:left}.tarband span{font-size:24px}.tarband b{flex:1;font-size:16.5px;color:#FFF3C9}.tarband em{font-style:normal;font-weight:800;color:#1A1000;background:#FFC400;border-radius:999px;padding:4px 12px}
 .wc2{margin-top:14px}.wc2 .wcme{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:8px 0 4px}.wc2 .wcme b{font-size:15px}.wc2 .wcme em{font-style:normal;color:#25D366;font-weight:800}.wc2 .wcme span{color:var(--faint,#9AA8C7);font-size:13px}
 .wckp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.wckp span{padding:8px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:11.5px;color:var(--faint,#9AA8C7);text-align:center}.wckp b{display:block;font-size:20px;color:var(--ink)}.wckp .on{border-color:rgba(37,211,102,.55)}.wckp .on b{color:#25D366}.wckp .al{border-color:rgba(255,178,91,.6)}.wckp .al b{color:#FFB25B}.wckp .nv{border-color:rgba(255,213,74,.6)}.wckp .nv b{color:#FFE27A}
@@ -1038,13 +1041,13 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 
   <!-- MAIS -->
   <section class="screen" id="s-mais" hidden>
-    <h1>Mais</h1>
-    <div class="sec" id="escSec">
+    <h1 id="maisTit">Mais</h1>
+    <div class="sec" id="escSec" data-ms="escala">
       <header><h2>📅 Escala e almoço</h2><span class="tag t-mute" id="escalaN" hidden></span></header>
       <p class="note" id="escalaSub">Carregando…</p>
-      <div class="chips"><button class="chip on" type="button" id="escalaBt">Ver escala · trocar almoço · pedir troca de folga</button></div>
+      <div id="escCorpo"></div><div class="chips"><button class="chip on" type="button" id="escalaBt">Trocar almoço · pedir troca de folga</button></div>
     </div>
-    <div class="sec" id="resSec">
+    <div class="sec" id="resSec" data-ms="reservas">
       <header><h2>🧺 Reservas de óculos</h2><span class="tag t-mute" id="resTag">…</span></header>
       <p class="note">Cliente experimentou e quer deixar a armação guardada no cestinho. A reserva só sai quando a armação é vendida ou alguém dá baixa.</p>
       <div class="chips"><button class="chip on" type="button" id="resNova">+ Nova reserva</button></div>
@@ -1061,30 +1064,30 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
       </div>
       <div class="lista" id="resLista"><p class="note">Carregando…</p></div>
     </div>
-    <div class="sec" style="margin-top:16px">
+    <div class="sec" data-ms="ger" style="margin-top:16px">
       <header><h2>Gerência</h2><span class="tag" id="gerTag">Bloqueado</span></header>
       <div id="gerLock"><p class="note">Dashboard do mês, vendas ao vivo e vendas passadas para a gerência. Só para o Pai e a Mãe.</p>
         <div class="chips"><button class="chip" type="button" data-ger="pai">Entrar como Pai</button><button class="chip" type="button" data-ger="mae">Entrar como Mãe</button></div></div>
       <div id="ger" hidden></div>
     </div>
-    <div class="sec" id="cxSec" hidden>
+    <div class="sec" id="cxSec" data-ms="caixa" hidden>
       <header><h2>💵 Caixa do dia</h2></header>
       <div id="cxBox"><p class="note">Carregando…</p></div>
     </div>
-    <div class="sec" id="pinSec" hidden>
+    <div class="sec" data-ms="ger" id="pinSec" hidden>
       <header><h2>Meu PIN</h2><span class="tag t-mute">só você sabe</span></header>
       <p class="note">Troque seu PIN quando quiser. Você digita o atual, escolhe um novo e confirma.</p>
       <div class="chips"><button class="chip" type="button" id="pinTroca">🔑 Trocar meu PIN</button></div>
     </div>
-    <div class="sec" id="pastaSec" hidden>
+    <div class="sec" data-ms="ger" id="pastaSec" hidden>
       <header><h2 id="pastaTit">Minha pasta</h2><span class="tag t-mute">lembretes da IA</span></header>
       <div class="lista" id="pasta"><p class="note">Carregando…</p></div>
     </div>
-    <div class="sec">
+    <div class="sec" data-ms="ger">
       <header><h2>Cadastros</h2></header>
       <div class="lista" id="cads"></div>
     </div>
-    <div class="sec">
+    <div class="sec" data-ms="ger">
       <header><h2>Configurações</h2></header>
       <div class="lista" id="cfgs"></div>
     </div>
@@ -1629,14 +1632,14 @@ function tarefasAbre(){const p=S.sess;if(!p)return;const hm=t=>new Date(t).toLoc
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#tarefasBt')){$('mmenu').hidden=true;tarefasAbre();}});
 /* 16/12/2026 (Synnuhê): o Início fica só com a fila; o resto abre pelo botão Mais, numa coluna que sobe à direita. */
 $('mmenu').addEventListener('click',e=>{if(e.target===$('mmenu')){$('mmenu').hidden=true;return;}const b=e.target.closest('[data-mm]');if(!b)return;const k=b.dataset.mm;$('mmenu').hidden=true;
-  const vaiMais=id=>{S.aba='mais';show('mais');renderMais();if(id)setTimeout(()=>{const x=$(id);if(x&&!x.hidden)x.scrollIntoView({behavior:'smooth',block:'start'});},250);};
+  const vaiMais=m=>{S.aba='mais';S.maisModo=m;show('mais');renderMais();};
   if(k==='pend'){S.aba='mais';show('pend');atualizaPend();}
   else if(k==='qr')lerQR();
-  else if(k==='caixa')vaiMais('cxSec');
+  else if(k==='caixa')vaiMais('caixa');
   else if(k==='wa')waAbrir(undefined);
-  else if(k==='escala'){escalaAtualiza().then(escalaAbre);}
-  else if(k==='reservas')vaiMais('resSec');
-  else vaiMais('');});
+  else if(k==='escala')vaiMais('escala');
+  else if(k==='reservas')vaiMais('reservas');
+  else vaiMais('ger');});
 function maisBadge(){const b=document.querySelector('.tabbar [data-tab="mais"]');if(!b)return;let bd=b.querySelector('.badge');if(!bd){bd=document.createElement('span');bd.className='badge';b.appendChild(bd);}
   const n=(TAREFAS||[]).filter(x=>!x.feito).length;bd.textContent=n;bd.hidden=!n;}
 /* ---------- Escala 5x2: folgas e ordem do almoço (16/12/2026). A Rúbia monta na Gestão; aqui cada uma vê o dia,
@@ -1664,6 +1667,11 @@ function escalaAbre(){const p=S.sess;if(!p)return;if(!ESC.hj){escalaAtualiza().t
   if(!ehGer(p[0])){if(ESC.alm.some(x=>x.id===p[0]))linhas.push({html:'<div class="av">🔁</div><div><b>Trocar meu almoço de hoje</b><small>Está em venda e não quer sair? Troque com uma colega</small></div>',on:escTrocaAlm});
     linhas.push({html:'<div class="av">🔁</div><div><b>Pedir troca de folga</b><small>Com antecedência. A colega confirma com o PIN e a gerência aprova</small></div>',on:escTrocaFolga});}
   linhas.push({html:'<div><b>Fechar</b></div>',on:fechaSheet});folha('📅 Escala',diaBR(hj)+(ESC.alm.length?'':' · a gerência ainda não definiu o almoço'),linhas);}
+function escInline(){const box=$('escCorpo');if(!box||!ESC.hj)return;const p=S.sess,minhasF=p?(ESC.fol||[]).filter(x=>x.quem===p[0]&&x.data>=ESC.hj).map(x=>x.data).sort():[],pend=p?(ESC.trocas||[]).filter(t=>t.quem===p[0]||t.com===p[0]):[];
+  box.innerHTML=`<div class="esci"><b>🛋️ Folga hoje</b><span>${ESC.folHoje.length?ESC.folHoje.map(id=>esc(pessoa(id)[1])).join(', '):'ninguém'}</span></div>
+    <div class="esci"><b>🍽️ Almoço de hoje</b><span>${ESC.alm.length?ESC.alm.map((x,i)=>`<i class="${p&&x.id===p[0]?'eu':''}">${i+1}º ${esc(pessoa(x.id)[1])} · ${x.h}</i>`).join(''):'ainda não definido pela gerência'}</span></div>
+    ${p?`<div class="esci"><b>📅 Minhas próximas folgas</b><span>${minhasF.length?minhasF.slice(0,8).map(diaBR).join(' · '):'nenhuma marcada'}</span></div>`:''}
+    ${pend.map(t=>`<div class="esci pe"><b>⏳ Troca de folga esperando a gerência</b><span>${esc(pessoa(t.quem)[1])} ${diaBR(t.data_de)} ⇄ ${esc(pessoa(t.com)[1])} ${diaBR(t.data_para)}</span></div>`).join('')}`;}
 function escTrocaAlm(){const p=S.sess,outras=ESC.alm.filter(x=>x.id!==p[0]).map(x=>pessoa(x.id));if(!outras.length){folha('Trocar almoço','Não há colega no almoço de hoje para trocar.',[{html:'<div><b>Ok</b></div>',on:fechaSheet}]);return;}
   escolher('Trocar almoço com…','Toque na colega. Ela confirma com o PIN dela.',outras,c=>pedirPin(c,'Troca de almoço','Confirme com o seu PIN: você troca o horário do almoço de hoje com '+p[1],async c2=>{
     const o=ESC.alm.map(x=>x.id),i=o.indexOf(p[0]),j=o.indexOf(c2[0]);[o[i],o[j]]=[o[j],o[i]];const hs=ESC.alm.map(x=>x.h); /* troca a posição, os horários ficam */
@@ -3830,8 +3838,8 @@ function waChat(c){const C=$('waCorpo'),hm=t=>new Date(t).toLocaleTimeString('pt
   $('waEnv').onclick=env;$('waTxt').onkeydown=e=>{if(e.key==='Enter')env();};}
 /* Início (16/12/2026): bandeirinha de tarefa do dia + cartão do WhatsApp logo abaixo da equipe */
 function filaExtras(){const box=$('filaExtras');if(!box)return;const p=S.sess,n=p&&!ehGer(p[0])?(TAREFAS||[]).filter(x=>!x.feito).length:0;
-  box.innerHTML=(n?`<button type="button" class="tarband" id="tarBand"><span>📋</span><b>${n===1?'Você tem 1 tarefa do dia':'Você tem '+n+' tarefas do dia'}</b><em>ver</em></button>`:'')+waCartao();
-  const tb=$('tarBand');if(tb)tb.onclick=tarefasAbre;const wc=box.querySelector('#waCard');if(wc)wc.onclick=()=>waAbrir(undefined);}
+  box.innerHTML=`<button type="button" class="qrini" id="qrIni"><span>📷</span>Ler QR da ficha</button>`+(n?`<button type="button" class="tarband" id="tarBand"><span>📋</span><b>${n===1?'Você tem 1 tarefa do dia':'Você tem '+n+' tarefas do dia'}</b><em>ver</em></button>`:'')+waCartao();
+  const tb=$('tarBand');if(tb)tb.onclick=tarefasAbre;$('qrIni').onclick=()=>lerQR();const wc=box.querySelector('#waCard');if(wc)wc.onclick=()=>waAbrir(undefined);}
 $('osBack').onclick=()=>{show('os');renderOS();};
 function zapMsg(r){const n=(r.cli.nome||'').split(/\s+/)[0];const sd=saldoDe(r);
   return `Olá, ${n}! Aqui é da Litz Armações. Seus óculos (OS ${r.os}) estão prontos para retirada.${sd>0?` Saldo a pagar na retirada: ${brl(sd)}.`:''} Esperamos por você!`;}
@@ -4535,8 +4543,13 @@ function cxDif(r,a,c,t){$('cxBox').innerHTML=`<div class="faltabox"><b>⚠ Não 
 setInterval(async()=>{if(!CX.esp||!S.sess||!$('sheet').hidden||!window.NaveNuvem)return;try{const id=CX.esp,d=await NaveNuvem.api('POST','rpc/caixa_ver',{});if(d.aguardando&&d.aguardando.id===id)return;CX.d=d;CX.esp=0;const nao=!!d.recusado;
   folha(nao?'Caixa não liberado':'✓ Caixa liberado',nao?cxNome(d.recusado.por)+' pediu para contar de novo.':'Fechado por '+cxNome((d.ultimo||{}).por)+' · liberado por '+cxNome((d.ultimo||{}).lib)+'.',[{html:'<div class="av">✓</div><div><b>Entendi</b></div>',on:()=>{fechaSheet();if(S.tela==='mais')cxDesenha();}}]);}catch(e){}},20000);
 function cxAbre(){S.aba='mais';show('mais');renderMais();setTimeout(()=>$('cxSec').scrollIntoView({behavior:'smooth',block:'start'}),120);}
+/* 16/12/2026 (Synnuhê): cada opção da coluna do Mais abre uma tela só daquilo */
+S.maisModo=S.maisModo||null;
+const MAIS_TIT={escala:'📅 Escala e almoço',reservas:'🧺 Reservas de óculos',caixa:'💵 Caixa do dia',ger:'⚙️ Gerência, PIN e ajustes'};
+function maisModoUI(){const m=S.maisModo;$('maisTit').textContent=m?MAIS_TIT[m]:'Mais';document.querySelectorAll('#s-mais .sec[data-ms]').forEach(x=>x.classList.toggle('msoff',!!m&&x.dataset.ms!==m));
+  if(m==='caixa'&&$('cxSec').hidden){let n=$('cxVazio');if(!n){n=document.createElement('p');n.id='cxVazio';n.className='note';$('cxSec').after(n);}n.textContent='Entre com o seu PIN para lançar retirada ou fechar o caixa.';n.hidden=false;}else if($('cxVazio'))$('cxVazio').hidden=true;}
 function renderMais(){
-  cxCarrega();resCarrega();escalaAtualiza();
+  cxCarrega();resCarrega();escalaAtualiza().then(escInline);maisModoUI();
   iaPasta();
   $('gerLock').hidden=!!S.ger;$('ger').hidden=!S.ger;$('gerTag').className='tag '+(S.ger?'t-green':'t-mute');$('gerTag').textContent=S.ger?S.ger[1]:'Bloqueado';
   if(S.ger){S.gerAba=S.gerAba||'vivo';$('ger').innerHTML=`<div class="chips gtabs">${[['vivo','● Ao vivo'],['mes','Mês'],['os','OS atrasadas'],['prazos','Prazos'],['ia','✨ IA da equipe'],['metas','🎯 Metas'],['atac','📦 Atacado']].map(([k,t])=>`<button class="chip${S.gerAba===k?' on':''}" type="button" data-ga="${k}">${t}</button>`).join('')}</div>
