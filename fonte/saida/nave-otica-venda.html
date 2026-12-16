@@ -1810,7 +1810,7 @@ $('btOps').onclick=()=>folha('Esta venda','Trocar quem está no aparelho ou pass
   {html:`<div class="av" style="--c:#FF5A6E">✕</div><div><b>Desistir da venda</b><small>Sem orçamento. Fica registrado quem desistiu</small></div>`,on:()=>{fechaSheet();confirmaDesistir();}}]);
 /* 13/12/2026: venda que não fechou → orçamento (e/ou desistência), sempre registrada */
 function rxDaVenda(){return ['OD','OE'].map(o=>{const g=c=>val(`rx1-${o}-${c}`);if(!g('esf'))return '';
-  const sg=(S.sinal[`rx1-${o}-esf`]||'-')==='-'?'−':'+';return `${o} ${sg}${g('esf')}${g('cil')?' −'+g('cil'):''}${g('eixo')?' × '+g('eixo'):''}${g('add')?' ad +'+g('add'):''}`}).filter(Boolean).join(' · ');}
+  const sg=g('esf')==='0,00'?'':(S.sinal[`rx1-${o}-esf`]||'-')==='-'?'−':'+';return `${o} ${sg}${g('esf')}${g('cil')?' −'+g('cil'):''}${g('eixo')?' × '+g('eixo'):''}${g('add')?' ad +'+g('add'):''}`}).filter(Boolean).join(' · ');}
 function orcDaVenda(){totais();const R=S.res||{L:[]},p=S.sess||S.pessoa||S.dona,o=novoOrc(p);
   const limpa=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();let cab='';
   const semCod=t=>limpa(t).replace(/\s*\bOS[A-Z]{2}\d{3,}\w*/g,'').trim();
@@ -2540,7 +2540,11 @@ document.addEventListener('input',e=>{const el=e.target;if(!el.dataset?.gr)retur
 document.addEventListener('input',e=>{const el=e.target;if(!el.dataset?.med)return; // medidas: 00,0
   const d=apagou(el).replace(/^0+(?=\d)/,'').slice(0,3);
   el.value=d?(d.length<2?'0,'+d:d.slice(0,-1)+','+d.slice(-1)):'';el.dataset.ant=el.value;const n=el.value.length;try{el.setSelectionRange(n,n)}catch(_){} });
-document.addEventListener('input',e=>{const el=e.target;if(!el.dataset?.rx)return;const d=apagou(el);el.value=d;rxFmt(el);el.dataset.ant=el.value;
+document.addEventListener('input',e=>{const el=e.target;if(!el.dataset?.rx)return;
+  /* 16/12/2026: esférico aceita 0,00 (plano). Em branco = falta dado para o laboratório. */
+  const raw=el.value.replace(/\D/g,''),apag=el.value.length<(el.dataset.ant||'').length;
+  if(el.dataset.rx==='esf'&&raw&&/^0+$/.test(raw)&&!apag){el.value='0,00';el.dataset.ant=el.value;try{el.setSelectionRange(4,4)}catch(_){}return;}
+  const d=apagou(el);el.value=d;rxFmt(el);el.dataset.ant=el.value;
   const n=el.value.length-(el.dataset.rx==='eixo'&&el.value?1:0);try{el.setSelectionRange(n,n)}catch(_){} });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;const id=b.dataset.sg;
   S.sinal[id]=(S.sinal[id]||'-')==='-'?'+':'-';b.textContent=S.sinal[id]==='-'?'−':'+';b.classList.toggle('pos',S.sinal[id]==='+');status();});
@@ -3363,7 +3367,7 @@ function seedExemplo(){
 function registraVenda(semPag,entReg){setTimeout(grava,0);
   const R=S.res||{};
   const rxTxt=['OD','OE'].map(o=>{const g=c=>val(`rx1-${o}-${c}`);if(!g('esf'))return '';
-    const sg=(S.sinal[`rx1-${o}-esf`]||'-')==='-'?'−':'+';return `${o} ${sg}${g('esf')}${g('cil')?' −'+g('cil'):''}${g('eixo')?' × '+g('eixo'):''}${g('add')?' ad +'+g('add'):''}`}).filter(Boolean).join(' · ');
+    const sg=g('esf')==='0,00'?'':(S.sinal[`rx1-${o}-esf`]||'-')==='-'?'−':'+';return `${o} ${sg}${g('esf')}${g('cil')?' −'+g('cil'):''}${g('eixo')?' × '+g('eixo'):''}${g('add')?' ad +'+g('add'):''}`}).filter(Boolean).join(' · ');
   const par=(t,a,b)=>val(a)||val(b)?`${t} OD ${val(a)||'—'} / OE ${val(b)||'—'}`:'';
   const med=[par('DNP longe','m1-dnpOd','m1-dnpOe'),par('perto','m1-pertoOd','m1-pertoOe'),par('altura','m1-altOd','m1-altOe')].filter(Boolean).join(' · ');
   const lista=[...(S.oculos||[])];if(grau()&&S.lens[0].sel)lista.splice(Math.min(S.ocPos??lista.length,lista.length),0,ocAtual());
@@ -3805,7 +3809,7 @@ const LABLOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAeAAAACrCAYAAAC+PE+
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function fichaDaVenda(i,sub){
   const o=S.lens[i-1].sel||{};const sg=id=>(S.sinal[id]||'-')==='-'?'−':'+';
-  const rx={};['OD','OE'].forEach(e=>{const g=c=>val(`rx${i}-${e}-${c}`);rx[e]={esf:g('esf')?sg(`rx${i}-${e}-esf`)+g('esf'):'',cil:g('cil')?'−'+g('cil'):'',eixo:g('eixo')?g('eixo').replace(/°/g,'')+'°':'',add:g('add')?'+'+g('add'):''};});
+  const rx={};['OD','OE'].forEach(e=>{const g=c=>val(`rx${i}-${e}-${c}`);rx[e]={esf:g('esf')?(g('esf')==='0,00'?'0,00 (plano)':sg(`rx${i}-${e}-esf`)+g('esf')):'',cil:g('cil')?'−'+g('cil'):'',eixo:g('eixo')?g('eixo').replace(/°/g,'')+'°':'',add:g('add')?'+'+g('add'):''};});
   const md={};['dnpOd','dnpOe','pertoOd','pertoOe','altOd','altOe','h','v','dv','curv','panto','d','p'].forEach(k=>md[k]=val(`m${i}-${k}`));
   const modo=S.armModo[i];
   const dono=S.paraQuem&&S.paraQuem.tipo==='familiar'&&S.paraQuem.nome?S.paraQuem.nome:val('nome');
