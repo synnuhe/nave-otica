@@ -2061,7 +2061,8 @@ function lensUI(n){
   let {fab,lista}=filtra(L);
   const f=fab?FAB[fab]:null;
   const teto=n===1&&S.lens[0].sel?valL(S.lens[0]):null;
-  if(teto!==null) lista=lista.filter(o=>o.preco<=teto);
+  if(teto!==null) lista=lista.filter(o=>cabe2(S.lens[0].sel,o));
+  const linha1=n===1&&S.lens[0].sel&&linhaPR(S.lens[0].sel)>=0?S.lens[0].sel.produto:'';
   const tipo={nao:'um par',dobro:'em dobro',familia:'dobro família'}[S.promo]||'um par';
   const promo=f?`<span class="tag ${S.promo==='nao'?'t-mute':'t-green'}"><i></i>${f.nome} · ${n===1?'2º par grátis':tipo}</span>`:'';
   const soPrime=S.promo==='familia';
@@ -2077,7 +2078,7 @@ function lensUI(n){
     for(const [k,nome] of FACETAS){const vs=[...new Set(lista.map(o=>o[k]))]; if(vs.length>1&&!L.chips[k]){fac=`<div class="lbl">${nome}</div><div class="chips">${vs.slice(0,24).map(v=>`<button class="chip" type="button" data-fk="${k}" data-fv="${v}">${v}</button>`).join('')}</div>`;break;}}
     const ativos=Object.entries(L.chips).map(([k,v])=>`<button class="chip on" type="button" data-rm="${k}" aria-label="Remover ${v}">${v} ✕</button>`).join('');
     corpo=`${ativos?`<div class="chips">${ativos}</div>`:''}${fac}
-      <div class="count">${lista.length} ${lista.length===1?'opção':'opções'} · do menor para o maior preço${teto!==null?' · só até '+brl(teto)+' (valor da 1ª lente)':''}</div>
+      <div class="count">${lista.length} ${lista.length===1?'opção':'opções'} · do menor para o maior preço${teto!==null?' · só até '+brl(teto)+' (valor da 1ª lente)'+(linha1?' e linha '+linha1+' ou abaixo':''):''}</div>
       ${lista.length===1?'<p class="note conf">Achou a lente. Toque nela para confirmar e ela entra no orçamento.</p>':''}
       <div class="res">${lista.slice(0,60).map(o=>`<button class="opt${lista.length===1?' unica':''}" type="button" data-id="${o.id}"><b>${o.produto}</b><span class="pr">${brl(o.preco)}</span><small>${o.material} · ${o.linha} · ${o.tratamento}</small>${lista.length===1?'<span class="okb">✓ Confirmar esta lente</span>':''}</button>`).join('')||'<p class="note">Nada encontrado. Apague uma palavra ou toque num filtro.</p>'}</div>`;
   }
@@ -2090,8 +2091,8 @@ function lensUI(n){
   box.querySelectorAll('[data-fk]').forEach(b=>b.onclick=()=>{L.chips[b.dataset.fk]=b.dataset.fv;lensUI(n);});
   box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{delete L.chips[b.dataset.rm];lensUI(n);});
   box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{L.sel=LENTES[+b.dataset.id];L.desc=null;L.descTxt='';
-    if(n===0&&S.lens[1].sel&&S.lens[1].sel.preco>L.sel.preco){const tirada=S.lens[1].sel;S.lens[1].sel=null;S.lens[1].desc=null;
-      S.lens[1].aviso=`A lente do 2º par (${tirada.produto} · ${brl(tirada.preco)}) foi tirada: ficou mais cara que a nova lente do 1º par (${brl(L.sel.preco)}). Escolha de novo, até ${brl(L.sel.preco)}.`;}
+    if(n===0&&S.lens[1].sel&&!cabe2(L.sel,S.lens[1].sel)){const tirada=S.lens[1].sel;S.lens[1].sel=null;S.lens[1].desc=null;
+      S.lens[1].aviso=`A lente do 2º par (${tirada.produto} · ${brl(tirada.preco)}) foi tirada: não cabe mais no 1º par (${L.sel.produto} · ${brl(L.sel.preco)}). Escolha de novo, até ${brl(L.sel.preco)}${linhaPR(L.sel)>=0?', linha '+L.sel.produto+' ou abaixo':''}.`;}
     if(n===1)S.lens[1].aviso='';render();
     if(n===0&&!S.lens[0].sel)return; if(n===0&&familia())return; setTimeout(()=>ir(n===0?'rx1':'rx2',true),60);});
 }
@@ -2106,12 +2107,17 @@ document.addEventListener('focusout',e=>{if(e.target.id!=='familiar')return;cons
   const sob=c[c.length-1],f=e.target.value.trim().replace(/\s+/g,' ');if(!f)return;
   if(norm(f.split(' ').pop())!==norm(sob)){e.target.value=f+' '+sob;status();render();}});
 function familiaOk(){if(!familia())return true;const c=sobrenome(val('nome')),f=val('familiar');return !!c&&!!f&&f.split(/\s+/).length>1&&sobrenome(f)===c;}
+/* 16/12/2026 (Synnuhê): no em dobro da Prime o 2º par também não pode ser de uma linha acima da do 1º
+   (ex.: 1º par Máxima → 2º par nunca Supera nem EVO, mesmo que o tratamento ou o índice deixem mais barato). */
+const LINHA_PR=['One','Start D+','Like','Select','Maxima','Supera','EVO'];
+const linhaPR=o=>o&&o.fab==='PR'?LINHA_PR.indexOf(o.produto):-1;
+const cabe2=(a,b)=>!!a&&!!b&&b.fab===a.fab&&b.preco<=a.preco&&!(linhaPR(a)>=0&&linhaPR(b)>linhaPR(a));
 const valL=L=>L&&L.sel?L.sel.preco:0; // valor de TABELA da lente (o desconto da loja não entra na regra do 2º par)
-function par2Ok(){const a=S.lens[0].sel,b=S.lens[1].sel;return !promoAtiva()||!a||!b||b.preco<=valL(S.lens[0]);}
+function par2Ok(){const a=S.lens[0].sel,b=S.lens[1].sel;return !promoAtiva()||!a||!b||cabe2(a,b);}
 /* confere todos os óculos da OS (os guardados e o da tela): em dobro/família, 2º par nunca acima do 1º */
 function promoErros(){const E=[];const OC=S.oculos||[],pos=Math.min(S.ocPos??OC.length,OC.length);const num=k=>k<pos?k+1:k+2;
   OC.forEach((o,k)=>{const g=o.g;if(!g||!(g.promo==='dobro'||g.promo==='familia'))return;const a=g.lens[0],b=g.lens[1];if(a==null||b==null||a.sel==null||b.sel==null)return;
-    const va=LENTES[a.sel].preco,vb=LENTES[b.sel].preco;if(vb>va)E.push({n:num(k),k,va,vb,nome:o.nome});});
+    const va=LENTES[a.sel].preco,vb=LENTES[b.sel].preco;if(!cabe2(LENTES[a.sel],LENTES[b.sel]))E.push({n:num(k),k,va,vb,nome:o.nome});});
   if(grau()&&!par2Ok())E.push({n:OC.length?pos+1:1,k:-1,va:valL(S.lens[0]),vb:S.lens[1].sel.preco,nome:nomeOcAtual()});
   return E;}
 function promoUI(){
@@ -2309,7 +2315,7 @@ function sumUI(){
     :g&&!S.lens[0].sel?'Falta escolher a lente'
     :g&&S.armModo[1]!=='cli'&&pv('armP1')<=0?'Falta o preço da armação'
     :pa&&!S.lens[1].sel?'Falta a lente do 2º par'
-    :pa&&S.armModo[2]!=='cli'&&pv('armP2')<=0?'Falta o preço da armação do 2º par':saldo<0?'Pagamento maior que o total':S.canal==='atacado'&&!val('cpf')?'Falta o CPF/CNPJ (atacado)':!cpfOk(val('cpf'))?(val('cpf').replace(/\D/g,'').length<11?'CPF incompleto':'CPF inválido: confira os números'):!S.cats.size?'Escolha o que o cliente vai levar':tot<=0?'Adicione um item para finalizar':!familiaOk()?'Confira o sobrenome do familiar':promoErros().length?(e=>`Está errado no óculos ${e.n}: o 2º par (${brl(e.vb)}) está mais caro que o 1º (${brl(e.va)}). Corrija antes de concluir`)(promoErros()[0]):'';
+    :pa&&S.armModo[2]!=='cli'&&pv('armP2')<=0?'Falta o preço da armação do 2º par':saldo<0?'Pagamento maior que o total':S.canal==='atacado'&&!val('cpf')?'Falta o CPF/CNPJ (atacado)':!cpfOk(val('cpf'))?(val('cpf').replace(/\D/g,'').length<11?'CPF incompleto':'CPF inválido: confira os números'):!S.cats.size?'Escolha o que o cliente vai levar':tot<=0?'Adicione um item para finalizar':!familiaOk()?'Confira o sobrenome do familiar':promoErros().length?(e=>`Está errado no óculos ${e.n}: o 2º par (${brl(e.vb)}) não cabe na promoção do 1º (${brl(e.va)}): tem que ser de valor igual ou menor e da mesma linha ou abaixo. Corrija antes de concluir`)(promoErros()[0]):'';
   $('fim').disabled=S.feito||!!falta;
   $('fim').textContent=S.feito?'✓ Venda concluída':falta||(saldo<=0?'Concluir venda':S.pags.length?`Concluir com ${brl(saldo)} para a entrega`:`Cliente ainda não pagou · guardar a venda`);
   $('fim').classList.toggle('alt',!falta&&saldo>0);
@@ -4210,7 +4216,7 @@ function ocCarrega(g,copiaRx){ // põe um óculos na tela (ou limpa para um novo
 }
 const temOcNaTela=()=>grau()&&(S.lens[0].sel||pv('armP1')>0||S.armModo[1]==='cli');
 function novoOculos(tipo,nome,tel){
-  if(grau()&&!par2Ok()){folha('Corrija antes de continuar','O 2º par deste óculos está mais caro que o 1º. Na promoção, o óculos de maior valor é sempre o 1º par. Troque as lentes e depois continue comprando.',[]);return;}
+  if(grau()&&!par2Ok()){folha('Corrija antes de continuar','O 2º par deste óculos não cabe na promoção: tem que ser de valor igual ou menor que o 1º e, na Prime, da mesma linha ou abaixo (ex.: 1º Máxima → 2º nunca Supera nem EVO). Troque as lentes e depois continue comprando.',[]);return;}
   if(temOcNaTela())S.oculos.splice(Math.min(S.ocPos??S.oculos.length,S.oculos.length),0,ocAtual());
   S.ocPos=S.oculos.length;
   S.paraQuem=tipo==='familiar'?{tipo,nome,tel}:{tipo:'cliente'};
