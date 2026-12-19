@@ -251,7 +251,7 @@
   function gravarFila() {
     S.filaEm = Date.now(); var pacote = { em: S.filaEm, fila: S.fila.slice() }, lsOk = true;
     try { localStorage.setItem(K_FILA, JSON.stringify(pacote.fila)); localStorage.setItem(K_FILA_EM, String(pacote.em)); }
-    catch (e) { lsOk = false; try { localStorage.removeItem(K_FILA); localStorage.setItem(K_FILA_EM, String(pacote.em)); } catch (e2) {} }
+    catch (e) { lsOk = false; try { localStorage.removeItem(K_FILA); localStorage.removeItem(K_FILA_EM); } catch (e2) {} } /* sem cópia aqui: ao abrir, vale a do IndexedDB */
     if (lsOk && S.erroFila) { S.erroFila = false; avisar(); }
     idbPut('fila', pacote).then(function () { if (S.erroFila) { S.erroFila = false; avisar(); } })
       .catch(function () { if (!lsOk) { S.erroFila = true; avisar(); } });
@@ -263,7 +263,7 @@
   /* ao abrir: a fila mais nova (IndexedDB ou localStorage) vale; o que entrou na fila antes de terminar de ler é somado por cima */
   idbAbre().then(function () { return Promise.all([idbGet('fila'), idbGet('recusados')]); }).then(function (r) {
     var p = r[0], rec = r[1];
-    if (p && p.em > S.filaEm && Array.isArray(p.fila)) {
+    if (p && Array.isArray(p.fila) && (p.em > S.filaEm || localStorage.getItem(K_FILA) == null)) {
       var novos = S.novos; S.fila = p.fila;
       novos.forEach(function (it) { if (it.t !== 'evento') S.fila = S.fila.filter(function (x) { return !(x.t === it.t && x.k === it.k); }); S.fila.push(it); });
     }
@@ -335,7 +335,7 @@
       if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
         var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300);
         S.recusados.push({ item: it0, erro: erro, quando: Date.now() }); gravarRecusados(); gravarFila();
-        if (it0 && it0.t !== 'evento') S.fila.push({ t: 'evento', k: 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
+        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
         gravarFila(); setTimeout(enviar, 1000);
       }
     } finally { S.enviando = false; avisar(); }
@@ -1075,10 +1075,10 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
   var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'Ordem de serviço', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Todos os clientes', '👥'], ['varejo', 'Varejo', '🛍️'], ['receitas', 'Receitas vencendo', '👓'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦'],
-    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Financeiro', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋'], ['escala', 'Escala e almoço', '📅']];
+    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Financeiro', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋'], ['escala', 'Escala e almoço', '📅'], ['notas', 'Notas fiscais', '🧾']];
   /* 14/12/2026: menu nas áreas do SS que a Rúbia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
   var AREAS = [['painel', 'Painel', '📊', ['painel']], ['clientes', 'Clientes', '👥', ['clientes', 'varejo', 'receitas', 'atac', 'wa']], ['produtos', 'Produtos', '👓', ['produtos']], ['os', 'Ordem de serviço', '🔬', ['os']],
-    ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['financeiro', 'caixa']],
+    ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['financeiro', 'caixa', 'notas']],
     ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'pin', 'acessos', 'fornecedores', 'triagem']]];
   var KIT = { Mes: 'Mês (histórico)', Financeiro: 'Financeiro', Acesso: 'Equipe e permissões', Fornecedores: 'Fornecedores', Triagem: 'Triagem CNPJ' };
   var DENTRO = { receitas: 'varejo' }, visivel = function (x) { return !DENTRO[x]; };   /* telas que abrem de dentro de outra */
@@ -1138,7 +1138,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       '<nav>' + AREAS.map(function (a) { return '<a href="' + hrefT(a[3][0]) + '" class="' + (a === areaDe(tela) ? 'on' : '') + '">' + a[2] + ' ' + a[1] + '</a>'; }).join('') + '</nav>' +
       (areaDe(tela)[3].length > 1 ? '<nav class="sub">' + areaDe(tela)[3].filter(visivel).map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === tela || x === DENTRO[tela] ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</nav>' : '') + '</div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ escala: tEscala, tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem })[tela]();
+    ({ notas: tNotas, escala: tEscala, tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem })[tela]();
   }
   function fecha() { var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; }
   /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rúbia) ---------- */
@@ -1886,6 +1886,43 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
      Aparece no app delas em "Minhas tarefas", piscando na tela de início, até ela marcar como feita. ---------- */
   /* ---------- Escala 5x2 (16/12/2026): a Rúbia define as folgas do mês (domingo todas folgam + 1 dia por semana de revezamento)
      e a ordem do almoço por dia da semana. Trocas de folga pedidas no app chegam aqui para aprovar; trocas de almoço ficam registradas. ---------- */
+  /* 19/12/2026: NOTAS FISCAIS. A emissão é feita pela função do servidor "nfe" (Focus NFe). Aqui a gerência vê cada venda da NAVE,
+     a prévia da nota (o que vai sair e o que falta corrigir) e as notas já emitidas. A emissão fica desligada até a Focus e a contadora liberarem. */
+  function nfeChama(corpo) {
+    return Promise.all([window.NaveNuvem.token(), window.NaveNuvem.chaveApi()]).then(function (a) {
+      return fetch(a[1].url + '/functions/v1/nfe', { method: 'POST', headers: { Authorization: 'Bearer ' + a[0], apikey: a[1].chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+        .then(function (r) { return r.json().catch(function () { return { erro: 'resposta' }; }).then(function (j) { j._http = r.status; return j; }); });
+    });
+  }
+  function tNotas() { $('fxTop').innerHTML = ''; F.nfP = F.nfP || {};
+    Promise.all([api('GET', 'nave_config?select=valor&chave=eq.fiscal').catch(function () { return []; }), api('GET', 'notas_fiscais?select=ref,os,status,numero,serie,chave,valor,mensagem,ambiente,criado_em,cancelada_em&order=criado_em.desc&limit=100').catch(function () { return []; }),
+      regsNave(60)]).then(function (r) {
+      if (F.tela !== 'notas') return; var C = (r[0] && r[0][0] && r[0][0].valor) || {}, N = r[1] || [], RG = (r[2] || []).filter(function (x) { return x && !x.ex && x.fiscal; });
+      var porOS = {}; N.forEach(function (n) { if (!porOS[n.os]) porOS[n.os] = n; });
+      var stN = function (n) { if (!n) return '<span class="pl">sem nota</span>'; var s = n.status; return s === 'autorizado' ? '<span class="pl g">emitida nº ' + (n.numero || '') + '</span>' : s === 'cancelado' ? '<span class="pl x">cancelada</span>' : /erro/.test(s) ? '<span class="pl r">recusada</span>' : '<span class="pl y">' + esc(s) + '</span>'; };
+      var pend = RG.filter(function (x) { return (x.fiscal.pend || []).length || x.fiscal.alerta; }).length;
+      var k = function (t, v, s) { return '<div class="c w3 k"><small>' + t + '</small><b>' + v + '</b><em>' + s + '</em></div>'; };
+      var h = '<div class="c" style="border:2px solid ' + (C.ativo ? '#1E9E61' : '#E0A300') + '"><h2>' + (C.ativo ? '🟢 Emissão ligada (' + (C.ambiente === 'producao' ? 'valendo' : 'modo de teste') + ')' : '🟡 Emissão ainda desligada') + '</h2><p style="margin:6px 0 0;color:#4A5670">' +
+        (C.ativo ? 'As notas saem na entrega dos óculos, pela Focus NFe, série ' + (C.serie || 3) + '.' : 'Falta: conta na Focus NFe com o certificado, autorização e código do cupom (CSC) pela contadora, e as 5 notas de teste. Enquanto isso, use “Prévia” para ver como cada nota vai sair e corrigir o que faltar.') + '</p></div>' +
+        k('Vendas da NAVE', RG.length, 'com itens para a nota') + k('Com pendência', pend, 'item sem NCM ou sem código') + k('Notas emitidas', N.filter(function (n) { return n.status === 'autorizado'; }).length, 'últimas 100') + k('Recusadas', N.filter(function (n) { return /erro/.test(n.status); }).length, 'precisam de atenção');
+      h += '<div class="c"><h2>Vendas e notas</h2><p class="sub">Toque em “Prévia” para ver os itens, os NCM e o que falta antes de emitir.</p><div style="overflow-x:auto"><table class="tpc"><thead><tr><th>OS</th><th class="hide-m">Cliente</th><th style="text-align:right">Total</th><th>Itens</th><th>Nota</th><th></th></tr></thead><tbody>' +
+        (RG.length ? RG.slice(0, 60).map(function (x) { var p = (x.fiscal.pend || []).length + (x.fiscal.alerta ? 1 : 0), P = F.nfP[x.os];
+          return '<tr><td><b>' + esc(x.os) + '</b><br><small style="color:#5B6478">' + dia(new Date(x.data)) + (x.entregue || x.etapa === 4 ? ' · entregue' : '') + '</small></td><td class="hide-m">' + esc((x.cli && x.cli.nome) || '—') + '</td><td class="n">' + R(x.total, 1) + '</td><td>' + (x.fiscal.itens || []).length + (p ? ' <span class="pl y">' + p + ' pendência' + (p > 1 ? 's' : '') + '</span>' : ' <span class="pl g">ok</span>') + '</td><td>' + stN(porOS[x.os]) + '</td><td><button type="button" class="ch" data-nfp="' + esc(x.os) + '">' + (P && P.carregando ? '…' : 'Prévia') + '</button></td></tr>' +
+            (P && !P.carregando ? '<tr><td colspan="6" style="background:#F6F8FC">' + nfPrevia(P) + '</td></tr>' : ''); }).join('') : '<tr><td colspan="6" class="vz">Nenhuma venda da NAVE com itens para a nota ainda (as vendas passam a guardar os itens desde 18/12/2026).</td></tr>') + '</tbody></table></div></div>';
+      if (N.length) h += '<div class="c"><h2>Notas emitidas</h2><div style="overflow-x:auto"><table class="tpc"><thead><tr><th>Quando</th><th>OS</th><th>Nota</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>' + N.map(function (n) { return '<tr><td>' + dia(new Date(n.criado_em)) + ' ' + hm(n.criado_em) + '</td><td>' + esc(n.os) + '</td><td>' + (n.numero ? 'nº ' + n.numero + ' série ' + (n.serie || '') : '—') + (n.ambiente !== 'producao' ? ' <small>(teste)</small>' : '') + '</td><td class="n">' + R(n.valor, 1) + '</td><td>' + stN(n) + (n.mensagem ? '<br><small style="color:#5B6478">' + esc(n.mensagem) + '</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      M(h);
+      document.querySelectorAll('#fx [data-nfp]').forEach(function (b) { b.onclick = function () { var os = b.dataset.nfp; if (F.nfP[os] && !F.nfP[os].carregando) { delete F.nfP[os]; return tNotas(); }
+        F.nfP[os] = { carregando: true }; tNotas(); nfeChama({ acao: 'previa', os: os }).then(function (j) { F.nfP[os] = j; if (F.tela === 'notas') tNotas(); }).catch(function () { F.nfP[os] = { erro: 'rede' }; if (F.tela === 'notas') tNotas(); }); }; });
+    });
+  }
+  function nfPrevia(P) {
+    if (P.erro) return '<p class="vz">Não consegui montar a prévia (' + esc(P.erro) + '). Tente de novo.</p>';
+    var it = (P.payload && P.payload.items) || [], fp = (P.payload && P.payload.formas_pagamento) || [], NP = { '01': 'Dinheiro', '03': 'Cartão de crédito', '04': 'Cartão de débito', '05': 'Crédito loja (a receber)', '15': 'Boleto', '17': 'PIX', '18': 'Transferência', '99': 'Outros' };
+    return (P.problemas && P.problemas.length ? '<div style="margin:4px 0 10px"><b style="color:#C8233A">Precisa corrigir antes de emitir:</b><ul style="margin:4px 0 0 18px">' + P.problemas.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '<p style="margin:4px 0 10px;color:#1E7A4D"><b>✓ Pronta para emitir.</b></p>') +
+      (P.avisos && P.avisos.length ? '<div style="margin:0 0 10px"><b style="color:#9A6B00">Olhar:</b><ul style="margin:4px 0 0 18px">' + P.avisos.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (it.length ? '<table class="tpc"><thead><tr><th>#</th><th>Código</th><th>Descrição</th><th>NCM</th><th style="text-align:right">Qtd</th><th style="text-align:right">Valor</th><th style="text-align:right">Desconto</th></tr></thead><tbody>' + it.map(function (x) { return '<tr><td>' + x.numero_item + '</td><td><small>' + esc(x.codigo_produto) + '</small></td><td>' + esc(x.descricao) + '</td><td>' + (x.codigo_ncm ? esc(x.codigo_ncm) : '<span class="pl r">falta</span>') + '</td><td class="n">' + x.quantidade_comercial + '</td><td class="n">' + R(x.valor_bruto, 1) + '</td><td class="n">' + (x.valor_desconto ? R(x.valor_desconto, 1) : '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+      (fp.length ? '<p style="margin:8px 0 0"><b>Pagamento na nota:</b> ' + fp.map(function (x) { return (NP[x.forma_pagamento] || x.forma_pagamento) + ' ' + R(x.valor_pagamento, 1); }).join(' · ') + (P.payload.cpf_destinatario ? ' · com CPF' : ' · sem CPF') + '</p>' : '');
+  }
   function tEscala() { var h = new Date(), m0 = new Date(h.getFullYear(), h.getMonth(), 1); if (!F.em) F.em = m0; var d = F.em, mes = d.getFullYear() + '-' + pad(d.getMonth() + 1), ab = F.eab || 'fol';
     var EQV = EQ.slice(), DS = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], HP = ['11:30', '12:30', '13:30', '14:30', '15:30', '16:30'];
     $('fxTop').innerHTML = '<div class="dt"><button id="eA" aria-label="Mês anterior">‹</button><span>' + MESES_NOME(d) + '</span><button id="eP" aria-label="Próximo mês">›</button></div>';
