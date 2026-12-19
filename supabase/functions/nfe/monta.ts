@@ -51,14 +51,19 @@ export function montaNFCe(r: any, cfg: any, cat: Record<string, any>, op: { cpf?
   const itens: any[] = [];
   for (const it of f.itens) {
     const c = it.ref ? cat[String(it.ref).toUpperCase()] : null;
-    let ncm = so(it.ncm || (c && c.ncm) || it.ncmSug || "");
+    /* ajustes da gerência por código (nave_config fiscal.ajustes): corrigem o cadastro errado do SS sem mexer no SS */
+    const aj = it.ref && cfg.ajustes ? cfg.ajustes[String(it.ref).toUpperCase()] : null;
+    if (aj && aj.naoVende) problemas.push(`Item ${it.n} "${it.desc}": é material de loja (${aj.obs || "não é para venda"}). Tirar da venda.`);
+    let ncm = so((aj && aj.ncm) || it.ncm || (c && c.ncm) || it.ncmSug || "");
+    if (!ncm && c && /j[oó]ia|bijou|semijoia/i.test(String(c.grupo || "")) && ncmPad.bijuteria) ncm = so(ncmPad.bijuteria);
+    const tipoF = (aj && aj.tipo) || it.tipo;
     if (!ncm && /contato/i.test(it.desc)) ncm = ncmPad.lente_contato || "";
     if (!ncm && it.tipo === "acessorio" && /estojo/i.test(it.desc)) ncm = ncmPad.estojo || "42029200";
     if (!ncm && it.tipo === "acessorio" && /flanela/i.test(it.desc)) ncm = ncmPad.flanela || "63071000";
     if (!ncm && it.cad === "loja" && ncmPad.bolinha) ncm = so(ncmPad.bolinha); /* armações da loja sem marca: NCM definido pela gerência */
     if (!ncm) problemas.push(`Item ${it.n} "${it.desc}": sem NCM (${it.cad === "loja" ? "armação da loja sem marca" : it.cad === "digitado" ? "digitado sem código do catálogo" : "código não achado no catálogo"}).`);
-    else if (it.tipo === "armacao" && /^8517/.test(ncm)) avisos.push(`Item ${it.n} "${it.desc}": óculos eletrônico com NCM de aparelho (${ncm}); confirmar com a contadora.`);
-    else if (!ncmCoerente(it.tipo, ncm)) problemas.push(`Item ${it.n} "${it.desc}": NCM ${ncm} não combina com ${it.tipo}. Corrigir o cadastro do produto.`);
+    else if (/^8517/.test(ncm) && (it.tipo === "armacao" || it.tipo === "solar")) { /* óculos eletrônico (Ray-Ban Meta): 8517.62.99, decisão do Synnuhê em 19/12/2026 */ }
+    else if (!ncmCoerente(tipoF, ncm)) problemas.push(`Item ${it.n} "${it.desc}": NCM ${ncm} não combina com ${tipoF}. Corrigir o cadastro do produto.`);
     const contato = /^90013/.test(ncm);
     const orig = c && c.origem != null && /^[0-8]$/.test(String(c.origem)) ? String(c.origem) : "0";
     if (!(c && c.origem != null) && it.cad === "ss") avisos.push(`Item ${it.n}: origem do produto não informada no catálogo; usando 0 (nacional).`);

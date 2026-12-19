@@ -13,6 +13,14 @@ for(const arq of process.argv.slice(2)){const r=JSON.parse(fs.readFileSync(arq,'
   console.log('problemas:',m.problemas);console.log('avisos:',m.avisos);
   if(m.payload)m.payload.items.forEach(x=>console.log(' ',x.numero_item,x.codigo_produto,'|',x.descricao,'|',x.codigo_ncm,x.quantidade_comercial,x.valor_unitario_comercial,x.valor_bruto,x.valor_desconto||0));
   ok(Math.abs(soma-r.total)<0.005,'soma = total '+arq);ok(Math.abs(pag-r.total)<0.005,'pagamento = total '+arq);ok(m.payload.data_emissao==='2026-12-19T09:00:00-03:00','data '+m.payload.data_emissao);}
+/* ajustes da gerência: lente cadastrada como armação, Ray-Ban Meta, display da HB, bijuteria */
+{const base=(itens,t)=>({os:'T1',total:t,pags:[{meio:'Pix',valor:t}],fiscal:{v:1,total:t,itens}});
+ const cfg2={...cfg,ncm_padrao:{...cfg.ncm_padrao,bijuteria:'71171900'},ajustes:{'AC159494':{ncm:'90015000',tipo:'lente'},'0RW4011 601S1M50':{ncm:'85176299'},'20100390781':{naoVende:true,obs:'kit PDV da HB'}}};
+ const cat2={'AC159494':{grupo:'Armações Acetato',ncm:'90015000'},'0RW4011 601S1M50':{grupo:'Armações Acetato/metal',ncm:'85176299'},'270':{grupo:'Jóias',ncm:null},'20100390781':{grupo:'Armações',ncm:'49111010'}};
+ const it=(n,ref,tipo,v)=>({n,ref,tipo,desc:'x'+n,qtd:1,vUnit:v,vBruto:v,vDesc:0,vLiq:v,cad:'ss'});
+ let m=montaNFCe(base([it(1,'AC159494','armacao',280),it(2,'0RW4011 601S1M50','armacao',4189),it(3,'270','acessorio',10)],4479),cfg2,cat2,{});
+ ok(!m.problemas.length,'ajustes resolvem: '+JSON.stringify(m.problemas));ok(m.payload.items[2].codigo_ncm==='71171900','bijuteria 7117');ok(m.payload.items[1].codigo_ncm==='85176299','meta 8517');
+ m=montaNFCe(base([it(1,'20100390781','armacao',199)],199),cfg2,cat2,{});ok(m.problemas.some(x=>/material de loja/.test(x)),'display HB bloqueia');}
 /* venda antiga sem itens */
 const v=montaNFCe({os:'X',total:100,pags:[]},cfg,{});ok(v.problemas.length&&!v.payload,'venda antiga bloqueia');
 console.log(falhas?`\n${falhas} FALHA(S)`:'\nTODOS OS TESTES OK');process.exit(falhas?1:0);
