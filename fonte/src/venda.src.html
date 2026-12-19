@@ -3184,6 +3184,8 @@ try{if(localStorage.getItem('nave-nuvem-inicio')!==NUVEM_ID){const old=localStor
   localStorage.removeItem(BASE);localStorage.setItem('nave-nuvem-inicio',NUVEM_ID);}}catch(_){}
 carrega();S.regs.forEach(migra);
 S.regs.forEach(r=>{NV.os[r.os]=JSON.stringify(r);});NV.loja=JSON.stringify(nvLoja());arqCarrega();
+/* 19/12/2026: cupom que ficou sem resposta da Sefaz é reenviado sozinho (sem duplicar) */
+setInterval(()=>{try{window.NaveCupom&&NaveCupom.fila();}catch(_){}},300000);
 if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]).concat(Object.values(GER).map(g=>g[3])));NaveNuvem.iniciar({aoMudar:nuvemRecebe});let _nvP=false;NaveNuvem.aoStatus(st=>{if(st.pronto&&!_nvP){_nvP=true;nuvemEnvia();carregaPins();setTimeout(()=>{try{iaCarregaCfg();}catch(e){}},0);}});}S.minhas=false;S.ger=null;
 const fmtData=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const pagoDe=r=>r.pags.reduce((s,p)=>s+p.valor,0);
@@ -3742,6 +3744,9 @@ function abrirOS(os){
   <div class="sec"><header><h2>Via do cliente</h2><span class="tag t-mute">via + cartão de cada óculos</span></header>
     <button class="btn alt" type="button" id="fVia">🧾 Imprimir via do cliente</button>
     <p class="note">Em cima, o pedido: o que comprou, como pagou e o que falta pagar. Embaixo, um cartão com QR para cada óculos.</p></div>
+  ${r.fiscal&&!r.semPag&&!r.ex?`<div class="sec"><header><h2>Cupom fiscal</h2><span class="tag ${r.cupom&&r.cupom.numero?'t-green':'t-mute'}">${r.cupom&&r.cupom.numero?'nº '+r.cupom.numero+(r.cupom.amb!=='producao'?' (teste)':''):'emitir na entrega'}</span></header>
+    <button class="btn alt" type="button" id="fCupom">🧾 ${r.cupom&&r.cupom.numero?'Ver, imprimir ou mandar o cupom':'Emitir cupom fiscal'}</button>
+    <p class="note">O cupom sai na entrega dos óculos, com o valor total da venda. O sinal não leva cupom.</p></div>`:''}
   <div class="sec"><header><h2>Cliente</h2></header>
     <div class="kv"><span>Nome</span><b>${r.cli.nome||'—'}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
   </div>
@@ -3773,6 +3778,7 @@ function abrirOS(os){
   $('nfOk')&&($('nfOk').onclick=()=>porPin('Quem emitiu a nota?',p=>{r.nf=true;ev('Nota fiscal emitida',p);abrirOS(os);}));
   $('fImp')&&($('fImp').onclick=()=>imprimirFicha(os));
   $('fVia')&&($('fVia').onclick=()=>imprimirVia(os));
+  $('fCupom')&&($('fCupom').onclick=()=>abrirCupom(r));
   $('spZap')&&($('spZap').onclick=()=>semPagZap(r));
   ligaEditor(r);
 }
@@ -3956,6 +3962,14 @@ function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=
   obj(5,()=>add('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream'));
   const xref=tam;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
   add('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');return new Blob(partes,{type:'application/pdf'});}
+/* 19/12/2026: cupom fiscal (NFC-e) pela Focus. A tela é a mesma da Gestão (cupom.js). Antes de emitir, garante que a OS já foi para a nuvem. */
+function abrirCupom(r,p){const nv=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status();
+  if(!window.NaveCupom||!nv||!nv.logado){folha('Cupom fiscal','Este aparelho não está ligado à nuvem. Entre com o login da loja para emitir o cupom.',[]);return;}
+  const q=p||S.leitor||opAtual()||S.pessoa||[];fechaSheet&&fechaSheet();
+  NaveCupom.abrir({os:r.os,nome:r.cli.nome,cpf:r.cli.cpf,tel:r.cli.tel,total:r.total,pags:r.pags,quem:q[0]||'',
+    antes:async()=>{grava();for(let i=0;i<20;i++){try{await NaveNuvem.sincronizar();}catch(_){}if(!NaveNuvem.status().pendentes)return true;await new Promise(o=>setTimeout(o,600));}return false;},
+    aoEmitir:n=>{r.cupom={numero:n.numero,serie:n.serie,amb:n.ambiente,t:Date.now(),por:q[0]||null};ev2(r,'🧾 Cupom fiscal nº '+n.numero+' emitido'+(n.ambiente!=='producao'?' (teste)':'')+(q[1]?' por '+q[1]:''));grava();},
+    aoMudar:()=>{if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);}});}
 function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;if(semPagBloqueia(os,'a via do cliente'))return;
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado,ops=[];
   if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Bematech MP-4200 TH</b><small>Via do cliente, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
@@ -6138,6 +6152,8 @@ function processaQR(raw){const p=S.leitor||S.sess||(typeof opAtual==='function'&
     fim('✓ Recebido do laboratório',falta.length?`Voltou ${F.length-falta.length} de ${F.length}. Falta: ${falta.map(x=>x.sub+' ('+(x.cliente||'').split(' ')[0]+')').join(', ')}.`:F.length>1?`Os ${F.length} pares voltaram. Arrume o pedido e toque em “Pedido arrumado” para avisar o cliente.`:'Arrume o pedido e toque em “Pedido arrumado” para avisar o cliente.');}
   if(f.st===2){const sd=saldoDe(r),F=r.fichas,pend=F.filter(x=>x.st<3),prontos=pend.filter(x=>x.st===2),todos=pend.every(x=>x.st===2);
     const entrega=L=>{L.forEach(x=>{x.st=3;x.tEnt=Date.now();x.porEnt=p[0];{const a=assAberta(x);if(a){a.tEnt=x.tEnt;a.porEnt=p[0];if(!x.tEnt0&&(x.ass||[]).every(z=>!z.ant||z.ant.st<3))x.tEnt0=x.tEnt;}else if(!x.tEnt0&&!(x.ass||[]).length)x.tEnt0=x.tEnt;}(x.log=x.log||[]).push([Date.now(),'entregue ao cliente',p[0]]);ev2(r,x.sub+': entregue ao cliente por '+p[1]+de);});sinc(r);
+      if(r.entregue&&r.fiscal&&!(r.cupom&&r.cupom.numero)&&window.NaveCupom){sinc(r);grava();atualizaPend();if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);
+        folha('✓ Entregue','Pedido completo entregue. OS '+r.os+' finalizada. Agora emita o cupom fiscal com o valor total da venda.',[{html:'<div class="av">🧾</div><div><b>Emitir cupom fiscal</b><small>CPF na nota, imprimir e mandar no WhatsApp</small></div>',on:()=>abrirCupom(r,p)},...mais,abre]);return;}
       fim('✓ Entregue',r.entregue?'Pedido completo entregue. OS '+r.os+' finalizada.':`${L.map(x=>x.sub).join(', ')} entregue. Ainda falta entregar: ${r.fichas.filter(x=>x.st<3).map(x=>x.sub).join(', ')}.`);};
     /* entrega do pedido completo: todos os pares precisam ser bipados; vai conferindo um a um */
     const E=S.entrega&&S.entrega.os===r.os?S.entrega:null;

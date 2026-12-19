@@ -90,7 +90,8 @@ export function montaNFCe(r: any, cfg: any, cat: Record<string, any>, op: { cpf?
 
   // pagamentos: todos os da venda (sinal + restante). O que faltar receber vai como crédito loja.
   const pags = (r.pags || []).filter((p: any) => r2(p.valor) > 0);
-  const formas: any[] = pags.map((p: any) => ({ forma_pagamento: codPag(p.meio, cfg), valor_pagamento: r2(p.valor) }));
+  /* cartão e PIX: grupo do cartão com "2 = não integrado" (a maquininha é separada do sistema) */
+  const formas: any[] = pags.map((p: any) => { const c = codPag(p.meio, cfg), x: any = { forma_pagamento: c, valor_pagamento: r2(p.valor) }; if (["03", "04", "17"].includes(c)) x.tipo_integracao = "2"; return x; });
   const pago = r2(formas.reduce((t, x) => t + x.valor_pagamento, 0));
   if (pago < total - 0.01) { formas.push({ forma_pagamento: "05", valor_pagamento: r2(total - pago) }); avisos.push(`Faltam ${r2(total - pago).toFixed(2)} a receber: entra como crédito loja na nota.`); }
   if (pago > total + 0.01) { formas[formas.length - 1].valor_pagamento = r2(formas[formas.length - 1].valor_pagamento - (pago - total)); avisos.push(`Recebido a mais (${r2(pago - total).toFixed(2)}): conferir troco.`); }

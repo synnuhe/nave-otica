@@ -211,7 +211,7 @@
     } catch (e) { S.erro = ''; msg('Não salvou: ' + (/401/.test(String(e && e.message)) ? 'a sessão expirou, recarregue a página.' : 'sem conexão.')); if (!document.getElementById('iaMsg')) alert('Não salvou. Confira a internet e tente de novo.'); }
   }
   /* botão fixo em todas as telas da Gestão (depois da entrada com PIN) */
-  function botao() { if (document.getElementById('gIAbtn') || document.getElementById('gesGate')) return; var b = document.createElement('button'); b.id = 'gIAbtn'; b.type = 'button'; b.textContent = '🤖 IA da equipe'; b.onclick = function () { abrir(); }; css(); document.body.appendChild(b); }
+  function botao() { if (document.getElementById('gIAbtn') || document.getElementById('gesGate') || window.GES_EQUIPE) return; var b = document.createElement('button'); b.id = 'gIAbtn'; b.type = 'button'; b.textContent = '🤖 IA da equipe'; b.onclick = function () { abrir(); }; css(); document.body.appendChild(b); }
   setInterval(botao, 1500);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.aberto) fechar(); });
   window.GESIA = { abrir: abrir, fechar: fechar };

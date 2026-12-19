@@ -11,6 +11,8 @@ versao=time.strftime('%Y-%m-%d %H:%M')
 html=src.replace('__DATA__',data).replace('__LOGO__',logo).replace('__VERSAO__',versao)
 cab=open(os.path.join(R,'src','cabecalho-pwa.html'),encoding='utf8').read()
 html=html.replace('<!--NAVE-NUVEM-->','<script>\n'+nuvem+'\n</script>',1)
+cupom=open(os.path.join(R,'src','cupom.js'),encoding='utf8').read()  # 19/12/2026: cupom fiscal (mesma tela no app e na gestão)
+html=html+'\n<script>\n'+cupom+'\n</script>'
 os.makedirs(os.path.join(R,'saida'),exist_ok=True)
 open(os.path.join(R,'saida','nave-otica-venda.html'),'w',encoding='utf8').write(html)
 site=os.path.join(os.path.dirname(R),'') if os.environ.get('NAVE_REPO') else os.path.join(R,'site'); os.makedirs(site,exist_ok=True)

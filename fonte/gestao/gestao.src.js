@@ -5,6 +5,8 @@
   var HASH0 = location.hash || '';
   var EQ = [['juliana', 'Juliana', 'JU'], ['glaucia', 'Gláucia', 'GL'], ['sandi', 'Sandy', 'SA'], ['nicole', 'Nycole', 'NI'], ['gabriele', 'Gabriele', 'GA']];
   var GERS = { pai: ['pai', 'Synnuhê', 'SY'], mae: ['mae', 'Rúbia', 'RU'] };
+  /* 19/12/2026: as vendedoras também entram no computador com o PIN delas, numa visão sem as funções da gerência (modo equipe) */
+  var EQG = { juliana: ['juliana', 'Juliana', 'JU'], glaucia: ['glaucia', 'Gláucia', 'GL'], sandi: ['sandi', 'Sandy', 'SA'], nicole: ['nicole', 'Nycole', 'NY'], gabriele: ['gabriele', 'Gabriele', 'GA'], simone: ['simone', 'Simone', 'SI'] };
   var hoje = new Date();
   var G = window.GES = { ano: hoje.getFullYear(), mesN: hoje.getMonth() + 1, mes: null, hoje: null, sede: null, quem: null, erroMes: '' };
   function emit() { if (window.__naveRender) window.__naveRender(); }
@@ -91,23 +93,28 @@
   }
   var PINH = null;
   async function telaPin() {
-    try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae)'); PINH = {}; (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
+    try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae,' + Object.keys(EQG).join(',') + ')'); PINH = {}; (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
     catch (e) { if (/401|login/.test(String(e && e.message))) { telaLogin(); return; } gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; }
     var quem = 'pai', pin = '';
     var desenha = function (err) {
-      gate('<p>Quem está entrando? A gestão é só da gerência.</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rúbia</button></div>' +
+      gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rúbia</button></div>' +
+        '<p style="margin:14px 0 6px;font-size:13px;font-weight:700">Equipe (cupom fiscal, OS, clientes e estoque)</p><div class="row" style="grid-template-columns:1fr 1fr 1fr">' + Object.keys(EQG).map(function (k) { return '<button data-eq="' + k + '" class="' + (quem === k ? 'on' : '') + '" style="min-height:42px;font-size:14px">' + EQG[k][1] + '</button>'; }).join('') + '</div>' +
         '<div class="dots">' + '●'.repeat(pin.length) + '○'.repeat(4 - pin.length) + '</div><div class="err">' + (err || '') + '</div><div class="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (k) { return k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>');
       document.getElementById('gPai').onclick = function () { quem = 'pai'; pin = ''; desenha(); };
       document.getElementById('gMae').onclick = function () { quem = 'mae'; pin = ''; desenha(); };
+      [].forEach.call(document.querySelectorAll('#gesGate [data-eq]'), function (b) { b.onclick = function () { quem = b.dataset.eq; pin = ''; desenha(PINH[quem] ? '' : EQG[quem][1] + ' ainda não tem PIN.'); }; });
       [].forEach.call(document.querySelectorAll('#gesGate [data-k]'), function (b) { b.onclick = function () { tecla(b.dataset.k); }; });
       var cxG = document.querySelector('#gesGate .cx'), sc = document.createElement('a'); sc.href = '#'; sc.textContent = 'Computador de outra pessoa? Sair da conta da loja'; sc.style.cssText = 'display:block;text-align:center;margin-top:14px;font-size:13px;color:#8A95AB;text-decoration:underline';
       sc.onclick = function (e) { e.preventDefault(); try { sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
     };
-    var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { G.quem = GERS[quem]; try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
+    var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { entra(quem); try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
     desenha();
   }
-  function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); if (window.__naveStart) window.__naveStart(); carregaMes(); carregaHoje(); setInterval(function () { if (document.visibilityState !== 'hidden') { carregaHoje(); if (G.ehMesAtual()) carregaMes(); } }, 20000); }
+  function entra(q) { if (GERS[q]) { G.quem = GERS[q]; window.GES_EQUIPE = null; } else { G.quem = EQG[q]; window.GES_EQUIPE = { id: q, nome: EQG[q][1] }; } }
+  function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); if (window.__naveStart) window.__naveStart();
+    if (window.GES_EQUIPE) { var ib = document.getElementById('gIAbtn'); if (ib) ib.remove(); setTimeout(function () { if (window.GESFX) window.GESFX.abre('notas'); }, 50); return; }
+    carregaMes(); carregaHoje(); setInterval(function () { if (document.visibilityState !== 'hidden') { carregaHoje(); if (G.ehMesAtual()) carregaMes(); } }, 20000); }
   /* ---------- esqueci a senha: link por e-mail (Supabase) → volta aqui → a pessoa digita a senha nova ---------- */
   var SB = 'https://ypysfxtfwxjsnwfktivj.supabase.co', SBK = 'sb_publishable_L87sv-fJFhAFZcOyHVybbw_F1L-4A11';
   function telaEsqueci(em) {
@@ -132,7 +139,7 @@
     if (/error_description=/.test(hs)) { try { history.replaceState(null, '', location.pathname); } catch (_) {} telaLogin('O link expirou ou já foi usado. Peça outro em "Esqueci a senha".'); return; }
     if (!window.NaveNuvem || !window.NaveNuvem.status().logado) { telaLogin(); return; }
     var q = null; try { q = sessionStorage.getItem('ges-quem'); } catch (_) {}
-    if (q && GERS[q]) { G.quem = GERS[q]; abrir(); } else telaPin();
+    if (q && (GERS[q] || EQG[q])) { entra(q); abrir(); } else telaPin();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', comecar); else comecar();
 })();

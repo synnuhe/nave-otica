@@ -157,6 +157,11 @@ sede = open(os.path.join(R, 'sede.js'), encoding='utf8').read()
 if 'src="sede-litz.webp"' not in sede: raise SystemExit('sede.js: imagem')
 ges += '\n' + sede.replace('src="sede-litz.webp"', 'src="' + img + '"')
 ges += '\n' + open(os.path.join(R, 'ia.js'), encoding='utf8').read()
+# 19/12/2026: cupom fiscal (mesma tela do app) + gerador de QR do app para imprimir o cupom
+_v = open(os.path.join(RAIZ, 'fonte', 'src', 'venda.src.html'), encoding='utf8').read()
+_i = _v.find('var NAVEQR=(function(){'); _j = _v.find('return function(txt,px)', _i); _k = _v.find('})();', _j) + 5
+if _i < 0 or _j < 0: raise SystemExit('venda.src.html: gerador de QR não achado')
+ges += '\n' + _v[_i:_k] + '\nwindow.NAVEQR = NAVEQR;\n' + open(os.path.join(RAIZ, 'fonte', 'src', 'cupom.js'), encoding='utf8').read()
 logo = 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RAIZ, 'fonte', 'publico', 'logo-litz.png'), 'rb').read()).decode()
 ges += '\nwindow.__LOGO_LITZ = ' + json.dumps(logo) + ';\n' + open(os.path.join(R, 'fluxo.js'), encoding='utf8').read()
 ges += '\n' + open(os.path.join(R, 'mapa.js'), encoding='utf8').read()
