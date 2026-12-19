@@ -2556,10 +2556,10 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#0E1628'], mae: ['mae', 'Rúbia', '#9333EA'] };
   var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'Ordem de serviço', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Todos os clientes', '👥'], ['varejo', 'Varejo', '🛍️'], ['receitas', 'Receitas vencendo', '👓'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦'],
-    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Financeiro', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋'], ['escala', 'Escala e almoço', '📅'], ['notas', 'Notas fiscais', '🧾']];
+    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Financeiro', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋'], ['escala', 'Escala e almoço', '📅'], ['notas', 'Notas fiscais', '🧾'], ['relatorio', 'Relatório diário da loja', '🎥']];
   /* 14/12/2026: menu nas áreas do SS que a Rúbia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
   var AREAS_G = [['painel', 'Painel', '📊', ['painel']], ['clientes', 'Clientes', '👥', ['clientes', 'varejo', 'receitas', 'atac', 'wa']], ['produtos', 'Produtos', '👓', ['produtos']], ['os', 'Ordem de serviço', '🔬', ['os']],
-    ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['financeiro', 'caixa', 'notas']],
+    ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas', 'relatorio']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['financeiro', 'caixa', 'notas']],
     ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'pin', 'acessos', 'fornecedores', 'triagem']]];
   /* 19/12/2026: modo equipe (vendedora entrou com o PIN dela no computador): só cupom fiscal, OS, clientes, produtos e estoque */
   var AREAS_EQ = [['notas', 'Cupom fiscal', '🧾', ['notas']], ['os', 'Ordem de serviço', '🔬', ['os']], ['clientes', 'Clientes', '👥', ['clientes', 'varejo', 'receitas']], ['produtos', 'Produtos', '👓', ['produtos']], ['estoque', 'Estoque', '🗄️', ['estoque']]];
@@ -2597,7 +2597,8 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     '#fx main{max-width:1240px;margin:0 auto;padding:16px 16px 60px;display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}' +
     '#fx .c{grid-column:span 12;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);border-radius:22px;padding:18px;box-shadow:0 1px 1px rgba(20,30,60,.04),0 10px 30px rgba(30,50,110,.10);backdrop-filter:saturate(1.8) blur(22px);-webkit-backdrop-filter:saturate(1.8) blur(22px)}' +
     '#fx .c h2{margin:0 0 2px;font-size:17px;letter-spacing:-.2px}#fx .c .sub{color:#8A95AB;font-size:13px;margin:0 0 12px}' +
-    '#fx .w8{grid-column:span 8}#fx .w4{grid-column:span 4}#fx .w6{grid-column:span 6}#fx .w3{grid-column:span 3}' +
+    '#fx .pin{position:fixed;inset:0;background:rgba(14,22,40,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}#fx .pin>div{background:#fff;border-radius:22px;padding:22px;width:100%;max-width:320px;text-align:center;box-shadow:0 20px 50px rgba(14,22,40,.25)}#fx .pin .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}#fx .pin .kp button{height:56px;border-radius:14px;border:1px solid rgba(14,22,40,.1);background:#F4F6FB;font:800 20px Inter,system-ui,sans-serif;color:#0E1628;cursor:pointer}#fx .pin .kp button:active{background:#E3EAF8}' +
+    '#fx .w9{grid-column:span 9}#fx .w8{grid-column:span 8}#fx .w4{grid-column:span 4}#fx .w6{grid-column:span 6}#fx .w3{grid-column:span 3}' +
     '#fx .k small{color:#4A5670;font-weight:650;font-size:13px}#fx .k b{display:block;font-size:25px;letter-spacing:-.7px;margin-top:2px;font-variant-numeric:tabular-nums}#fx .k em{font-style:normal;font-size:13px;color:#8A95AB;font-weight:600}' +
     '#fx .up{color:#14965B!important}#fx .dn{color:#D93A4A!important}' +
     '#fx .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#fx .ch{border:1px solid rgba(14,22,40,.08);background:rgba(255,255,255,.6);border-radius:999px;padding:7px 13px;font:650 13px inherit;color:#4A5670;cursor:pointer}' +
@@ -2612,7 +2613,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     '#fx input.q{min-height:38px;border-radius:12px;border:1px solid rgba(14,22,40,.1);background:#fff;padding:0 12px;font:15px inherit;min-width:220px}' +
     '#fx .vz{color:#8A95AB;padding:18px 0;text-align:center}#fx iframe{width:100%;border:0;border-radius:22px;min-height:calc(100vh - 150px);background:transparent}' +
     '#fx .hb{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:18px}#fx .hb div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}#fx .hb u{display:block;width:100%;max-width:36px;border-radius:7px 7px 3px 3px;background:#2563EB;text-decoration:none}#fx .hb small{font-size:11px;color:#8A95AB;font-weight:600}#fx .hb em{font-style:normal;font-size:11px;font-weight:700;color:#4A5670}' +
-    '@media(max-width:900px){#fx .w8,#fx .w4,#fx .w6{grid-column:span 12}#fx .w3{grid-column:span 6}#fx .dt span{min-width:120px}}' +
+    '@media(max-width:900px){#fx .w9,#fx .w8,#fx .w4,#fx .w6{grid-column:span 12}#fx .w3{grid-column:span 6}#fx .dt span{min-width:120px}}' +
     '@media(max-width:600px){#fx .tp1{flex-wrap:wrap;gap:8px}#fx h1{font-size:19px;white-space:nowrap}#fx .bk{white-space:nowrap}#fx #fxTop{width:100%}#fx #fxTop .dt{width:100%;justify-content:space-between}#fx .hide-m{display:none}#fx table{font-size:13px}#fx td,#fx th{padding:7px 5px}#fx input.q{min-width:0;flex:1}}';
 
   function abre(tela) {
@@ -2625,7 +2626,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       '<nav>' + AREAS.map(function (a) { return '<a href="' + hrefT(a[3][0]) + '" class="' + (a === areaDe(tela) ? 'on' : '') + '">' + a[2] + ' ' + a[1] + '</a>'; }).join('') + '</nav>' +
       (areaDe(tela)[3].length > 1 ? '<nav class="sub">' + areaDe(tela)[3].filter(visivel).map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === tela || x === DENTRO[tela] ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</nav>' : '') + '</div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ notas: tNotas, escala: tEscala, tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem })[tela]();
+    ({ notas: tNotas, escala: tEscala, tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem, relatorio: tRelatorio })[tela]();
   }
   function fecha() { if (eqMode()) { abre('notas'); return; } var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; }
   /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rúbia) ---------- */
@@ -3244,6 +3245,34 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       document.querySelectorAll('#fx [data-dp]').forEach(function (tr) { tr.onclick = function () { formD(DP[+tr.dataset.dp]); }; });
     }).catch(falha);
   }
+
+  /* ---------- Relatório diário da loja (câmeras), 19/12/2026: só abre com o PIN do Synnuhê ou da Rúbia; o PIN fica só na memória por 10 min ---------- */
+  var RELP = null;
+  function mdHtml(t) { var L = String(t || '').split(/\r?\n/), h = '', lista = false, tab = false;
+    var inl = function (x) { return esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<i>$2</i>'); };
+    var fecha = function () { if (lista) { h += '</ul>'; lista = false; } if (tab) { h += '</tbody></table></div>'; tab = false; } };
+    L.forEach(function (l) { var x = l.trim();
+      if (/^\|.*\|$/.test(x)) { if (/^\|[\s:|-]+\|$/.test(x)) return; if (lista) { h += '</ul>'; lista = false; } if (!tab) { h += '<div style="overflow-x:auto"><table><tbody>'; tab = true; } h += '<tr>' + x.slice(1, -1).split('|').map(function (c) { return '<td>' + inl(c.trim()) + '</td>'; }).join('') + '</tr>'; return; }
+      if (tab) { h += '</tbody></table></div>'; tab = false; }
+      if (/^[-*•] /.test(x)) { if (!lista) { h += '<ul style="margin:4px 0 8px 18px;padding:0">'; lista = true; } h += '<li style="margin:3px 0">' + inl(x.slice(2)) + '</li>'; return; }
+      fecha();
+      if (/^### /.test(x)) h += '<h3 style="margin:14px 0 4px;font-size:15px">' + inl(x.slice(4)) + '</h3>';
+      else if (/^## /.test(x)) h += '<h2 style="margin:18px 0 6px">' + inl(x.slice(3)) + '</h2>';
+      else if (/^# /.test(x)) h += '<h2 style="margin:6px 0 8px;font-size:20px">' + inl(x.slice(2)) + '</h2>';
+      else if (x) h += '<p style="margin:6px 0;line-height:1.5">' + inl(x) + '</p>'; });
+    fecha(); return h; }
+  function tRelatorio(diaSel) { $('fxTop').innerHTML = '';
+    var pede = function () { M('<div class="c w6"><h2>🔒 Relatório diário da loja</h2><p class="sub">O relatório das câmeras só abre com o PIN do Synnuhê ou da Rúbia. As vendedoras não têm acesso.</p><button class="btn" id="rlAbre" style="margin-top:8px">Abrir com meu PIN</button></div>');
+      $('rlAbre').onclick = function () { pedePin('Para ver o relatório das câmeras.', function (q, p, fim) { carrega(q, p, diaSel, fim); }); }; };
+    var carrega = function (q, p, dia, fim) { api('POST', 'rpc/ges_relatorio_loja', { p_por: q, p_pin: p, p_dia: dia || null }).then(function (D) { D = D || {};
+        if (D.erro === 'pin') { RELP = null; if (fim) fim('pin'); else pede(); return; } if (D.erro) { if (fim) fim(D.erro); return; }
+        RELP = { q: q, p: p, t: Date.now() }; if (fim) fim('ok'); mostra(D); }).catch(function () { if (fim) fim('sem internet'); else falha(); }); };
+    var mostra = function (D) { var DS = D.dias || [];
+      M('<div class="c w3"><h2>Dias</h2><p class="sub">Toque num dia.</p><div style="display:flex;flex-direction:column;gap:4px;max-height:560px;overflow:auto">' + (DS.length ? DS.map(function (x) { var d = new Date(x.dia + 'T12:00:00'); return '<button data-rd="' + x.dia + '" style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:12px;cursor:pointer;font:700 14px Inter,system-ui,sans-serif;' + (x.dia === D.dia ? 'background:#2563EB;color:#fff;border:0' : 'background:#fff;color:#0E1628;border:1px solid rgba(14,22,40,.12)') + '"><span>' + SEM[d.getDay()].slice(0, 3) + ' ' + dia(d) + '</span><span style="font-weight:600;font-size:12px;opacity:.8">' + (x.clientes != null ? x.clientes + ' clientes' : '') + '</span></button>'; }).join('') : '<p class="vz">Ainda não chegou nenhum relatório.</p>') + '</div></div>' +
+        '<div class="c w9">' + (D.texto ? '<small style="color:#8A95AB">' + (D.pdf ? 'PDF ' + esc(D.pdf) : esc(D.titulo || '')) + '</small>' + mdHtml(D.texto) : '<p class="vz">Sem relatório para este dia.</p>') + '</div>');
+      document.querySelectorAll('#fx [data-rd]').forEach(function (b) { b.onclick = function () { if (RELP && Date.now() - RELP.t < 6e5) carrega(RELP.q, RELP.p, b.dataset.rd); else { RELP = null; diaSel = b.dataset.rd; pede(); } }; });
+    };
+    if (RELP && Date.now() - RELP.t < 6e5) carrega(RELP.q, RELP.p, diaSel); else pede(); }
 
   /* ---------- Equipe e permissões ---------- */
   function tAcessos() { $('fxTop').innerHTML = '';
