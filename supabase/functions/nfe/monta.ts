@@ -23,6 +23,8 @@ export function codPag(meio: string, cfg: any) {
   if (m.includes("transfer") || m.includes("ted") || m.includes("doc")) return "18";
   return "99";
 }
+/* bandeiras do cartão (tabela da NF-e) */
+const BAND: Record<string, string> = { visa: "01", mastercard: "02", master: "02", amex: "03", americanexpress: "03", sorocred: "04", dinersclub: "05", diners: "05", elo: "06", hipercard: "07", aura: "08", cabal: "09", alelo: "10", banescard: "11", calcard: "12", credz: "13", discover: "14", goodcard: "15", greencard: "16", hiper: "17", jcb: "18", mais: "19", maxvan: "20", policard: "21", redecompras: "22", sodexo: "23", valecard: "24", verocheque: "25", vr: "26", ticket: "27", outros: "99" };
 /* NCM coerente com o tipo do item? (pega erro de cadastro do SS, ex.: armação com NCM de celular) */
 export function ncmCoerente(tipo: string, ncm: string) {
   if (!/^\d{8}$/.test(ncm)) return false;
@@ -90,8 +92,24 @@ export function montaNFCe(r: any, cfg: any, cat: Record<string, any>, op: { cpf?
 
   // pagamentos: todos os da venda (sinal + restante). O que faltar receber vai como crédito loja.
   const pags = (r.pags || []).filter((p: any) => r2(p.valor) > 0);
-  /* cartão e PIX: grupo do cartão com "2 = não integrado" (a maquininha é separada do sistema) */
-  const formas: any[] = pags.map((p: any) => { const c = codPag(p.meio, cfg), x: any = { forma_pagamento: c, valor_pagamento: r2(p.valor) }; if (["03", "04", "17"].includes(c)) x.tipo_integracao = "2"; return x; });
+  /* 19/12/2026 · forma de pagamento, tudo por configuração (nave_config fiscal), sem mexer no código:
+     pag_modo "real" (padrão): crédito/débito/PIX/dinheiro de verdade · "outros": tudo como 99 com descrição (igual ao SS).
+     pag_integracao "nao_integrado" (padrão, maquininha separada) · "integrado": se o Paraná passar a exigir a maquininha
+     ligada ao sistema (como RS, MT, CE), manda tipo 1 com CNPJ da credenciadora, bandeira e código de autorização. */
+  const modoOutros = cfg.pag_modo === "outros", integ = cfg.pag_integracao === "integrado", cred = cfg.credenciadora || {};
+  const formas: any[] = pags.map((p: any, i: number) => {
+    const c = codPag(p.meio, cfg);
+    if (modoOutros && c !== "01") return { forma_pagamento: "99", descricao_pagamento: String(p.meio || "Outros").slice(0, 60), valor_pagamento: r2(p.valor) };
+    const x: any = { forma_pagamento: c, valor_pagamento: r2(p.valor) };
+    if (["03", "04", "17"].includes(c)) {
+      x.tipo_integracao = integ ? "1" : "2";
+      if (integ) {
+        const cnpj = so(p.cnpjCred || (cred.porMeio && cred.porMeio[c]) || cred.cnpj), aut = String(p.aut || "").trim(), band = BAND[sem(p.band || "").replace(/[^a-z]/g, "")];
+        if (cnpj) x.cnpj_credenciadora = cnpj; if (band && c !== "17") x.bandeira_operadora = band; if (aut) x.numero_autorizacao = aut.slice(0, 128);
+        if (!cnpj || !aut) problemas.push(`Pagamento ${i + 1} (${p.meio}): falta ${!aut ? "o código de autorização do comprovante" : "o CNPJ da credenciadora da maquininha"} (integração com a maquininha ligada).`);
+      }
+    }
+    return x; });
   const pago = r2(formas.reduce((t, x) => t + x.valor_pagamento, 0));
   if (pago < total - 0.01) { formas.push({ forma_pagamento: "05", valor_pagamento: r2(total - pago) }); avisos.push(`Faltam ${r2(total - pago).toFixed(2)} a receber: entra como crédito loja na nota.`); }
   if (pago > total + 0.01) { formas[formas.length - 1].valor_pagamento = r2(formas[formas.length - 1].valor_pagamento - (pago - total)); avisos.push(`Recebido a mais (${r2(pago - total).toFixed(2)}): conferir troco.`); }

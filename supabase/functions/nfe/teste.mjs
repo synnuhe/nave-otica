@@ -21,6 +21,12 @@ for(const arq of process.argv.slice(2)){const r=JSON.parse(fs.readFileSync(arq,'
  let m=montaNFCe(base([it(1,'AC159494','armacao',280),it(2,'0RW4011 601S1M50','armacao',4189),it(3,'270','acessorio',10)],4479),cfg2,cat2,{});
  ok(!m.problemas.length,'ajustes resolvem: '+JSON.stringify(m.problemas));ok(m.payload.items[2].codigo_ncm==='71171900','bijuteria 7117');ok(m.payload.items[1].codigo_ncm==='85176299','meta 8517');
  m=montaNFCe(base([it(1,'20100390781','armacao',199)],199),cfg2,cat2,{});ok(m.problemas.some(x=>/material de loja/.test(x)),'display HB bloqueia');}
+/* forma de pagamento por configuração: real (padrão), "outros" igual ao SS, e maquininha integrada */
+{const v={os:'T2',total:300,pags:[{meio:'Crédito',valor:200,parc:2,band:'Visa',aut:'123456'},{meio:'Dinheiro',valor:100}],fiscal:{v:1,total:300,itens:[{n:1,ref:'X',tipo:'armacao',desc:'Arm',qtd:1,vUnit:300,vBruto:300,vDesc:0,vLiq:300,cad:'ss',ncm:'90031100'}]}};
+ let m=montaNFCe(v,cfg,{},{});ok(m.payload.formas_pagamento[0].forma_pagamento==='03'&&m.payload.formas_pagamento[0].tipo_integracao==='2','real nao integrado');
+ m=montaNFCe(v,{...cfg,pag_modo:'outros'},{},{});ok(m.payload.formas_pagamento[0].forma_pagamento==='99'&&m.payload.formas_pagamento[0].descricao_pagamento==='Crédito'&&m.payload.formas_pagamento[1].forma_pagamento==='01','modo outros');
+ m=montaNFCe(v,{...cfg,pag_integracao:'integrado',credenciadora:{cnpj:'01027058000191'}},{},{});const f=m.payload.formas_pagamento[0];ok(f.tipo_integracao==='1'&&f.cnpj_credenciadora==='01027058000191'&&f.bandeira_operadora==='01'&&f.numero_autorizacao==='123456'&&!m.problemas.length,'integrado '+JSON.stringify(f)+m.problemas);
+ const v2=JSON.parse(JSON.stringify(v));delete v2.pags[0].aut;m=montaNFCe(v2,{...cfg,pag_integracao:'integrado',credenciadora:{cnpj:'01027058000191'}},{},{});ok(m.problemas.some(x=>/autoriza/.test(x)),'integrado sem codigo bloqueia');}
 /* venda antiga sem itens */
 const v=montaNFCe({os:'X',total:100,pags:[]},cfg,{});ok(v.problemas.length&&!v.payload,'venda antiga bloqueia');
 console.log(falhas?`\n${falhas} FALHA(S)`:'\nTODOS OS TESTES OK');process.exit(falhas?1:0);
