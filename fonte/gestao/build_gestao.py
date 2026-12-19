@@ -200,6 +200,9 @@ if _sh.which('node'):
         with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf8') as _f: _f.write(_js)
         _r = subprocess.run(['node', '--check', _f.name], capture_output=True, text=True)
         if _r.returncode: raise SystemExit('ERRO DE SINTAXE no script %d da Gestão — NÃO publique:\n%s' % (_i, _r.stderr[:1500]))
+# 19/12/2026: no celular a tela não amplia sozinha (toque duplo / pinça)
+saida = saida.replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">', 1)
+if 'maximum-scale=1' not in saida: raise SystemExit('viewport não trocado')
 open(os.path.join(RAIZ, 'gestao', 'index.html'), 'w', encoding='utf8').write(saida)
 import shutil
 for _f in ('apple-touch-icon.png', 'icone-192.png', 'icone-512.png'): shutil.copy(os.path.join(RAIZ, 'fonte', 'gestao', 'pwa', _f), os.path.join(RAIZ, 'gestao', _f))

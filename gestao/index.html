@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>NAVE Gestão</title>
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
@@ -2637,13 +2637,21 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     '#gsb .sec{font-size:10.5px;letter-spacing:1.6px;font-weight:800;color:#8A95AB;margin:14px 10px 6px}' +
     'body.gsb-on{padding-left:232px}body.gsb-on #fx{left:232px}body.gsb-on #fx nav:not(.sub){display:none}body.gsb-on #fx nav.sub{padding-top:8px}nav[aria-label="Telas da gestão"]{display:none!important}' +
     '#gsbBt{display:none;position:fixed;left:10px;top:10px;z-index:960;width:42px;height:42px;border-radius:14px;border:1px solid rgba(14,22,40,.08);background:rgba(255,255,255,.9);font-size:20px;box-shadow:0 6px 18px rgba(30,50,110,.14)}' +
-    '@media(max-width:900px){body.gsb-on{padding-left:0}body.gsb-on #app{padding-top:46px}#gsb .lg{padding-left:52px}body.gsb-on #fx{left:0}#gsb{transform:translateX(-105%);transition:transform .25s}#gsb.ab{transform:none}#gsbBt{display:block}body.gsb-on #fx .tp1{padding-left:62px}}';
+    '#gsbFundo{display:none}html{-webkit-text-size-adjust:100%;touch-action:manipulation}' +
+    '@media(max-width:900px){#gsbFundo{display:block;position:fixed;inset:0;z-index:940;background:rgba(14,22,40,.28);opacity:0;pointer-events:none;transition:opacity .25s}#gsbFundo.ab{opacity:1;pointer-events:auto}#fx input,#fx select,#fx textarea,#gesGate input{font-size:16px!important}body.gsb-on{padding-left:0}body.gsb-on #app{padding-top:46px}#gsb .lg{padding-left:52px}body.gsb-on #fx{left:0}#gsb{transform:translateX(-105%);transition:transform .25s}#gsb.ab{transform:none}#gsbBt{display:block}body.gsb-on #fx .tp1{padding-left:62px}}';
   function lateral() {
     if (!document.getElementById('gesGate') && !document.getElementById('gsb') && document.getElementById('app')) {
       var st = document.createElement('style'); st.textContent = LCSS; document.head.appendChild(st);
       var b = document.createElement('nav'); b.id = 'gsb'; b.setAttribute('aria-label', 'Menu da gestão'); document.body.appendChild(b);
-      var bt = document.createElement('button'); bt.id = 'gsbBt'; bt.textContent = '☰'; bt.setAttribute('aria-label', 'Menu'); bt.onclick = function () { b.classList.toggle('ab'); }; document.body.appendChild(bt);
-      b.addEventListener('click', function (e) { if (e.target.closest('a') && innerWidth <= 900) b.classList.remove('ab'); });
+      /* 19/12/2026 (Synnuhê): no celular o menu fecha tocando fora dele ou arrastando para a esquerda; arrastar da borda esquerda para a direita abre */
+      var fd = document.createElement('div'); fd.id = 'gsbFundo'; document.body.appendChild(fd);
+      var menu = function (ab) { b.classList.toggle('ab', ab); fd.classList.toggle('ab', ab && innerWidth <= 900); };
+      var bt = document.createElement('button'); bt.id = 'gsbBt'; bt.textContent = '☰'; bt.setAttribute('aria-label', 'Menu'); bt.onclick = function () { menu(!b.classList.contains('ab')); }; document.body.appendChild(bt);
+      fd.onclick = function () { menu(false); };
+      b.addEventListener('click', function (e) { if (e.target.closest('a') && innerWidth <= 900) menu(false); });
+      var t0 = null; document.addEventListener('touchstart', function (e) { var t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, ab: b.classList.contains('ab') }; }, { passive: true });
+      document.addEventListener('touchend', function (e) { if (!t0 || innerWidth > 900) return; var t = e.changedTouches[0], dx = t.clientX - t0.x, dy = Math.abs(t.clientY - t0.y);
+        if (dy < 60 && Math.abs(dx) > 50) { if (t0.ab && dx < 0) menu(false); else if (!t0.ab && dx > 0 && t0.x < 28) menu(true); } t0 = null; }, { passive: true });
       document.body.classList.add('gsb-on'); }
     var b2 = document.getElementById('gsb'); if (!b2) return; modo();
     if (eqMode()) { var at = F.tela || 'notas', ch2 = 'eq|' + at; if (b2.__k === ch2) return; b2.__k = ch2;
