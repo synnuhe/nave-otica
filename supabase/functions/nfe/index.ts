@@ -59,7 +59,8 @@ Deno.serve(async (req) => {
       return { emit_nome: tag(em, "xNome"), emit_fant: tag(em, "xFant"), emit_ie: tag(em, "IE"),
         emit_end: [tag(en, "xLgr"), tag(en, "nro"), tag(en, "xCpl")].filter(Boolean).join(", "), emit_bairro: tag(en, "xBairro"), emit_mun: tag(en, "xMun"), emit_uf: tag(en, "UF"),
         dh_emi: tag(x, "dhEmi"), n_prot: tag(bloco(x, "infProt"), "nProt"), dh_recbto: tag(bloco(x, "infProt"), "dhRecbto"), tp_emis: tag(x, "tpEmis"),
-        url_chave: tag(x, "urlChave"), qr: tag(x, "qrCode") };
+        url_chave: tag(x, "urlChave"), qr: tag(x, "qrCode"), emit_fone: tag(en, "fone"),
+        inf_cpl: tag(bloco(x, "infAdic"), "infCpl"), v_tot_trib: tag(bloco(x, "ICMSTot"), "vTotTrib") };
     } catch { return null; }
   };
   const salvaResposta = async (ref: string, os: string, j: any, extra: Record<string, unknown> = {}) => {

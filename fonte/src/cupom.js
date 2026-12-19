@@ -38,6 +38,7 @@
     F(9, 800); quebra(D.emit_nome || 'LITZ ARMAÇÕES', W).forEach(function (l) { T(l, W / 2, y, 'center'); y += 3.8; });
     if (D.emit_fant && D.emit_fant !== D.emit_nome) { F(7.5, 600); T(D.emit_fant, W / 2, y, 'center'); y += 3.4; }
     F(7); T('CNPJ: ' + cnpj + (D.emit_ie ? '   IE: ' + D.emit_ie : ''), W / 2, y, 'center'); y += 3.2;
+    if (D.emit_fone) { T('Fone: ' + String(D.emit_fone).replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3'), W / 2, y, 'center'); y += 3.1; }
     if (D.emit_end) { quebra(D.emit_end + (D.emit_bairro ? ' - ' + D.emit_bairro : '') + (D.emit_mun ? ' - ' + D.emit_mun + '/' + (D.emit_uf || '') : ''), W).forEach(function (l) { T(l, W / 2, y, 'center'); y += 3.1; }); }
     y += 1; linha(y); y += 4;
     F(7.2, 800); quebra('DOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRÔNICA', W).forEach(function (l) { T(l, W / 2, y, 'center'); y += 3.3; });
@@ -75,7 +76,9 @@
     var qtxt = D.qr || J.qrcode_url;
     if (qtxt && window.NAVEQR) { y += 2; var q = 36, svg = window.NAVEQR(qtxt, 120), vb = (svg.match(/viewBox="0 0 (\d+)/) || [])[1], pd = (svg.match(/ d="([^"]+)"/) || [])[1];
       if (vb && pd) { c.save(); c.translate(mm(W / 2 - q / 2), mm(y)); c.scale(mm(q) / vb, mm(q) / vb); c.fillStyle = '#000'; c.fill(new Path2D(pd)); c.restore(); } y += q + 2; }
-    if (P.informacoes_adicionais_contribuinte) { y += 1; F(6.4); quebra(P.informacoes_adicionais_contribuinte, W).forEach(function (l) { T(l, W / 2, y, 'center'); y += 2.8; }); }
+    var inf = D.inf_cpl || P.informacoes_adicionais_contribuinte; /* o texto do XML autorizado já traz os tributos aproximados (IBPT), quando a Focus calcula */
+    if (+D.v_tot_trib > 0 && !/tribut/i.test(inf || '')) { y += 1; F(6.6, 700); T('Valor aprox. dos tributos R$ ' + brl(D.v_tot_trib) + ' (Lei 12.741/2012)', W / 2, y, 'center'); y += 3; }
+    if (inf) { y += 1; F(6.4); quebra(inf, W).forEach(function (l) { T(l, W / 2, y, 'center'); y += 2.8; }); }
     y += 5;
     var out = document.createElement('canvas'); out.width = cv.width; out.height = Math.round(mm(y)); var oc = out.getContext('2d'); oc.drawImage(cv, 0, 0);
     var d = oc.getImageData(0, 0, out.width, out.height), px = d.data; for (var i = 0; i < px.length; i += 4) { var v = (px[i] + px[i + 1] + px[i + 2]) / 3 < 160 ? 0 : 255; px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255; } oc.putImageData(d, 0, 0);
