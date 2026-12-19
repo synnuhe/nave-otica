@@ -222,7 +222,7 @@
   var URL_SB = 'https://ypysfxtfwxjsnwfktivj.supabase.co';
   var CHAVE = 'sb_publishable_L87sv-fJFhAFZcOyHVybbw_F1L-4A11';
   var K_SESSAO = 'nave-nuvem-sessao', K_FILA = 'nave-nuvem-fila', K_SINC = 'nave-nuvem-sinc',
-      K_RESERVA = 'nave-nuvem-reserva', K_APARELHO = 'nave-nuvem-aparelho';
+      K_RESERVA = 'nave-nuvem-reserva', K_APARELHO = 'nave-nuvem-aparelho', K_FILA_EM = 'nave-nuvem-fila-em', K_RECUSADOS = 'nave-nuvem-recusados';
   var RESERVA_MIN = 1, INTERVALO = 5000;
 
   function ler(k, padrao) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
@@ -232,10 +232,48 @@
   if (!aparelho) { aparelho = 'ap-' + Math.random().toString(36).slice(2, 8); gravar(K_APARELHO, aparelho); }
 
   var S = { sessao: ler(K_SESSAO, null), fila: ler(K_FILA, []), sinc: ler(K_SINC, { registros: null, estado: null }),
-            reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [] };
+            reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [],
+            filaEm: +(localStorage.getItem(K_FILA_EM) || 0), filaPronta: false, novos: [], erroFila: false, recusados: ler(K_RECUSADOS, []) };
+
+  /* 18/12/2026: a fila de envio e as vendas recusadas ficam no IndexedDB do aparelho (cabe muito mais que o localStorage).
+     O localStorage guarda uma cópia só se couber; se nenhum dos dois conseguir gravar, o selo fica vermelho. */
+  var IDB = null;
+  function idbAbre() {
+    if (!IDB) IDB = new Promise(function (ok, er) {
+      try { var q = indexedDB.open('nave-nuvem', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
+        q.onsuccess = function () { ok(q.result); }; q.onerror = function () { er(q.error); }; } catch (e) { er(e); } });
+    return IDB;
+  }
+  function idbPut(k, v) { return idbAbre().then(function (db) { return new Promise(function (ok, er) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k);
+    t.oncomplete = function () { ok(); }; t.onerror = function () { er(t.error); }; t.onabort = function () { er(t.error); }; }); }); }
+  function idbGet(k) { return idbAbre().then(function (db) { return new Promise(function (ok, er) { var q = db.transaction('kv').objectStore('kv').get(k);
+    q.onsuccess = function () { ok(q.result); }; q.onerror = function () { er(q.error); }; }); }); }
+  function gravarFila() {
+    S.filaEm = Date.now(); var pacote = { em: S.filaEm, fila: S.fila.slice() }, lsOk = true;
+    try { localStorage.setItem(K_FILA, JSON.stringify(pacote.fila)); localStorage.setItem(K_FILA_EM, String(pacote.em)); }
+    catch (e) { lsOk = false; try { localStorage.removeItem(K_FILA); localStorage.setItem(K_FILA_EM, String(pacote.em)); } catch (e2) {} }
+    if (lsOk && S.erroFila) { S.erroFila = false; avisar(); }
+    idbPut('fila', pacote).then(function () { if (S.erroFila) { S.erroFila = false; avisar(); } })
+      .catch(function () { if (!lsOk) { S.erroFila = true; avisar(); } });
+  }
+  function gravarRecusados() {
+    try { localStorage.setItem(K_RECUSADOS, JSON.stringify(S.recusados)); } catch (e) { try { localStorage.removeItem(K_RECUSADOS); } catch (e2) {} }
+    idbPut('recusados', S.recusados.slice()).catch(function () {});
+  }
+  /* ao abrir: a fila mais nova (IndexedDB ou localStorage) vale; o que entrou na fila antes de terminar de ler é somado por cima */
+  idbAbre().then(function () { return Promise.all([idbGet('fila'), idbGet('recusados')]); }).then(function (r) {
+    var p = r[0], rec = r[1];
+    if (p && p.em > S.filaEm && Array.isArray(p.fila)) {
+      var novos = S.novos; S.fila = p.fila;
+      novos.forEach(function (it) { if (it.t !== 'evento') S.fila = S.fila.filter(function (x) { return !(x.t === it.t && x.k === it.k); }); S.fila.push(it); });
+    }
+    if (Array.isArray(rec)) { var vistos = {}; S.recusados.concat(rec).forEach(function (x) { var c = x && x.item ? x.item.t + '|' + x.item.k + '|' + x.item.em : JSON.stringify(x); vistos[c] = x; });
+      S.recusados = Object.keys(vistos).map(function (c) { return vistos[c]; }); }
+  }).catch(function () {}).then(function () { S.filaPronta = true; S.novos = []; gravarFila(); gravarRecusados(); avisar(); enviar(); });
 
   function avisar() { var st = status(); S.ouvintes.forEach(function (f) { try { f(st); } catch (e) {} }); }
-  function status() { return { pronto: !!S.pronto, online: S.online, pendentes: S.fila.length, ultimaSinc: S.sinc.registros, logado: !!S.sessao, aparelho: aparelho }; }
+  function status() { return { pronto: !!S.pronto, online: S.online, pendentes: S.fila.length, ultimaSinc: S.sinc.registros, logado: !!S.sessao, aparelho: aparelho,
+    recusados: S.recusados.length, erroFila: S.erroFila }; }
 
   /* ---------- Autenticação ---------- */
   async function auth(caminho, corpo) {
@@ -274,14 +312,14 @@
   function enfileirar(item) {
     // Para OS e estado, só a última versão importa: substitui a pendente da mesma chave.
     if (item.t !== 'evento') S.fila = S.fila.filter(function (x) { return !(x.t === item.t && x.k === item.k); });
-    S.fila.push(item); gravar(K_FILA, S.fila); avisar(); enviar();
+    S.fila.push(item); if (!S.filaPronta) S.novos.push(item); gravarFila(); avisar(); enviar();
   }
   function salvarOS(os, dados, quem) { enfileirar({ t: 'os', k: os, d: dados, q: quem || null, em: Date.now() }); }
   function salvarEstado(chave, dados, quem) { enfileirar({ t: 'estado', k: chave, d: dados, q: quem || null, em: Date.now() }); }
   function evento(acao, os, detalhes, quem) { enfileirar({ t: 'evento', k: acao, os: os || null, d: detalhes || null, q: quem || null, em: Date.now() }); }
 
   async function enviar() {
-    if (S.enviando || !S.sessao || !S.fila.length) return;
+    if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
     S.enviando = true;
     try {
       while (S.fila.length) {
@@ -289,17 +327,44 @@
         if (it.t === 'os') await rest('POST', 'registros?on_conflict=os', { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
         else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
         else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' });
-        S.fila.shift(); gravar(K_FILA, S.fila);
+        S.fila.shift(); gravarFila();
       }
       S.online = true;
     } catch (e) {
       S.online = !(e instanceof TypeError); // TypeError = sem rede
-      if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { // dado recusado: guarda à parte, não trava a fila
-        var rec = ler('nave-nuvem-recusados', []); rec.push({ item: S.fila.shift(), erro: String(e.message).slice(0, 300) });
-        gravar('nave-nuvem-recusados', rec); gravar(K_FILA, S.fila);
+      if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
+        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300);
+        S.recusados.push({ item: it0, erro: erro, quando: Date.now() }); gravarRecusados(); gravarFila();
+        if (it0 && it0.t !== 'evento') S.fila.push({ t: 'evento', k: 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
+        gravarFila(); setTimeout(enviar, 1000);
       }
     } finally { S.enviando = false; avisar(); }
   }
+
+  /* ---------- Vendas recusadas pelo banco: a funcionária vê e pode tentar de novo ---------- */
+  function reenviarRecusados() {
+    var R = S.recusados; S.recusados = []; gravarRecusados();
+    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
+    gravarFila(); avisar(); enviar();
+  }
+  function painelRecusados() {
+    var v = document.getElementById('nave-recusados'); if (v) v.remove();
+    var d = document.createElement('div'); d.id = 'nave-recusados';
+    var lin = S.recusados.map(function (x) { var it = x.item || {}; return '<li><b>' + (it.t === 'os' ? 'OS ' + esc(it.k) : it.t === 'estado' ? 'Dados da loja (' + esc(it.k) + ')' : 'Registro ' + esc(it.k)) + '</b><small>' +
+      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + esc(String(x.erro || '').slice(0, 160)) + '</small></li>'; }).join('');
+    d.innerHTML = '<style>#nave-recusados{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:Inter,-apple-system,sans-serif}' +
+      '#nave-recusados .cx{width:min(420px,92vw);max-height:80vh;overflow:auto;background:#141c2e;color:#eaf2ff;border:1px solid #ff5a6e;border-radius:18px;padding:20px}' +
+      '#nave-recusados h2{margin:0 0 6px;font-size:18px;color:#ff8a98}#nave-recusados p{margin:0 0 12px;font-size:13px;opacity:.85}#nave-recusados ul{margin:0 0 14px;padding:0;list-style:none}' +
+      '#nave-recusados li{padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}#nave-recusados li small{display:block;opacity:.7;font-size:12px;margin-top:2px;word-break:break-word}' +
+      '#nave-recusados button{width:100%;padding:13px;border:0;border-radius:12px;font-weight:700;font-size:15px;margin-top:8px}#nave-recusados .a{background:#2b8cff;color:#fff}#nave-recusados .b{background:rgba(255,255,255,.1);color:#fff}</style>' +
+      '<div class="cx"><h2>⚠ ' + S.recusados.length + (S.recusados.length === 1 ? ' registro não foi salvo' : ' registros não foram salvos') + ' no banco</h2>' +
+      '<p>Eles continuam guardados neste aparelho e a gerência já foi avisada. Toque em “Tentar de novo”; se continuar aqui, não apague o app e chame a gerência.</p><ul>' + lin + '</ul>' +
+      '<button class="a" type="button">Tentar de novo</button><button class="b" type="button">Fechar</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('.a').onclick = function () { reenviarRecusados(); d.remove(); };
+    d.querySelector('.b').onclick = function () { d.remove(); };
+  }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- Receber mudanças dos outros aparelhos ---------- */
   async function puxar(tabela, chaveCol) {
@@ -316,6 +381,7 @@
   }
   async function sincronizar() {
     if (!S.sessao) return;
+    if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
     try { await enviar(); var n = await puxar('registros', 'os'); await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
@@ -374,11 +440,15 @@
     var s = document.createElement('div'); s.id = 'nave-nuvem-selo';
     s.style.cssText = 'position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:9999;padding:4px 10px;border-radius:999px;font:600 11px Inter,sans-serif;pointer-events:none;backdrop-filter:blur(8px)';
     document.body.appendChild(s);
+    s.onclick = function () { if (S.recusados.length) painelRecusados(); };
     S.ouvintes.push(function (st) {
-      var ok = st.online && !st.pendentes;
-      s.textContent = !st.logado ? '' : ok ? '☁ salvo' : st.online ? '☁ enviando ' + st.pendentes : '⚠ sem internet · ' + st.pendentes + ' na fila';
+      var ok = st.online && !st.pendentes, ruim = st.recusados || st.erroFila;
+      s.textContent = !st.logado ? '' : st.recusados ? '⚠ ' + st.recusados + (st.recusados === 1 ? ' não salva' : ' não salvas') + ' · toque aqui'
+        : st.erroFila ? '⚠ memória cheia: não feche o app' : ok ? '☁ salvo' : st.online ? '☁ enviando ' + st.pendentes : '⚠ sem internet · ' + st.pendentes + ' na fila';
       s.style.display = st.logado ? '' : 'none';
-      s.style.background = ok ? 'rgba(20,90,60,.55)' : st.online ? 'rgba(20,60,120,.6)' : 'rgba(120,60,0,.7)';
+      s.style.pointerEvents = st.recusados ? 'auto' : 'none'; s.style.cursor = st.recusados ? 'pointer' : '';
+      s.style.fontSize = ruim ? '13px' : '11px'; s.style.padding = ruim ? '7px 12px' : '4px 10px';
+      s.style.background = ruim ? 'rgba(200,30,50,.92)' : ok ? 'rgba(20,90,60,.55)' : st.online ? 'rgba(20,60,120,.6)' : 'rgba(120,60,0,.7)';
       s.style.color = '#fff';
     });
   }
@@ -434,7 +504,7 @@
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
 })();
 
 </script>
@@ -1791,13 +1861,16 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   /* ---------- Início (como o Painel do SS): números, o que precisa de você, corrida e os módulos ---------- */
   function tInicio() { $('fxTop').innerHTML = '<span style="color:#8A95AB;font-weight:650">' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }) + '</span>';
     var h0 = new Date();
-    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(h0) }), api('GET', 'nave_config?select=valor&chave=eq.metas').catch(function () { return []; }), api('POST', 'rpc/ges_financeiro', {}).catch(function () { return {}; }), regsNave().catch(function () { return []; }), api('GET', 'ia_perguntas_chefe?select=id,quem,pergunta&resposta=is.null&order=criado_em.desc&limit=20').catch(function () { return []; }), api('POST', 'rpc/caixa_ver', {}).catch(function () { return null; })]).then(function (r) {
+    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(h0) }), api('GET', 'nave_config?select=valor&chave=eq.metas').catch(function () { return []; }), api('POST', 'rpc/ges_financeiro', {}).catch(function () { return {}; }), regsNave().catch(function () { return []; }), api('GET', 'ia_perguntas_chefe?select=id,quem,pergunta&resposta=is.null&order=criado_em.desc&limit=20').catch(function () { return []; }), api('POST', 'rpc/caixa_ver', {}).catch(function () { return null; }), api('GET', 'eventos?select=os,detalhes,quem,em&acao=eq.nuvem_recusado&em=gte.' + encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString()) + '&order=em.desc&limit=20').catch(function () { return []; })]).then(function (r) {
       var CXP = r[5] && r[5].aguardando, PQ = r[4] || [], SP = (r[3] || []).filter(function (x) { return x && x.semPag && !x.perdida && !x.ex; });
       var G = window.GES || {}, h = G.hoje || {}, sd = G.sede || {}, d = r[0] || {}, L = d.ss || [], tot = L.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0), sp = +d.sem_passada || 0, pct = sp ? Math.round((tot / sp - 1) * 100) : null;
       var MT = (r[1] && r[1][0] && r[1][0].valor) || {}, mk = h0.getFullYear() + '-' + pad(h0.getMonth() + 1), kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {};
       var meta = EQ.slice(0, 5).reduce(function (a, e) { return a + +(mm[e[0]] != null ? mm[e[0]] : mm.padrao != null ? mm.padrao : 120000); }, 0), mes = +sd.mes_liq || 0;
       var hj = iso(h0), DP = (r[2] && r[2].despesas) || [], venc = DP.filter(function (x) { return !x.pago && x.vence <= hj; });
-      var AL = []; if (h.atras) AL.push(['os', '🔬', 'OS atrasada no laboratório', h.atras, 'r']); if (venc.length) AL.push(['financeiro', '💰', 'Conta a pagar vencendo/vencida', venc.length, 'r']); if (h.prontas) AL.push(['os', '👓', 'Óculos prontos esperando o cliente', h.prontas, 'y']); if (sd.ss_a_entregar_n) AL.push(['os', '📦', 'OS a entregar (SS Ótica)', sd.ss_a_entregar_n, 'y']); if (SP.length) AL.unshift(['os', '⏳', (SP.length === 1 ? 'Venda parada: cliente ainda não pagou' : 'Vendas paradas: cliente ainda não pagou') + ' (' + SP.map(function (x) { return (x.cli && x.cli.nome || 'sem nome').split(' ')[0]; }).slice(0, 3).join(', ') + ')', SP.length, 'r']); if (CXP) AL.unshift(['caixa', '💵', 'Caixa não bateu: ' + esc(pessoa(CXP.por).nome) + ' espera você liberar', 1, 'r']); if (PQ.length) AL.unshift(['ia', '❓', 'Pergunta da equipe: ' + esc(pessoa(PQ[0].quem).nome) + ' · ' + esc(String(PQ[0].pergunta).slice(0, 90)), PQ.length, 'r']); if (sd.receitas_vencendo) AL.push(['receitas', '📇', 'Receitas vencendo (chamar no WhatsApp)', sd.receitas_vencendo, 'y']);
+      var REC = r[6] || [], FP = (r[3] || []).filter(function (x) { return x && !x.ex && !x.semPag && x.fiscal && ((x.fiscal.pend || []).length || x.fiscal.alerta || x.fiscal.erro); });
+      var AL = []; if (REC.length) AL.push(['mexeu', '⚠️', 'Registro não salvo no banco (iPad recusou): ' + REC.slice(0, 3).map(function (x) { return esc(x.os || (x.detalhes && x.detalhes.chave) || '?'); }).join(', ') + ' · peça para a funcionária tocar no aviso vermelho e em “Tentar de novo”', REC.length, 'r']);
+      if (FP.length) AL.push(['os', '🧾', 'Vendas com item sem código do catálogo (completar o NCM antes da nota): ' + FP.slice(0, 3).map(function (x) { return esc(x.os); }).join(', '), FP.length, 'y']);
+      if (h.atras) AL.push(['os', '🔬', 'OS atrasada no laboratório', h.atras, 'r']); if (venc.length) AL.push(['financeiro', '💰', 'Conta a pagar vencendo/vencida', venc.length, 'r']); if (h.prontas) AL.push(['os', '👓', 'Óculos prontos esperando o cliente', h.prontas, 'y']); if (sd.ss_a_entregar_n) AL.push(['os', '📦', 'OS a entregar (SS Ótica)', sd.ss_a_entregar_n, 'y']); if (SP.length) AL.unshift(['os', '⏳', (SP.length === 1 ? 'Venda parada: cliente ainda não pagou' : 'Vendas paradas: cliente ainda não pagou') + ' (' + SP.map(function (x) { return (x.cli && x.cli.nome || 'sem nome').split(' ')[0]; }).slice(0, 3).join(', ') + ')', SP.length, 'r']); if (CXP) AL.unshift(['caixa', '💵', 'Caixa não bateu: ' + esc(pessoa(CXP.por).nome) + ' espera você liberar', 1, 'r']); if (PQ.length) AL.unshift(['ia', '❓', 'Pergunta da equipe: ' + esc(pessoa(PQ[0].quem).nome) + ' · ' + esc(String(PQ[0].pergunta).slice(0, 90)), PQ.length, 'r']); if (sd.receitas_vencendo) AL.push(['receitas', '📇', 'Receitas vencendo (chamar no WhatsApp)', sd.receitas_vencendo, 'y']);
       var P = {}; L.forEach(function (v) { var p = pessoa(v.func); P[p.id] = P[p.id] || { p: p, n: 0, v: 0 }; P[p.id].n++; P[p.id].v += +v.valor || 0; }); var PP = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.v - a.v; }), mx = PP.length ? PP[0].v : 1;
       M('<div class="c w3 k"><small>Vendido hoje</small><b>' + R(tot) + '</b><em class="' + (pct == null ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (pct == null ? L.length + ' vendas' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. ' + SEM[h0.getDay()] + ' passada') + '</em></div>' +
         '<div class="c w3 k"><small>Mês até agora</small><b>' + R(mes) + '</b><em>' + h0.toLocaleDateString('pt-BR', { month: 'long' }) + '</em></div>' +
