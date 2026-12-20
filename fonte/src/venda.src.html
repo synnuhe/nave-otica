@@ -40,6 +40,7 @@ button{cursor:pointer}
 #entrada .emsg.err{color:#FF8A9E}
 #sairBt{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:30;display:flex;align-items:center;gap:7px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid rgba(120,170,255,.3);background:rgba(4,9,22,.85);color:var(--ink,#EAF1FF);font:700 13px Inter,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer}
 #sairBt[hidden]{display:none}
+.dn.ouro .dav{background:linear-gradient(135deg,#F5D76E,#C9A227 55%,#9C7A12)!important;color:#3B2A00!important;border-color:#E8C55A!important;font-size:12px}
 #sairBt .av.ouro,.memg .av{background:linear-gradient(135deg,#F5D76E,#C9A227 55%,#9C7A12)!important;color:#3B2A00!important;border:0!important;font-weight:900}
 .mmi.gold{border-color:rgba(245,215,110,.55);background:linear-gradient(135deg,rgba(245,215,110,.14),rgba(201,162,39,.05))}.mmi.gold b{color:#F5D76E}.mmi[hidden]{display:none}
 .gsep{text-align:center;font:800 11px Inter,sans-serif;letter-spacing:.16em;color:#C9A227;margin:16px 0 8px}
@@ -1379,8 +1380,8 @@ function renderFila(){setTimeout(()=>{try{filaExtras();}catch(_){}},0);
       <button class="stp" type="button" data-stp="${id}" aria-label="Mudar situação de ${e[1]}: ${ST[st][0]}"><i></i>${ST[st][0]}</button></div>`;}).join('');
   /* 20/12/2026: com o PIN do Synnuhê (SY) ou da Rubia (RU), aparece embaixo, em dourado, para lançar venda no mesmo fluxo (não entra na vez) */
   if(S.sess&&ehGer(S.sess[0])){const g=S.sess,Cg=clientesDe(g[0]);
-    $('fila').insertAdjacentHTML('beforeend',`<p class="gsep">GERÊNCIA</p><button class="memg" type="button" id="gerVenda"><span class="av">${GER[g[0]][3]}</span><span class="tx"><b>${esc(g[1].replace(/ \(.*\)/,''))}</b><small>${Cg.length?(Cg.length===1?(Cg[0].cli||'Cliente sem nome')+' · '+(Cg[0].fase||'em atendimento'):Cg.length+' clientes em atendimento'):'Toque para lançar uma venda'}</small></span><span class="st">+ Venda</span></button>`);
-    $('gerVenda').onclick=()=>tocaPessoa2(g[0]);}
+    $('fila').insertAdjacentHTML('beforeend',`<p class="gsep">GERÊNCIA</p><button class="memg" type="button" id="filaGerVenda"><span class="av">${GER[g[0]][3]}</span><span class="tx"><b>${g[1].replace(/ \(.*\)/,'')}</b><small>${Cg.length?(Cg.length===1?(Cg[0].cli||'Cliente sem nome')+' · '+(Cg[0].fase||'em atendimento'):Cg.length+' clientes em atendimento'):'Toque para lançar uma venda'}</small></span><span class="st">+ Venda</span></button>`);
+    $('filaGerVenda').onclick=()=>tocaPessoa2(g[0]);}
   $('fila').querySelectorAll('[data-mem]').forEach(b=>b.onclick=()=>tocaPessoa(b.dataset.mem));
   $('fila').querySelectorAll('[data-stp]').forEach(b=>b.onclick=()=>{const id=b.dataset.stp,st=situacao(id);
     const novo=st==='livre'?'pausa':st==='pausa'?'livre':st==='ocupada'?'mais':'ocupada';
@@ -3360,7 +3361,9 @@ function renderOS(){
   /* filtro por funcionária: uma linha de avatares; toque para ver só as OS dela, toque de novo para ver todas */
   const conta=id=>S.regs.filter(r=>(!id||r.dona===id)&&r.etapa<4&&busca(r)).length;
   $('donas').innerHTML=`<button class="dn todas${!S.osDona?' on':''}" type="button" data-dn=""><span class="dav">✦${conta(null)?`<b>${conta(null)}</b>`:''}</span><span class="dnm">Todas</span></button>`+
-    EQUIPE.map(e=>{const n=conta(e[0]);return `<button class="dn${S.osDona===e[0]?' on':''}${n?'':' vz'}" type="button" data-dn="${e[0]}" aria-pressed="${S.osDona===e[0]}"><span class="dav">${e[1][0]}${n?`<b>${n}</b>`:''}</span><span class="dnm">${e[1]}</span></button>`}).join('');
+    EQUIPE.map(e=>{const n=conta(e[0]);return `<button class="dn${S.osDona===e[0]?' on':''}${n?'':' vz'}" type="button" data-dn="${e[0]}" aria-pressed="${S.osDona===e[0]}"><span class="dav">${e[1][0]}${n?`<b>${n}</b>`:''}</span><span class="dnm">${e[1]}</span></button>`}).join('')+
+    /* 20/12/2026: OS vendidas pelo Synnuhê ou pela Rubia aparecem para todas (dourado, só quando existem) */
+    Object.values(GER).filter(g=>S.regs.some(r=>r.dona===g[0])).map(g=>{const n=conta(g[0]);return `<button class="dn ouro${S.osDona===g[0]?' on':''}${n?'':' vz'}" type="button" data-dn="${g[0]}" aria-pressed="${S.osDona===g[0]}"><span class="dav">${g[3]}${n?`<b>${n}</b>`:''}</span><span class="dnm">${g[1].replace(/ \(.*\)/,'')}</span></button>`}).join('');
   $('donas').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const id=b.dataset.dn||null;S.osDona=S.osDona===id?null:id;renderOS();});
   const P=pendencias(base);
   const abas=[...ETAPAS.map((e,i)=>({i,t:e,c:base.filter(r=>r.etapa===i).length,cor:ETCOR[i],pulsa:(i===0&&P.enviar)||(i===2&&P.arrumar)})),
