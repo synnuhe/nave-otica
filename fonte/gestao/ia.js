@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var EQ = [['juliana', 'Juliana'], ['glaucia', 'Gláucia'], ['sandi', 'Sandy'], ['nicole', 'Nycole'], ['gabriele', 'Gabriele']];
-  var NOME = { pai: 'Synnuhê', mae: 'Rúbia' }; EQ.forEach(function (e) { NOME[e[0]] = e[1]; });
+  var NOME = { pai: 'Synnuhê', mae: 'Rubia' }; EQ.forEach(function (e) { NOME[e[0]] = e[1]; });
   var S = { aberto: false, quem: null, dia: null, aba: 'conv', conv: null, resumo: {}, ori: null, mem: null, perg: null, man: null, carregando: false, erro: '', rascunho: null, editMan: null };
   var api = function (m, c, b, x) { return window.NaveNuvem.api(m, c, b, x); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };

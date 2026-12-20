@@ -85,7 +85,7 @@ sc = troca(sc, "    return Object.assign({}, C, { roomPolys,", """    const vist
     const tg = (on) => 'min-height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; ' + (on ? 'border: 1px solid rgba(37,99,235,.35); background: #FFFFFF; color: #0E1628; box-shadow: 0 2px 8px rgba(37,99,235,.14)' : 'border: 1px solid rgba(14,22,40,.08); background: rgba(255,255,255,.55); color: #4A5670');
     return Object.assign({}, C, { vistaPredio: vista === 'predio', vistaPlanta: vista === 'planta', vistaMapa: vista === 'mapa', verPredio: verV('predio'), verPlanta: verV('planta'), verMapa: verV('mapa'), tgP: tg(vista === 'predio'), tgL: tg(vista === 'planta'), tgM: tg(vista === 'mapa'), dsM: 'width: 100%;' + (vista === 'mapa' ? '' : ' display: none'), dsL: 'width: 100%;' + (vista === 'planta' ? '' : ' display: none'), dsG: 'width: 100%;' + (vista === 'grafo' ? '' : ' display: none'), verGrafo: verV('grafo'), tgG: tg(vista === 'grafo'), roomPolys,""", onde='Sede vista')
 # prédio noturno (só no tema escuro)
-CLARO = True  # 14/12/2026: Rúbia pediu a Gestão clara, em vidro (como o Painel)
+CLARO = True  # 14/12/2026: Rubia pediu a Gestão clara, em vidro (como o Painel)
 for a2, b2 in ([] if CLARO else [("'#F6F9FA'", "'#13254D'"), ("'#DCE5E8'", "'#0D1B3D'"), ("'#EEF3F4'", "'#1B3263'"), ("'#D9E2E5'", "'#162A55'"), ("'#D5DEE1'", "'#2B4A86'"), ("'#C6D1D5'", "'#2B4A86'"),
                ("'#6FA9A6'", "'#1FB6D9'"), ("'#5C9693'", "'#178CB0'"), ("'#7FB8B3'", "'#F2C230'"), ("'#6AA29D'", "'#C99A1C'"), ("'#4D8582'", "'#0F6E8C'"), ("'#1E3F3C'", "'#0A2A44'"),
                ("'#2F5E5B'", "'#0F2E5C'"), ("'#244B48'", "'#0A2147'"), ("'#C9D1D4'", "'#0E1C3C'"), ("'#B3BCC0'", "'#1C3366'"), ("'#8E989D'", "'#08142E'"),

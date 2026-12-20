@@ -1,5 +1,5 @@
--- 20/12/2026 (Synnuhê): retirada do caixa com categoria, troco que volta e foto do comprovante (depósito para a Rúbia).
--- O caixa desconta só o que foi gasto de verdade (valor − troco). "Deveria ter na gaveta" só para Synnuhê e Rúbia (com PIN).
+-- 20/12/2026 (Synnuhê): retirada do caixa com categoria, troco que volta e foto do comprovante (depósito para a Rubia).
+-- O caixa desconta só o que foi gasto de verdade (valor − troco). "Deveria ter na gaveta" só para Synnuhê e Rubia (com PIN).
 alter table public.caixa_saidas add column if not exists categoria text, add column if not exists volta boolean not null default false,
   add column if not exists troco numeric, add column if not exists troco_em timestamptz, add column if not exists troco_por text,
   add column if not exists comprovante text, add column if not exists comp_em timestamptz, add column if not exists comp_por text;
@@ -16,7 +16,7 @@ declare nome text; m text; begin
   if not public.tem_acesso() then return 'sem_acesso'; end if; if not public._pessoa_pin_ok(p_por,p_pin) then return 'pin'; end if;
   if coalesce(p_valor,0)<=0 or p_valor>100000 then return 'valor'; end if;
   nome := case p_cat when 'motoboy' then 'Motoboy' when 'transportadora' then 'Transportadora' when 'limpeza' then 'Limpeza' when 'correio' then 'Correio'
-    when 'banco' then 'Banco: depósito na conta da Rúbia' when 'escritorio' then 'Material de escritório' when 'outros' then 'Outros' else null end;
+    when 'banco' then 'Banco: depósito na conta da Rubia' when 'escritorio' then 'Material de escritório' when 'outros' then 'Outros' else null end;
   if nome is null then return 'categoria'; end if;
   if p_cat='outros' and length(trim(coalesce(p_detalhe,'')))<3 then return 'detalhe'; end if;
   m := nome || case when length(trim(coalesce(p_detalhe,'')))>0 then ' · '||left(trim(p_detalhe),200) else '' end;

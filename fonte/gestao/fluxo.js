@@ -4,10 +4,10 @@
 (function () {
   'use strict';
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
-  var GER = { pai: ['pai', 'Synnuhê', '#C9A227'], mae: ['mae', 'Rúbia', '#C9A227'] };   /* 19/12/2026: donos em dourado */
+  var GER = { pai: ['pai', 'Synnuhê', '#C9A227'], mae: ['mae', 'Rubia', '#C9A227'] };   /* 19/12/2026: donos em dourado */
   var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'Ordem de serviço', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Todos os clientes', '👥'], ['varejo', 'Varejo', '🛍️'], ['receitas', 'Receitas vencendo', '👓'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦'],
     ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Contas a pagar', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋'], ['escala', 'Escala e almoço', '📅'], ['notas', 'Notas fiscais', '🧾'], ['relatorio', 'Litz Cam', '📹'], ['litzcam', 'Litz Cam', '📹'], ['gfin', 'Gestão financeira', '📈']];
-  /* 14/12/2026: menu nas áreas do SS que a Rúbia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
+  /* 14/12/2026: menu nas áreas do SS que a Rubia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
   var AREAS_G = [['painel', 'Painel', '📊', ['painel']], ['clientes', 'Clientes', '👥', ['clientes', 'varejo', 'receitas', 'atac', 'wa']], ['produtos', 'Produtos', '👓', ['produtos']], ['os', 'Ordem de serviço', '🔬', ['os']],
     ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'litzcam', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['gfin', 'financeiro', 'caixa', 'notas']],
     ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'pin', 'acessos', 'fornecedores', 'triagem']]];
@@ -79,7 +79,7 @@
     ({ notas: tNotas, escala: tEscala, tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem, relatorio: tLitzcam, litzcam: tLitzcam, gfin: function () { tGfin(); } })[tela]();
   }
   function fecha() { if (eqMode()) { abre('notas'); return; } var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; }
-  /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rúbia) ---------- */
+  /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rubia) ---------- */
   var LCSS = '#gsb{box-sizing:border-box;position:fixed;left:0;top:0;bottom:0;width:232px;z-index:950;overflow-y:auto;padding:16px 12px 24px;font:14px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;color:#0E1628;background:rgba(255,255,255,.72);border-right:1px solid rgba(14,22,40,.07);backdrop-filter:saturate(1.6) blur(22px);-webkit-backdrop-filter:saturate(1.6) blur(22px);box-shadow:4px 0 24px rgba(30,50,110,.06)}' +
     '#gsb .lg{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}#gsb .lg img{height:30px}#gsb .lg small{display:block;color:#8A95AB;font-weight:650;font-size:11px}#gsb .lg b{font-size:15px}' +
     '#gsb a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;color:#4A5670;text-decoration:none;font-weight:650;margin:1px 0}#gsb a i{font-style:normal;width:22px;text-align:center;font-size:16px}#gsb a:hover{background:rgba(37,99,235,.06);color:#0E1628}' +
@@ -164,7 +164,7 @@
   var BK = ['azul', 'amarela', 'vermelha', 'verde', 'prata', 'laranja', 'preta', 'marrom', 'rosa'], BCOR = { azul: '#3B82F6', amarela: '#FACC15', vermelha: '#EF4444', verde: '#22C55E', prata: '#CBD5E1', laranja: '#F97316', preta: '#111827', marrom: '#8B5A2B', rosa: '#EC4899' };
   var bola = function (k) { return '<span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:' + BCOR[k] + ';margin-right:8px;vertical-align:-1px"></span>'; };
   var tabAtac = function () { return api('GET', 'nave_config?select=valor&chave=eq.atacado_tabela').then(function (r) { return (r && r[0] && r[0].valor && r[0].valor.precos) || {}; }); };
-  var nGer = function (q) { return q === 'mae' ? 'Rúbia' : q === 'pai' ? 'Synnuhê' : (q || ''); };
+  var nGer = function (q) { return q === 'mae' ? 'Rubia' : q === 'pai' ? 'Synnuhê' : (q || ''); };
   var num = function (n) { return (+n || 0).toLocaleString('pt-BR'); };
   var temDesc = function (c) { return c.precos && Object.keys(c.precos).length; };
   /* lista de clientes de um grupo (todos, varejo, atacado) com busca e "mostrar mais"; tocar no nome abre a ficha */
@@ -368,7 +368,7 @@
     }).catch(falha); }
 
   /* ---------- Gestão de comissões ---------- */
-  /* Caixa do dia: liberar quando não bate, ver quem fechou e as retiradas (regras da Rúbia, 15/12/2026) */
+  /* Caixa do dia: liberar quando não bate, ver quem fechou e as retiradas (regras da Rubia, 15/12/2026) */
   function tCaixa() { $('fxTop').innerHTML = '';
     api('POST', 'rpc/ges_caixa', {}).then(function (D) { if (F.tela !== 'caixa') return; D = D || {}; var A = D.agora || {}, L = D.caixas || [], S2 = D.saidas || [], P = L.filter(function (c) { return c.situacao === 'aguardando'; });
       var q = function (t) { var x = new Date(t); return dia(x) + ' ' + hm(t); }, nm = function (id) { return esc(pessoa(id).nome); };
@@ -590,7 +590,7 @@
     M('<div class="c w8"><h2>WhatsApp da loja</h2><p class="sub">O que esta tela vai mostrar quando o WhatsApp estiver ligado à NAVE.</p>' +
       '<table><tbody>' + [['Conversas abertas agora', 'quem está atendendo cada cliente e há quanto tempo'], ['Sem resposta há mais de 2 h', 'alerta em vermelho, com o nome da atendente'], ['Tempo de resposta', 'média do dia por atendente'], ['Encerradas com motivo', 'comprou, só orçamento, sem resposta do cliente…'],
         ['Volta no mesmo dia', 'vai para quem encerrou; em outro dia entra na fila mostrando o último atendimento'], ['Resumo do dia', 'conversas, vendas que vieram do WhatsApp e pendências']].map(function (x) { return '<tr><td><b>' + x[0] + '</b></td><td style="color:#4A5670">' + x[1] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<div class="c w4"><h2>Para ligar</h2><p class="sub">Depende de uma coisa só.</p><p><span class="pl r">Falta</span> A Rúbia te adiciona como administrador do portfólio de negócios dela no Meta (Gerenciador de Negócios). Depois disso eu ligo o número da loja à NAVE sem tirar o WhatsApp do celular.</p><p style="color:#4A5670;font-size:14px">Enquanto isso, a tela de demonstração está no app das vendas (Mais › WhatsApp).</p></div>');
+      '<div class="c w4"><h2>Para ligar</h2><p class="sub">Depende de uma coisa só.</p><p><span class="pl r">Falta</span> A Rubia te adiciona como administrador do portfólio de negócios dela no Meta (Gerenciador de Negócios). Depois disso eu ligo o número da loja à NAVE sem tirar o WhatsApp do celular.</p><p style="color:#4A5670;font-size:14px">Enquanto isso, a tela de demonstração está no app das vendas (Mais › WhatsApp).</p></div>');
   }
 
   /* ---------- Equipe e metas ---------- */
@@ -639,7 +639,7 @@
         '<label style="display:block;font-weight:700;margin:10px 0 4px">Para todas</label><div style="display:flex;gap:8px"><input id="mtT" inputmode="decimal" value="' + fmN(base) + '" style="' + INP + ';width:160px"><button class="btn" data-mt="">Salvar</button></div>' +
         '<label style="display:block;font-weight:700;margin:16px 0 4px">Diferente para alguém (opcional)</label>' + EQ5.map(function (e) { var v = mm[e[0]]; return '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="width:90px">' + e[1] + '</span><input id="mt_' + e[0] + '" inputmode="decimal" placeholder="igual às outras" value="' + (v != null ? fmN(v) : '') + '" style="' + INP + ';width:160px"><button class="btn" data-mt="' + e[0] + '" style="background:#fff;color:#2563EB;border:1px solid rgba(37,99,235,.3)">Salvar</button></div>'; }).join('') +
         '<p class="sub" style="margin-top:12px">Vale na hora no app das meninas. Para a meta do mês que vem, volte aqui no começo do mês.</p></div>' +
-        '<div class="c w6"><h2>Como está agora</h2><table><tbody>' + EQ5.map(function (e) { var v = mm[e[0]] != null ? mm[e[0]] : base; return '<tr><td>' + e[1] + '</td><td class="n"><b>' + R(v) + '</b></td></tr>'; }).join('') + '</tbody></table><p class="sub" style="margin-top:8px">Equipe: <b>' + R(EQ5.reduce(function (a, e) { return a + +(mm[e[0]] != null ? mm[e[0]] : base); }, 0)) + '</b> no mês.' + (deste.por ? ' Lançada por ' + (deste.por === 'mae' ? 'Rúbia' : 'Synnuhê') + '.' : '') + '</p></div>');
+        '<div class="c w6"><h2>Como está agora</h2><table><tbody>' + EQ5.map(function (e) { var v = mm[e[0]] != null ? mm[e[0]] : base; return '<tr><td>' + e[1] + '</td><td class="n"><b>' + R(v) + '</b></td></tr>'; }).join('') + '</tbody></table><p class="sub" style="margin-top:8px">Equipe: <b>' + R(EQ5.reduce(function (a, e) { return a + +(mm[e[0]] != null ? mm[e[0]] : base); }, 0)) + '</b> no mês.' + (deste.por ? ' Lançada por ' + (deste.por === 'mae' ? 'Rubia' : 'Synnuhê') + '.' : '') + '</p></div>');
       document.querySelectorAll('#fx [data-mt]').forEach(function (b) { b.onclick = function () { var qm = b.dataset.mt || null, inp = $(qm ? 'mt_' + qm : 'mtT'), v = lerN(inp.value); if (v == null || isNaN(v)) { inp.focus(); return; }
         pedePin((qm ? EQ5.find(function (e) { return e[0] === qm; })[1] : 'Todas') + ': ' + R(v, 1) + ' em ' + h.toLocaleDateString('pt-BR', { month: 'long' }) + '.', function (quem, pin, fim) { api('POST', 'rpc/salvar_meta', { p_mes: mk, p_valor: v, p_por: quem, p_pin: pin, p_quem: qm }).then(function (r) { fim(r); if (r === 'ok') tMetas(); }).catch(function () { fim('sem internet'); }); }); }; });
     }).catch(falha);
@@ -648,7 +648,7 @@
   function tPin() { $('fxTop').innerHTML = '';
     var quem = 'pai'; try { quem = sessionStorage.getItem('ges-quem') || 'pai'; } catch (e) {}
     var cp = function (id, t) { return '<label style="display:block;font-weight:700;margin:12px 0 4px">' + t + '</label><input id="' + id + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="' + INP + ';width:140px;letter-spacing:8px;text-align:center">'; };
-    M('<div class="c w6"><h2>Trocar o PIN de ' + (quem === 'mae' ? 'Rúbia' : 'Synnuhê') + '</h2><p class="sub">O PIN novo vale na hora aqui na gestão e no app das vendas, em todos os aparelhos. Evite 1111, 1234 ou datas fáceis.</p>' +
+    M('<div class="c w6"><h2>Trocar o PIN de ' + (quem === 'mae' ? 'Rubia' : 'Synnuhê') + '</h2><p class="sub">O PIN novo vale na hora aqui na gestão e no app das vendas, em todos os aparelhos. Evite 1111, 1234 ou datas fáceis.</p>' +
       cp('pA', 'PIN atual') + cp('pN', 'PIN novo (4 números)') + cp('pC', 'Repita o PIN novo') + '<div style="font-weight:700;min-height:22px;margin-top:10px" id="pMsg"></div><button class="btn" id="pOk">Trocar PIN</button></div>');
     $('pOk').onclick = function () { var a = $('pA').value, n = $('pN').value, c = $('pC').value, msg = function (t, ok) { $('pMsg').style.color = ok ? '#14965B' : '#D93A4A'; $('pMsg').textContent = t; };
       if (!/^\d{4}$/.test(a) || !/^\d{4}$/.test(n)) return msg('Os PINs têm 4 números.'); if (n !== c) return msg('O PIN novo e a repetição não bateram.'); if (n === a) return msg('O novo tem que ser diferente do atual.');
@@ -705,7 +705,7 @@
   }
 
   /* ---------- Gestão financeira (19/12/2026, pedido do Synnuhê): gastos da loja e da casa, totais, gráficos, saúde do dinheiro e sugestão de preço.
-     Tudo em seções que abrem e fecham. Gravar sempre pede o PIN do Synnuhê ou da Rúbia (fica 10 min na memória). ---------- */
+     Tudo em seções que abrem e fecham. Gravar sempre pede o PIN do Synnuhê ou da Rubia (fica 10 min na memória). ---------- */
   var FN = { mes: null, ab: {}, etapa: 0, econ: {}, add: null, D: null, P: null };
   var GRF = { equipe: 'Equipe', pro: 'Pró-labore dos donos', ponto: 'Ponto da loja', serv: 'Serviços', mkt: 'Marketing', compras: 'Compras e manutenção', taxa: 'Taxa de venda', casa: 'Gastos da casa' };
   var SUGF = { equipe: ['Vale-transporte', 'Vale-alimentação', 'Bônus', 'Uniforme'], ponto: ['Luz', 'Água', 'Telefone', 'Internet', 'Gás', 'IPTU', 'Alarme', 'Seguro'], serv: ['Contador', 'Advogado', 'Sistemas', 'João das câmeras', 'Eletricista', 'Conserto de pia', 'Limpeza', 'Motoboy'],
@@ -766,7 +766,7 @@
       '<tr><td><b>Encargos</b><br><small style="color:#8A95AB">FGTS, 13º e férias, automático</small></td><td class="n"><input class="q" data-cfg="encargos" inputmode="decimal" value="' + fmN(C.encargos != null ? C.encargos : 29) + '" style="width:60px;text-align:right"> %</td><td></td><td></td><td></td><td></td><td class="n"><b>' + R(K.encT) + '</b></td></tr></tbody></table></div><p class="sub">Vendas de cada uma vêm do SS no mês; a comissão usa os percentuais da tela Gestão de comissões. Encargos: confirme o percentual com a Eduarda.</p>'; };
     var proTopo = function () { var nomes = ['Até R$ 400 mil', 'De R$ 400 a 500 mil', 'Acima de R$ 500 mil'];
       return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">' + nomes.map(function (n, i) { return '<div style="flex:1 1 160px;padding:10px 12px;border-radius:12px;background:#F4F6FB;' + (i === K.fi ? 'outline:2px solid #2563EB' : '') + '"><small style="color:#5B6478">' + n + '</small><div><input class="q" data-fx="' + i + '" inputmode="decimal" value="' + fmN(K.fx[i]) + '" style="width:64px;text-align:right"> % para cada um</div></div>'; }).join('') + '</div>' +
-        '<p class="sub">Vendas ' + (K.atual ? 'previstas para o mês' : 'do mês') + ': <b>' + R(K.baseP) + '</b> → ' + nomes[K.fi] + ', ' + String(K.fx[K.fi]).replace('.', ',') + '%.</p><table><tbody><tr><td><b>Synnuhê</b></td><td class="n"><b>' + R(K.proUm) + '</b></td></tr><tr><td><b>Rúbia</b></td><td class="n"><b>' + R(K.proUm) + '</b></td></tr></tbody></table>'; };
+        '<p class="sub">Vendas ' + (K.atual ? 'previstas para o mês' : 'do mês') + ': <b>' + R(K.baseP) + '</b> → ' + nomes[K.fi] + ', ' + String(K.fx[K.fi]).replace('.', ',') + '%.</p><table><tbody><tr><td><b>Synnuhê</b></td><td class="n"><b>' + R(K.proUm) + '</b></td></tr><tr><td><b>Rubia</b></td><td class="n"><b>' + R(K.proUm) + '</b></td></tr></tbody></table>'; };
     var pontoTopo = function () { return '<div style="overflow-x:auto"><table><thead><tr><th>Sala</th><th class="n">Aluguel</th><th class="n">Condomínio</th><th class="n">Total</th><th></th></tr></thead><tbody>' +
       K.salas.map(function (s, i) { return '<tr><td><input class="q" data-sala="' + i + '" data-f="nome" value="' + esc(s.nome || 'Sala ' + (i + 1)) + '" style="width:140px"></td><td class="n"><input class="q" data-sala="' + i + '" data-f="aluguel" inputmode="decimal" value="' + fmN(s.aluguel || 0) + '" style="width:100px;text-align:right"></td><td class="n"><input class="q" data-sala="' + i + '" data-f="cond" inputmode="decimal" value="' + fmN(s.cond || 0) + '" style="width:100px;text-align:right"></td><td class="n"><b>' + R((+s.aluguel || 0) + (+s.cond || 0)) + '</b></td><td><button data-salax="' + i + '" style="border:0;background:none;cursor:pointer;color:#B42336;font-size:16px">×</button></td></tr>'; }).join('') +
       '</tbody></table></div><button class="btn" id="gfSala" style="margin:8px 0;background:#fff;color:#2563EB;border:1px dashed #9AA4B8">+ Adicionar sala</button>'; };
@@ -849,7 +849,7 @@
     document.querySelectorAll('#fx [data-tg]').forEach(function (b) { var f = function () { var k = b.dataset.tg; FN.ab[k] = !FN.ab[k]; finTela(); }; b.onclick = f; b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }; });
     if ($('gfAll')) { var todos = ['contas', 'loja', 'casa', 'tot', 'graf', 'saude', 'preco'].every(function (k) { return FN.ab[k]; }); $('gfAll').textContent = todos ? 'Fechar tudo' : 'Abrir tudo'; $('gfAll').onclick = function () { ['contas', 'loja', 'casa', 'tot', 'graf', 'saude', 'preco', 'g_equipe', 'g_pro', 'g_ponto', 'g_serv', 'g_mkt', 'g_compras', 'g_taxa', 'g_casa'].forEach(function (k) { FN.ab[k] = !todos; }); finTela(); }; }
     if ($('gfXls')) $('gfXls').onclick = function () { var L = [['Mês', 'Lado', 'Grupo', 'Gasto', 'Quando', 'Valor', 'Pago', 'Conta']]; K.equipe.forEach(function (e) { L.push([K.M, 'loja', 'Equipe', 'Salário ' + e.nome, 'todo mês', e.sal, '', '']); L.push([K.M, 'loja', 'Equipe', 'Comissão ' + e.nome, 'mês', (e.cv + e.ca).toFixed(2), '', '']); });
-      L.push([K.M, 'loja', 'Equipe', 'Encargos', 'todo mês', K.encT.toFixed(2), '', '']); L.push([K.M, 'loja', 'Pró-labore', 'Synnuhê', 'mês', K.proUm.toFixed(2), '', '']); L.push([K.M, 'loja', 'Pró-labore', 'Rúbia', 'mês', K.proUm.toFixed(2), '', '']);
+      L.push([K.M, 'loja', 'Equipe', 'Encargos', 'todo mês', K.encT.toFixed(2), '', '']); L.push([K.M, 'loja', 'Pró-labore', 'Synnuhê', 'mês', K.proUm.toFixed(2), '', '']); L.push([K.M, 'loja', 'Pró-labore', 'Rubia', 'mês', K.proUm.toFixed(2), '', '']);
       K.salas.forEach(function (s, i) { L.push([K.M, 'loja', 'Ponto da loja', (s.nome || 'Sala ' + (i + 1)) + ' (aluguel + condomínio)', 'todo mês', (+s.aluguel || 0) + (+s.cond || 0), '', '']); }); L.push([K.M, 'loja', 'Taxa de venda', 'Maquininha', '% das vendas', (K.vendas * K.maqPct).toFixed(2), '', '']);
       Object.keys(K.por).forEach(function (k) { K.por[k].forEach(function (g) { var pg = (g.pagos || {})[K.M]; L.push([K.M, g.lado, GRF[k], g.nome, g.tipo === 'so' ? 'só este mês' : g.tipo === 'pct' ? '% das vendas' : 'todo mês', K.valG(g, K.vendas).toFixed(2), pg ? 'sim' : 'não', pg ? pg.conta || '' : '']); }); });
       L.push([K.M, '', 'Imposto', 'Imposto do mês (etapa ' + FN.etapa + '%)', '', K.imp.toFixed(2), '', '']);
@@ -878,7 +878,7 @@
     if ($('gfEt')) $('gfEt').onchange = function () { FN.etapa = +this.value; finTela(); };
   }
 
-  /* ---------- Relatório diário da loja (câmeras), 19/12/2026: só abre com o PIN do Synnuhê ou da Rúbia; o PIN fica só na memória por 10 min ---------- */
+  /* ---------- Relatório diário da loja (câmeras), 19/12/2026: só abre com o PIN do Synnuhê ou da Rubia; o PIN fica só na memória por 10 min ---------- */
   var RELP = null;
   function mdHtml(t) { var L = String(t || '').split(/\r?\n/), h = '', lista = false, tab = false;
     var inl = function (x) { return esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<i>$2</i>'); };
@@ -894,7 +894,7 @@
       else if (x) h += '<p style="margin:6px 0;line-height:1.5">' + inl(x) + '</p>'; });
     fecha(); return h; }
   function tRelatorio(diaSel) { $('fxTop').innerHTML = '';
-    var pede = function () { M('<div class="c w6"><h2>🔒 Relatório diário da loja</h2><p class="sub">O relatório das câmeras só abre com o PIN do Synnuhê ou da Rúbia. As vendedoras não têm acesso.</p><button class="btn" id="rlAbre" style="margin-top:8px">Abrir com meu PIN</button></div>');
+    var pede = function () { M('<div class="c w6"><h2>🔒 Relatório diário da loja</h2><p class="sub">O relatório das câmeras só abre com o PIN do Synnuhê ou da Rubia. As vendedoras não têm acesso.</p><button class="btn" id="rlAbre" style="margin-top:8px">Abrir com meu PIN</button></div>');
       $('rlAbre').onclick = function () { pedePin('Para ver o relatório das câmeras.', function (q, p, fim) { carrega(q, p, diaSel, fim); }); }; };
     var carrega = function (q, p, dia, fim) { api('POST', 'rpc/ges_relatorio_loja', { p_por: q, p_pin: p, p_dia: dia || null }).then(function (D) { D = D || {};
         if (D.erro === 'pin') { RELP = null; if (fim) fim('pin'); else pede(); return; } if (D.erro) { if (fim) fim(D.erro); return; }
@@ -908,7 +908,7 @@
 
   /* ---------- Litz Cam: relatórios das câmeras em PDF, num calendário (pedido do Synnuhê, 20/12/2026) ----------
      Diário fica no dia a que se refere (não no dia em que chegou); domingo guarda o semanal; dia 1º do mês guarda o mensal.
-     Só abre com o PIN do Synnuhê ou da Rúbia. Os PDFs chegam sozinhos do PC (telegram_litz.py → função litzcam-upload) ou pelo botão Anexar. */
+     Só abre com o PIN do Synnuhê ou da Rubia. Os PDFs chegam sozinhos do PC (telegram_litz.py → função litzcam-upload) ou pelo botão Anexar. */
   var LZ = { mes: null, sel: null, aba: null, arq: null, D: null, url: null };
   var MESL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   var LZCSS = '#fx .lzc{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}#fx .lzc .h{font:800 11px Inter,system-ui,sans-serif;color:#8A95AB;text-align:center;text-transform:uppercase;letter-spacing:.06em;padding:2px 0}' +
@@ -1000,7 +1000,7 @@
       try { var q = sessionStorage.getItem('ges-quem') || '', k = JSON.parse(localStorage.getItem('ges-chave') || 'null'); if (k && k.c && k.q === q) { RELP = { q: q, p: 'chave:' + k.c, t: Date.now(), chave: true }; return RELP; } } catch (e) {}
       return null; };
     var ok = function () { return !!cred(); };
-    var pede = function (depois) { M('<div class="c w6"><h2>🔒 Litz Cam</h2><p class="sub">Os relatórios das câmeras só abrem com o PIN do Synnuhê ou da Rúbia. As vendedoras não têm acesso.</p><button class="btn" id="lzAbre" style="margin-top:8px">Abrir com meu PIN</button></div>');
+    var pede = function (depois) { M('<div class="c w6"><h2>🔒 Litz Cam</h2><p class="sub">Os relatórios das câmeras só abrem com o PIN do Synnuhê ou da Rubia. As vendedoras não têm acesso.</p><button class="btn" id="lzAbre" style="margin-top:8px">Abrir com meu PIN</button></div>');
       $('lzAbre').onclick = function () { pedePin('Para abrir os relatórios das câmeras.', function (q, p, fim) { carrega(q, p, fim, depois); }); }; };
     var carrega = function (q, p, fim, depois) { api('POST', 'rpc/ges_litzcam_mes', { p_por: q, p_pin: p, p_mes: lzIso(LZ.mes) }).then(function (D) { D = D || {};
         if (D.erro === 'pin') { if (RELP && RELP.chave) try { localStorage.removeItem('ges-chave'); } catch (e) {} RELP = null; if (fim) fim('pin'); else pede(depois); return; } if (D.erro) { if (fim) fim(D.erro); else falha(); return; }
@@ -1086,14 +1086,14 @@
     Promise.all([api('GET', 'pessoas_pin?select=id,atualizado_em'), api('POST', 'rpc/ges_atividade', { p_de: iso(new Date(+h - 29 * 864e5)), p_ate: iso(h) })]).then(function (r) {
       var PP = {}; (r[0] || []).forEach(function (x) { PP[x.id] = x; }); var A = r[1] || [], ult = {}, hoje = {};
       A.forEach(function (x) { var id = pessoa(x[1]).id; if (!ult[id] || +x[0] > ult[id]) ult[id] = +x[0]; if (+x[0] >= +h) hoje[id] = (hoje[id] || 0) + 1; });
-      var P = [['pai', 'Synnuhê', 'Gerência · dono'], ['mae', 'Rúbia', 'Gerência · financeiro']].concat(EQ.map(function (e) { return [e[0], e[1], 'Consultora de vendas']; }));
+      var P = [['pai', 'Synnuhê', 'Gerência · dono'], ['mae', 'Rubia', 'Gerência · financeiro']].concat(EQ.map(function (e) { return [e[0], e[1], 'Consultora de vendas']; }));
       var qd = function (t) { if (!t) return '—'; var d = new Date(t); return (+d >= +h ? 'hoje ' : dia(d) + ' ') + hm(t); };
       var PER = [['Vender, orçamento, fila da vez', 1, 1], ['Abrir e acompanhar OS', 1, 1], ['Dar desconto acima do normal', 0, 1], ['Cancelar venda', 0, 1], ['Ver a gestão (painel, relatórios, financeiro)', 0, 1], ['Mudar metas, atacado, comissões', 0, 1], ['Trocar o próprio PIN', 1, 1]];
       M('<div class="c w8"><h2>Pessoas</h2><p class="sub">Cada uma entra com o próprio PIN. Tudo o que fazem fica registrado em <a href="#fx-mexeu">Quem mexeu</a>.</p><div style="overflow-x:auto"><table><thead><tr><th>Pessoa</th><th class="hide-m">Papel</th><th>PIN</th><th>Último uso</th><th style="text-align:right">Ações hoje</th></tr></thead><tbody>' +
         P.map(function (x) { var p = PP[x[0]]; return '<tr><td>' + avatar(pessoa(x[0])) + '<b>' + esc(x[1]) + '</b></td><td class="hide-m">' + x[2] + '</td><td>' + (p ? '<span class="pl g">ativo</span><br><small style="color:#8A95AB">trocado ' + (p.atualizado_em ? dBR(p.atualizado_em) : '—') + '</small>' : '<span class="pl x">sem PIN</span>') + '</td><td>' + qd(ult[x[0]]) + '</td><td class="n">' + (hoje[x[0]] || 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         '<p class="sub" style="margin-top:10px">Pessoa nova sem PIN (como a Simone): o PIN é criado no app das vendas, em Mais › Gerência, com o seu PIN. Cada uma troca o próprio PIN em Mais › Trocar meu PIN.</p></div>' +
         '<div class="c w4"><h2>Quem pode o quê</h2><table><thead><tr><th></th><th style="text-align:center">Meninas</th><th style="text-align:center">Gerência</th></tr></thead><tbody>' + PER.map(function (x) { var ic = function (v) { return v ? '<span style="color:#14965B;font-weight:800">✓</span>' : '<span style="color:#B0B8C8">—</span>'; }; return '<tr><td>' + x[0] + '</td><td style="text-align:center">' + ic(x[1]) + '</td><td style="text-align:center">' + ic(x[2]) + '</td></tr>'; }).join('') + '</tbody></table>' +
-        '<p class="sub" style="margin-top:10px">A gestão só abre com o PIN do Synnuhê ou da Rúbia.</p><a class="btn" href="#fx-pin" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:6px">🔑 Trocar meu PIN</a></div>');
+        '<p class="sub" style="margin-top:10px">A gestão só abre com o PIN do Synnuhê ou da Rubia.</p><a class="btn" href="#fx-pin" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:6px">🔑 Trocar meu PIN</a></div>');
     }).catch(falha);
   }
 
@@ -1209,9 +1209,9 @@
     }).catch(falha);
   }
 
-  /* ---------- Tarefas da equipe (15/12/2026): a Rúbia/Synnuhê manda a mensagem do dia para uma vendedora ou para todas.
+  /* ---------- Tarefas da equipe (15/12/2026): a Rubia/Synnuhê manda a mensagem do dia para uma vendedora ou para todas.
      Aparece no app delas em "Minhas tarefas", piscando na tela de início, até ela marcar como feita. ---------- */
-  /* ---------- Escala 5x2 (16/12/2026): a Rúbia define as folgas do mês (domingo todas folgam + 1 dia por semana de revezamento)
+  /* ---------- Escala 5x2 (16/12/2026): a Rubia define as folgas do mês (domingo todas folgam + 1 dia por semana de revezamento)
      e a ordem do almoço por dia da semana. Trocas de folga pedidas no app chegam aqui para aprovar; trocas de almoço ficam registradas. ---------- */
   /* 19/12/2026: NOTAS FISCAIS. A emissão é feita pela função do servidor "nfe" (Focus NFe). Aqui a gerência vê cada venda da NAVE,
      a prévia da nota (o que vai sair e o que falta corrigir) e as notas já emitidas. A emissão fica desligada até a Focus e a contadora liberarem. */
@@ -1310,7 +1310,7 @@
         comPin((ok ? 'Aprovar' : 'Recusar') + ' a troca de folga.', function (q, pin, fimP) { api('POST', 'rpc/escala_decidir', { p_id: +a[0], p_ok: ok, p_resposta: resp, p_por: q, p_pin: pin }).then(function (r) { fimP(r === 'já decidido' ? 'ok' : r); if (r === 'ok' || r === 'já decidido') { F.edr = null; tEscala(); } }).catch(function () { fimP('sem internet'); }); }); }; });
     }).catch(falha); }
   function tTarefas() { $('fxTop').innerHTML = '';
-    var quem = 'mae'; try { quem = sessionStorage.getItem('ges-quem') || 'mae'; } catch (e) {} var de = quem === 'pai' ? 'Synnuhê' : 'Rúbia';
+    var quem = 'mae'; try { quem = sessionStorage.getItem('ges-quem') || 'mae'; } catch (e) {} var de = quem === 'pai' ? 'Synnuhê' : 'Rubia';
     F.tp = F.tp || {};
     var hoje = new Date(); hoje.setHours(0, 0, 0, 0); var d7 = new Date(+hoje - 6 * 864e5);
     api('GET', 'ia_lembretes?select=id,quem,texto,feito,feito_em,criado_em&texto=like.Recado%20da%20chefia*&criado_em=gte.' + encodeURIComponent(d7.toISOString()) + '&order=criado_em.desc&limit=300').then(function (L) { L = L || [];

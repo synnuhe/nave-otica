@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-20 13:48';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-20 13:52';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1237,7 +1237,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     <button class="mmi" type="button" role="menuitem" data-mm="escala"><span class="ti">📅</span><span><b>Escala e almoço</b></span></button>
     <button class="mmi" type="button" role="menuitem" data-mm="reservas"><span class="ti">🧺</span><span><b>Reservas de óculos</b></span></button>
     <button class="mmi" type="button" role="menuitem" data-mm="pin"><span class="ti">🔑</span><span><b>Trocar meu PIN</b><small>PIN atual → novo → confirmar</small></span></button>
-    <button class="mmi gold" id="mmGer" type="button" role="menuitem" data-mm="mais" hidden><span class="ti">👑</span><span><b>Gestão</b><small>só com o PIN do Synnuhê ou da Rúbia</small></span></button>
+    <button class="mmi gold" id="mmGer" type="button" role="menuitem" data-mm="mais" hidden><span class="ti">👑</span><span><b>Gestão</b><small>só com o PIN do Synnuhê ou da Rubia</small></span></button>
   </div>
 </div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shTit">
@@ -1612,7 +1612,7 @@ function tokens(q){return norm(q).split(/\s+/).filter(Boolean).map(t=>{if(ALIAS[
 /* ---------- estado ---------- */
 const EQUIPE=[['juliana','Juliana','','JU'],['glaucia','Gláucia','','GL'],['sandi','Sandy','','SA'],['nicole','Nycole','','NI'],['gabriele','Gabriele','','GA']];
 /* Gerência: [id, nome, PIN, prefixo da OS]. Venda feita só pela gerência = OSSY0001 / OSRU0001, sem comissão. */
-const GER={pai:['pai','Synnuhê (Pai)','','SY'],mae:['mae','Rúbia (Mãe)','','RU']};
+const GER={pai:['pai','Synnuhê (Pai)','','SY'],mae:['mae','Rubia (Mãe)','','RU']};
 /* PINs: o número não fica no código. O banco guarda só um "resumo" (hash com sal) e o aparelho guarda uma cópia para funcionar sem internet. */
 function sha256(m){const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
   const b=Array.from(new TextEncoder().encode(m)),l=b.length*8;b.push(0x80);while(b.length%64!==56)b.push(0);for(let i=7;i>=0;i--)b.push(i>3?0:(l>>>(i*8))&255);
@@ -1688,7 +1688,7 @@ function renderFila(){setTimeout(()=>{try{filaExtras();}catch(_){}},0);
     return `<div class="mem st-${st}${nv?' nv':''}" style="--sc:${ST[st][1]}">
       <button class="mem-main" type="button" data-mem="${id}"><div class="av">${e[1][0]}${C.length>1?`<sup>${C.length}</sup>`:''}</div><div><b>${e[1]}</b><small>${sub}</small></div></button>
       <button class="stp" type="button" data-stp="${id}" aria-label="Mudar situação de ${e[1]}: ${ST[st][0]}"><i></i>${ST[st][0]}</button></div>`;}).join('');
-  /* 20/12/2026: com o PIN do Synnuhê (SY) ou da Rúbia (RU), aparece embaixo, em dourado, para lançar venda no mesmo fluxo (não entra na vez) */
+  /* 20/12/2026: com o PIN do Synnuhê (SY) ou da Rubia (RU), aparece embaixo, em dourado, para lançar venda no mesmo fluxo (não entra na vez) */
   if(S.sess&&ehGer(S.sess[0])){const g=S.sess,Cg=clientesDe(g[0]);
     $('fila').insertAdjacentHTML('beforeend',`<p class="gsep">GERÊNCIA</p><button class="memg" type="button" id="gerVenda"><span class="av">${GER[g[0]][3]}</span><span class="tx"><b>${esc(g[1].replace(/ \(.*\)/,''))}</b><small>${Cg.length?(Cg.length===1?(Cg[0].cli||'Cliente sem nome')+' · '+(Cg[0].fase||'em atendimento'):Cg.length+' clientes em atendimento'):'Toque para lançar uma venda'}</small></span><span class="st">+ Venda</span></button>`);
     $('gerVenda').onclick=()=>tocaPessoa2(g[0]);}
@@ -1710,7 +1710,7 @@ function folha(tit,msg,itens){$('shAv').hidden=true;$('shDots').hidden=true;$('s
 S.sess=null;
 const TODOS=()=>EQUIPE.concat(Object.values(GER));
 function sessUI(){const e=S.sess;$('sairBt').hidden=!e;$('pinSec').hidden=!e;if(typeof iaUI==='function'){if(!e)$('iaBox').hidden=true;iaUI();if(e&&!IA.cfg)iaCarregaCfg();}if(e){const g=ehGer(e[0]);$('sairAv').textContent=g?GER[e[0]][3]:e[1][0];$('sairAv').classList.toggle('ouro',g);$('sairNome').textContent=e[1].replace(/ \(.*\)/,'');}
-  /* 20/12/2026: Gestão só aparece no menu com o PIN do Synnuhê ou da Rúbia */
+  /* 20/12/2026: Gestão só aparece no menu com o PIN do Synnuhê ou da Rubia */
   if($('mmGer'))$('mmGer').hidden=!(e&&ehGer(e[0]));if(!(e&&ehGer(e[0])))S.gpin=null;}
 function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('enPin').hidden=true;$('enBt').hidden=false;$('enSub').textContent='Toque para entrar com o seu PIN';
   $('enMsg').textContent='';$('enMsg').className='emsg';$('entrada').hidden=false;sessUI();}
@@ -1719,7 +1719,7 @@ function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('e
 const SESS_K='nave-sess';
 window.naveOcupado=()=>!!(S.tela==='venda'||S.tela==='osd'||S.tela==='orc'||($('sheet')&&!$('sheet').hidden));
 function iniciaSess(e){try{localStorage.setItem(SESS_K,e[0]);}catch(_){}S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();if(typeof resCarrega==='function')resCarrega();},400);}
-/* ---------- Minhas tarefas (15/12/2026, pedido do Synnuhê): mensagens do dia que a chefia (Rúbia/Synnuhê) manda pela Gestão
+/* ---------- Minhas tarefas (15/12/2026, pedido do Synnuhê): mensagens do dia que a chefia (Rubia/Synnuhê) manda pela Gestão
    ou pela IA dela. Ficam na tela de início, piscando enquanto houver mensagem nova. Sem mensagem: "Nenhuma mensagem da chefa hoje". */
 let TAREFAS=[];
 const tarHoje=()=>{const d=new Date();d.setHours(0,0,0,0);return d.toISOString();};
@@ -1746,7 +1746,7 @@ $('mmenu').addEventListener('click',e=>{if(e.target===$('mmenu')){$('mmenu').hid
   else if(k==='mais'&&S.sess&&ehGer(S.sess[0]))vaiMais('ger');});
 function maisBadge(){const b=document.querySelector('.tabbar [data-tab="mais"]');if(!b)return;let bd=b.querySelector('.badge');if(!bd){bd=document.createElement('span');bd.className='badge';b.appendChild(bd);}
   const n=(TAREFAS||[]).filter(x=>!x.feito).length;bd.textContent=n;bd.hidden=!n;}
-/* ---------- Escala 5x2: folgas e ordem do almoço (16/12/2026). A Rúbia monta na Gestão; aqui cada uma vê o dia,
+/* ---------- Escala 5x2: folgas e ordem do almoço (16/12/2026). A Rubia monta na Gestão; aqui cada uma vê o dia,
    pede troca de folga (a colega confirma com o PIN e a gerência aprova na Gestão) e troca o almoço do dia com uma colega
    (a colega confirma com o PIN; fica registrado). ---------- */
 const ESC={};const isoD=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
@@ -3068,7 +3068,7 @@ async function iaFerramentaFaz(nome,x){const q=iaQuem();
     case 'virar_orcamento_e_desistir':if(!temVenda())return {erro:'não tem venda aberta agora'};iaMin();vendaVirarOrc();return {ok:true,aguardando:'confirmação dela na tela'};
     case 'desistir_da_venda':if(!temVenda())return {erro:'não tem venda aberta agora'};iaMin();confirmaDesistir();return {ok:true,aguardando:'confirmação dela na tela'};
     case 'criar_lembrete':{const l={quem:q,texto:String(x.texto||'').slice(0,500),quando:x.quando||null,os:x.os||null};await iaApi('POST','ia_lembretes',l,{Prefer:'return=minimal'});iaPasta();return {ok:true,na_pasta_de:iaNomePessoa()};}
-    case 'pergunta_para_chefe':await iaApi('POST','ia_perguntas_chefe',{quem:q,pergunta:String(x.pergunta||'').slice(0,1000),contexto:String(x.contexto||'').slice(0,1000)},{Prefer:'return=minimal'});return {ok:true,enviada:'para o Synnuhê e a Rúbia; a resposta aparece no aparelho dela'};
+    case 'pergunta_para_chefe':await iaApi('POST','ia_perguntas_chefe',{quem:q,pergunta:String(x.pergunta||'').slice(0,1000),contexto:String(x.contexto||'').slice(0,1000)},{Prefer:'return=minimal'});return {ok:true,enviada:'para o Synnuhê e a Rubia; a resposta aparece no aparelho dela'};
     case 'consultar_cliente_atacado':{const L=await ssRpc('atac_busca',{q:String(x.texto||'').trim()});if(L==null)return {erro:'sem internet: não dá para confirmar desconto agora'};
       IA.atac=IA.atac||{};L.forEach(c=>IA.atac[c.chave]=c);if(!L.length)return {resultado:'nenhum cliente de atacado com esse nome; peça o CNPJ ou outro nome'};
       return {encontrados:L.length,clientes:L.slice(0,5).map(c=>({chave:c.chave,nome:c.fantasia||c.nome,razao_social:c.nome,doc:c.doc||'',boleto:c.boleto?'permitido':'não permitido',
@@ -3082,7 +3082,7 @@ async function iaFerramentaFaz(nome,x){const q=iaQuem();
           .then(r=>{if(r==='ok'){c.precos=pr;c.boleto=bol;$('iaBox').hidden=false;iaBolha('ai',iaFmt(`Salvo no sistema ✓ ${nm}: ${mud.join(', ')}. A equipe já vê.`));iaRegistra('acao',`desconto salvo: ${nm} · ${mud.join(', ')}`,'acao','acao');}return r;}));
       return {ok:true,ainda_nao_salvo:true,aguardando:'a chefia digitar o PIN na tela; só depois disso vale',mudanca:mud};}
     case 'mandar_recado':{if(!ehGer(q))return {erro:'só a gerência manda recado'};const para=(x.para||[]).includes('todas')?EQUIPE.map(e=>e[0]):(x.para||[]).filter(p=>EQUIPE.some(e=>e[0]===p)),t=String(x.texto||'').trim();if(!para.length||!t)return {erro:'diga para quem e o recado'};
-      const de=q==='mae'?'Rúbia':'Synnuhê';await iaApi('POST','ia_lembretes',para.map(p=>({quem:p,texto:`Recado da chefia (${de}): ${t}`.slice(0,500),quando:new Date().toISOString()})),{Prefer:'return=minimal'});return {ok:true,enviado_para:para.map(p=>pessoa(p)[1])};}
+      const de=q==='mae'?'Rubia':'Synnuhê';await iaApi('POST','ia_lembretes',para.map(p=>({quem:p,texto:`Recado da chefia (${de}): ${t}`.slice(0,500),quando:new Date().toISOString()})),{Prefer:'return=minimal'});return {ok:true,enviado_para:para.map(p=>pessoa(p)[1])};}
     case 'responder_pergunta':{if(!ehGer(q))return {erro:'só a gerência responde'};const p=(IA.pend||[]).find(y=>+y.id===+x.id);if(!p)return {erro:'pergunta não encontrada entre as pendentes'};const t=String(x.resposta||'').trim();if(!t)return {erro:'resposta vazia'};
       await iaApi('PATCH','ia_perguntas_chefe?id=eq.'+p.id,{resposta:t.slice(0,2000),respondido_por:q,respondido_em:new Date().toISOString()},{Prefer:'return=minimal'});IA.pend=IA.pend.filter(y=>y!==p);return {ok:true,respondido_para:pessoa(p.quem)[1]};}
     case 'lembrar_sobre_ela':{const r=await iaApi('GET','ia_perfil?select=memoria,nome_ia&quem=eq.'+q);const m=(r&&r[0]&&r[0].memoria)||[];m.push({fato:String(x.fato||'').slice(0,300),em:new Date().toISOString()});
@@ -4038,7 +4038,7 @@ $('osBack').onclick=()=>{show('os');renderOS();};
 function zapMsg(r){const n=(r.cli.nome||'').split(/\s+/)[0];const sd=saldoDe(r);
   return `Olá, ${n}! Aqui é da Litz Armações. Seus óculos (OS ${r.os}) estão prontos para retirada.${sd>0?` Saldo a pagar na retirada: ${brl(sd)}.`:''} Esperamos por você!`;}
 /* Regra do PIN (12/12/2026): olhar é livre; gravar pede o PIN só na hora de salvar, num quadrinho por cima da mesma tela.
-   A ação fica com quem digitou o PIN. Só a gerência (Synnuhê/Rúbia) fica conectada. */
+   A ação fica com quem digitou o PIN. Só a gerência (Synnuhê/Rubia) fica conectada. */
 function opAtual(){const e=S.sess||S.ger;return e?[e[0],e[1].replace(/ \(.*\)/,'')]:null;}
 function porPin(tit,cb){const g=opAtual();if(g){cb(g);return;}
   escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado com o seu nome.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN para salvar',cb));}
@@ -4699,26 +4699,26 @@ function aoVivoBase(){
   ${L.length?`<div class="tl">${L.map(([t,id,txt,cor])=>`<div class="tl-i" style="--tc:${cor||'var(--blue)'}"><time>${hm(t)}</time><i></i><span><b>${(pessoa(id)||['',id])[1]}</b> ${txt}</span></div>`).join('')}</div>`:'<p class="note">Nada registrado hoje ainda. Cada vez que alguém assume um cliente, muda de situação ou conclui uma venda, aparece aqui com o horário.</p>'}`;
 }
 const confirmaZera={ok:false};
-/* ---------- Caixa do dia (regras da Rúbia, 15/12/2026): a última vendedora conta o dinheiro ANTES de ver o valor do sistema e fecha com o PIN dela.
+/* ---------- Caixa do dia (regras da Rubia, 15/12/2026): a última vendedora conta o dinheiro ANTES de ver o valor do sistema e fecha com o PIN dela.
    Não bateu: só fecha quando a gerência libera com o PIN, aqui ou na Gestão. A conta é feita no servidor (caixa_fechar). ---------- */
 const CX={d:null,f:null,esp:0};
 const cxQuando=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const cxNome=id=>id==='pai'?'Synnuhê':id==='mae'?'Rúbia':nomeEq(id);
+const cxNome=id=>id==='pai'?'Synnuhê':id==='mae'?'Rubia':nomeEq(id);
 const cxR=v=>'R$ '+fmtN(v||0);
 const lerD=t=>{t=String(t||'').trim();if(!t)return null;if(/^\d+\.\d{1,2}$/.test(t))t=t.replace('.',',');if(!/^[\d.]+(,\d{1,2})?$/.test(t))return NaN;return Math.round(parseFloat(t.replace(/\./g,'').replace(',','.'))*100)/100;};
 async function cxCarrega(){const b=$('cxBox');$('cxSec').hidden=!S.sess||!window.NaveNuvem;if($('cxSec').hidden)return;
   try{CX.d=await NaveNuvem.api('POST','rpc/caixa_ver',{});cxDesenha();}catch(e){b.innerHTML='<p class="note warn">Sem internet. O caixa só fecha com o aparelho conectado.</p>';}}
 /* 20/12/2026 (Synnuhê): retirada com categoria; quando volta troco, lança na mesma retirada e o caixa desconta só o que foi gasto.
-   Banco = depósito na conta da Rúbia: depois tira foto do comprovante e anexa. O total da gaveta segue escondido das vendedoras (contagem às cegas);
-   o "deveria ter agora" aparece só para o Synnuhê e a Rúbia. */
-const CXCAT=[['motoboy','🛵','Motoboy'],['transportadora','🚚','Transportadora'],['limpeza','🧽','Limpeza'],['correio','📮','Correio'],['banco','🏦','Banco: depositar na conta da Rúbia'],['escritorio','📎','Material de escritório'],['outros','✏️','Outros']];
+   Banco = depósito na conta da Rubia: depois tira foto do comprovante e anexa. O total da gaveta segue escondido das vendedoras (contagem às cegas);
+   o "deveria ter agora" aparece só para o Synnuhê e a Rubia. */
+const CXCAT=[['motoboy','🛵','Motoboy'],['transportadora','🚚','Transportadora'],['limpeza','🧽','Limpeza'],['correio','📮','Correio'],['banco','🏦','Banco: depositar na conta da Rubia'],['escritorio','📎','Material de escritório'],['outros','✏️','Outros']];
 const cxIc=c=>(CXCAT.find(x=>x[0]===c)||[0,'💸'])[1];
 const cxHora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const cxGasto=x=>+x.valor-(+x.troco||0);
 function cxDesenha(){const b=$('cxBox'),d=CX.d||{},u=d.ultimo,a=d.aguardando,sd=d.saidas||[],bp=d.banco_pend||[],ger=!!(S.sess&&ehGer(S.sess[0]));CX.esp=a?a.id:0;
   const topo=u?`<p class="note">Último fechamento: <b>${esc(cxNome(u.por))}</b>, ${cxQuando(u.em)}${u.lib?' · liberado por '+esc(cxNome(u.lib)):''}. Ficou ${cxR(u.fica)} de troco.</p>`:'<p class="note">Ainda não teve nenhum fechamento na NAVE.</p>';
   if(a){b.innerHTML=topo+`<div class="faltabox"><b>⏳ Caixa esperando a chefia liberar</b><div><span>${esc(cxNome(a.por))} contou ${cxQuando(a.em)} · ${a.dif<0?'faltam '+cxR(-a.dif):'sobram '+cxR(a.dif)}</span></div><div><span>Motivo: ${esc(a.motivo||'')}</span></div></div>
-    <div class="chips" style="margin-top:12px"><button class="chip on" type="button" data-cxl="mae">Rúbia libera aqui</button><button class="chip on" type="button" data-cxl="pai">Synnuhê libera aqui</button><button class="chip" type="button" id="cxDeNovo">Contar de novo</button></div>`;
+    <div class="chips" style="margin-top:12px"><button class="chip on" type="button" data-cxl="mae">Rubia libera aqui</button><button class="chip on" type="button" data-cxl="pai">Synnuhê libera aqui</button><button class="chip" type="button" id="cxDeNovo">Contar de novo</button></div>`;
     b.querySelectorAll('[data-cxl]').forEach(x=>x.onclick=()=>{const g=GER[x.dataset.cxl];trocaPinPasso(g,'Liberar o caixa',`${a.dif<0?'Faltam '+cxR(-a.dif):'Sobram '+cxR(a.dif)}. ${cxNome(g[0])}, digite seu PIN para fechar assim mesmo.`,pin=>cxEnvia(()=>NaveNuvem.api('POST','rpc/caixa_liberar',{p_id:a.id,p_ok:true,p_por:g[0],p_pin:pin}),r=>{if(r==='ok'||r==='ja_resolvido'){cxCarrega();return '';}return r;}));});
     $('cxDeNovo').onclick=cxForm;return;}
   const linha=x=>{const esp=x.volta&&x.troco==null,ban=x.cat==='banco';
@@ -4737,10 +4737,10 @@ function cxDesenha(){const b=$('cxBox'),d=CX.d||{},u=d.ultimo,a=d.aguardando,sd=
   b.querySelectorAll('[data-cxc]').forEach(x=>x.onclick=()=>cxComp(+x.dataset.cxc));
   b.querySelectorAll('[data-cxv]').forEach(x=>x.onclick=()=>cxVerComp(+x.dataset.cxv));
   if(ger)cxChef();}
-/* só Synnuhê e Rúbia: quanto deveria ter na gaveta agora (conta do servidor, com o PIN) */
+/* só Synnuhê e Rubia: quanto deveria ter na gaveta agora (conta do servidor, com o PIN) */
 function cxChef(){const box=$('cxChef');if(!box)return;const g=S.sess;
-  const mostra=r=>{if(!$('cxChef'))return;$('cxChef').innerHTML=`<div class="cxchef"><b>Deveria ter na gaveta agora</b><div class="big">${cxR(r.esperado)}</div><div class="cxkv"><span>Troco de abertura</span><b>${cxR(r.abertura)}</b><span>Vendas em dinheiro</span><b>+ ${cxR(r.vendas)}</b><span>Retiradas (já tirando o troco)</span><b>− ${cxR(r.retirado)}</b></div><small>Só você e a ${g[0]==='pai'?'Rúbia':'o Synnuhê'} veem este valor.</small></div>`;};
-  const pede=()=>{box.innerHTML='<div class="cxchef"><b>Deveria ter na gaveta agora</b><div class="chips" style="margin-top:8px"><button class="chip on" type="button" id="cxChefV">Ver com meu PIN</button></div><small>Só você e a '+(g[0]==='pai'?'Rúbia':'o Synnuhê')+' veem este valor.</small></div>';
+  const mostra=r=>{if(!$('cxChef'))return;$('cxChef').innerHTML=`<div class="cxchef"><b>Deveria ter na gaveta agora</b><div class="big">${cxR(r.esperado)}</div><div class="cxkv"><span>Troco de abertura</span><b>${cxR(r.abertura)}</b><span>Vendas em dinheiro</span><b>+ ${cxR(r.vendas)}</b><span>Retiradas (já tirando o troco)</span><b>− ${cxR(r.retirado)}</b></div><small>Só você e a ${g[0]==='pai'?'Rubia':'o Synnuhê'} veem este valor.</small></div>`;};
+  const pede=()=>{box.innerHTML='<div class="cxchef"><b>Deveria ter na gaveta agora</b><div class="chips" style="margin-top:8px"><button class="chip on" type="button" id="cxChefV">Ver com meu PIN</button></div><small>Só você e a '+(g[0]==='pai'?'Rubia':'o Synnuhê')+' veem este valor.</small></div>';
     $('cxChefV').onclick=()=>trocaPinPasso(g,'Ver o caixa','Digite seu PIN.',pin=>{fechaSheet();S.gpin=pin;cxChef();});};
   if(!S.gpin){pede();return;}
   NaveNuvem.api('POST','rpc/caixa_esperado',{p_por:g[0],p_pin:S.gpin}).then(r=>{if(!r||r.erro){if(r&&r.erro==='pin')S.gpin=null;pede();return;}mostra(r);}).catch(()=>{box.innerHTML='';});}
@@ -4751,7 +4751,7 @@ function cxSaida(){const f={cat:null,volta:null};
   const pinta=()=>{$('cxBox').innerHTML=`<div class="lbl">Quanto saiu do caixa</div><input class="in" id="cxV" inputmode="decimal" placeholder="0,00" value="${esc(f.v||'')}">
     <div class="lbl" style="margin-top:10px">Para quê</div><div class="cxcat">${CXCAT.map(c=>`<button type="button" data-cat="${c[0]}" class="${f.cat===c[0]?'on':''}">${c[1]} ${c[2]}</button>`).join('')}</div>
     <input class="in" id="cxD" maxlength="200" placeholder="${f.cat==='outros'?'Escreva o que foi (obrigatório)':'Detalhe (opcional)'}" value="${esc(f.d||'')}">
-    ${f.cat==='banco'?'<p class="note">Depois de depositar na conta da Rúbia, tire a foto do comprovante e anexe nesta retirada.</p>':f.cat?`<div class="lbl" style="margin-top:10px">Vai voltar troco?</div><div class="cxyn"><button type="button" data-vt="1" class="${f.volta===true?'on':''}">Sim, volta troco</button><button type="button" data-vt="0" class="${f.volta===false?'on':''}">Não, gastou tudo</button></div>`:''}
+    ${f.cat==='banco'?'<p class="note">Depois de depositar na conta da Rubia, tire a foto do comprovante e anexe nesta retirada.</p>':f.cat?`<div class="lbl" style="margin-top:10px">Vai voltar troco?</div><div class="cxyn"><button type="button" data-vt="1" class="${f.volta===true?'on':''}">Sim, volta troco</button><button type="button" data-vt="0" class="${f.volta===false?'on':''}">Não, gastou tudo</button></div>`:''}
     <p class="note warn" id="cxE" role="status"></p><div class="chips"><button class="chip on" type="button" id="cxOk">Lançar com meu PIN</button><button class="chip" type="button" id="cxX">Cancelar</button></div>`;
     const guarda=()=>{f.v=val('cxV');f.d=val('cxD');};
     $('cxBox').querySelectorAll('[data-cat]').forEach(x=>x.onclick=()=>{guarda();f.cat=x.dataset.cat;if(f.cat==='banco')f.volta=false;pinta();});
@@ -4813,7 +4813,7 @@ function cxManda(a,c,t,motivo){const e=S.sess;if(!e)return;trocaPinPasso(e,motiv
 function cxFim(e,r,t){cxCarrega().then(()=>$('cxBox').insertAdjacentHTML('afterbegin',`<div class="faltabox" style="border-color:var(--green)"><b style="color:var(--green)">✓ Caixa fechado por ${esc(e[1])}</b><div><span>Bateu certinho: ${cxR(r.contado)}. Ficam ${cxR(t)} de troco; guarde ${cxR(r.contado-t)}.</span></div></div>`));}
 function cxDif(r,a,c,t){$('cxBox').innerHTML=`<div class="faltabox"><b>⚠ Não bateu: ${r.dif<0?'faltam '+cxR(-r.dif):'sobram '+cxR(r.dif)}</b></div>
     <div class="kv" style="margin:12px 0"><span>Troco do começo</span><b>${cxR(r.abertura)}</b><span>Recebido em dinheiro</span><b>+ ${cxR(r.vendas)}</b><span>Retiradas</span><b>− ${cxR(r.retirado)}</b><span>Deveria ter</span><b>${cxR(r.esperado)}</b><span>Você contou</span><b>${cxR(r.contado)}</b></div>
-    <p class="note">Conte de novo e veja se falta lançar alguma retirada ou venda. Se continuar diferente, a Rúbia ou o Synnuhê precisam liberar.</p>
+    <p class="note">Conte de novo e veja se falta lançar alguma retirada ou venda. Se continuar diferente, a Rubia ou o Synnuhê precisam liberar.</p>
     <div class="f"><label for="cxM">O que aconteceu?</label><input class="in" id="cxM" maxlength="400" placeholder="Explique a diferença"></div><p class="note warn" id="cxE" role="status"></p>
     <div class="chips"><button class="chip on" type="button" id="cxN">Contar de novo</button><button class="chip" type="button" id="cxS2">Lançar retirada</button><button class="chip" type="button" id="cxCh">Mandar para a chefia</button></div>`;
   $('cxN').onclick=cxForm;$('cxS2').onclick=cxSaida;$('cxCh').onclick=()=>{const m=val('cxM');if(m.length<3){$('cxE').textContent='Escreva o que aconteceu.';$('cxM').focus();return;}cxManda(a,c,t,m);};}
@@ -6868,7 +6868,7 @@ atualizaPend();
   function telaCancelar() {
     modal('<h2>Cancelar o cupom</h2><p class="sub">NFC-e nº ' + esc(O.nota.numero) + ' · OS ' + esc(O.os) + ' · só até 24 h depois de emitido</p>' +
       '<label for="cfMot">Motivo (mínimo 15 letras)</label><input type="text" id="cfMot" placeholder="Ex.: cliente desistiu da compra na hora">' +
-      '<label>Quem autoriza</label><div style="display:flex;gap:8px"><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="pai" checked> Synnuhê</label><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="mae"> Rúbia</label></div>' +
+      '<label>Quem autoriza</label><div style="display:flex;gap:8px"><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="pai" checked> Synnuhê</label><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="mae"> Rubia</label></div>' +
       '<label for="cfPin">PIN da gerência</label><input type="text" id="cfPin" inputmode="numeric" autocomplete="off" maxlength="4" style="-webkit-text-security:disc">' +
       '<div id="cfEr"></div><button class="bt r" data-cf="confCancel">Cancelar o cupom na Sefaz</button><button class="bt" data-cf="voltar">Voltar</button>');
     liga(document.getElementById('cfM'));

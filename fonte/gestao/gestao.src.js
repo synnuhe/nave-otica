@@ -4,7 +4,7 @@
   'use strict';
   var HASH0 = location.hash || '';
   var EQ = [['juliana', 'Juliana', 'JU'], ['glaucia', 'Gláucia', 'GL'], ['sandi', 'Sandy', 'SA'], ['nicole', 'Nycole', 'NI'], ['gabriele', 'Gabriele', 'GA']];
-  var GERS = { pai: ['pai', 'Synnuhê', 'SY'], mae: ['mae', 'Rúbia', 'RU'] };
+  var GERS = { pai: ['pai', 'Synnuhê', 'SY'], mae: ['mae', 'Rubia', 'RU'] };
   /* 19/12/2026: as vendedoras também entram no computador com o PIN delas, numa visão sem as funções da gerência (modo equipe) */
   var EQG = { juliana: ['juliana', 'Juliana', 'JU'], glaucia: ['glaucia', 'Gláucia', 'GL'], sandi: ['sandi', 'Sandy', 'SA'], nicole: ['nicole', 'Nycole', 'NY'], gabriele: ['gabriele', 'Gabriele', 'GA'], simone: ['simone', 'Simone', 'SI'] };
   var hoje = new Date();
@@ -97,7 +97,7 @@
     catch (e) { if (/401|login/.test(String(e && e.message))) { telaLogin(); return; } gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; }
     var quem = 'pai', pin = '';
     var desenha = function (err) {
-      gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rúbia</button></div>' +
+      gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rubia</button></div>' +
         '<p style="margin:14px 0 6px;font-size:13px;font-weight:700">Equipe (cupom fiscal, OS, clientes e estoque)</p><div class="row" style="grid-template-columns:1fr 1fr 1fr">' + Object.keys(EQG).map(function (k) { return '<button data-eq="' + k + '" class="' + (quem === k ? 'on' : '') + '" style="min-height:42px;font-size:14px">' + EQG[k][1] + '</button>'; }).join('') + '</div>' +
         '<div class="dots">' + '●'.repeat(pin.length) + '○'.repeat(4 - pin.length) + '</div><div class="err">' + (err || '') + '</div><div class="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (k) { return k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>');
       document.getElementById('gPai').onclick = function () { quem = 'pai'; pin = ''; desenha(); };
@@ -111,7 +111,7 @@
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
     desenha();
   }
-  /* 20/12/2026: chave do aparelho para os relatórios (Litz Cam) não pedirem o PIN de novo. Só Synnuhê/Rúbia; modo equipe apaga. */
+  /* 20/12/2026: chave do aparelho para os relatórios (Litz Cam) não pedirem o PIN de novo. Só Synnuhê/Rubia; modo equipe apaga. */
   function guardaChave(q, pin) { try { localStorage.removeItem('ges-chave'); } catch (_) {} if (!GERS[q]) return;
     api('POST', 'rpc/ges_chave_criar', { p_por: q, p_pin: pin }).then(function (c) { if (typeof c === 'string' && c.length > 20) try { localStorage.setItem('ges-chave', JSON.stringify({ q: q, c: c })); } catch (_) {} }).catch(function () {}); }
   function entra(q) { if (GERS[q]) { G.quem = GERS[q]; window.GES_EQUIPE = null; } else { G.quem = EQG[q]; window.GES_EQUIPE = { id: q, nome: EQG[q][1] }; } }

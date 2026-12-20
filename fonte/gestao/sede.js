@@ -29,7 +29,7 @@
   var S = [
     { id: 'metas', nome: 'Sala de metas', g: 'Diretoria', r: [[470, 30, 592, 185]], lb: [520, 38], de: 'tm', c: [[560, 194], [560, 178], [530, 150]], tela: '#fx-corrida', ic: '🏁' },
     { id: 'dir', nome: 'Diretoria · Painel', g: 'Diretoria', r: [[592, 25, 735, 185]], lb: [663, 112], de: 'tm', c: [[662, 178], [662, 150]], tela: '#fx-painel', ic: '👑' },
-    { id: 'rubia', nome: 'Sala da Rúbia · Financeiro', g: 'Diretoria', r: [[735, 30, 852, 185]], lb: [806, 38], de: 'tm', c: [[770, 194], [770, 178], [795, 150]], tela: '#fx-financeiro', ic: '💼' },
+    { id: 'rubia', nome: 'Sala da Rubia · Financeiro', g: 'Diretoria', r: [[735, 30, 852, 185]], lb: [806, 38], de: 'tm', c: [[770, 194], [770, 178], [795, 150]], tela: '#fx-financeiro', ic: '💼' },
     { id: 'lab', nome: 'Laboratório · OS', g: 'Escritório', r: [[140, 205, 398, 300]], lb: [270, 214], de: 'ml', c: [[408, 252], [330, 262]], tela: '#fx-os', ic: '🔬' },
     { id: 'exp', nome: 'Almoxarifado · Patrimônio', g: 'Escritório', r: [[100, 300, 398, 410]], lb: [250, 312], de: 'l4', c: [[408, 355], [300, 368]], tela: '#fx-patrimonio', ic: '🪑' },
     { id: 'cli', nome: 'Clientes', g: 'Open space', r: [[478, 198, 636, 300]], lb: [548, 206], de: 'mm', c: [[628, 252]], tela: '#fx-clientes', ic: '👥' },
@@ -102,7 +102,7 @@
     var h = G().hoje; if (!h || !h.people) return [];
     if (/^v|ent/.test(s.id)) return h.people;
     if (s.id === 'dir') return [{ i: 'SY', name: 'Synnuhê', note: 'Diretoria' }];
-    if (s.id === 'rubia') return [{ i: 'RU', name: 'Rúbia', note: 'Gerência' }];
+    if (s.id === 'rubia') return [{ i: 'RU', name: 'Rubia', note: 'Gerência' }];
     return [];
   }
   /* ---------- estado ---------- */
