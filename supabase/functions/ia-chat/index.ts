@@ -19,7 +19,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nave-sessao, x-nave-aparelho",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Expose-Headers": "x-nome-ia",
 };
@@ -199,12 +199,22 @@ function arrumar(msgs: any[]): any[] {
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const TEMPORARIO = new Set([408, 409, 429, 500, 502, 503, 504, 529]);
 
+/* Fase 2 da auditoria (21/12/2026): "quem" vem do aparelho. Com a sessão do servidor (PIN conferido no banco), tem de bater;
+   sem sessão, ninguém fala como gerência. Banco ainda sem a migração (função sessao_quem não existe): segue como antes. */
+async function confereQuem(sb: any, quem: string): Promise<string | null> {
+  const { data, error } = await sb.rpc("sessao_quem");
+  const ger = quem === "pai" || quem === "mae";
+  if (error) return error.code === "PGRST202" || !ger ? null : "gerencia_sem_sessao";
+  if (data) return data === quem ? null : "quem_nao_confere";
+  return ger ? "gerencia_sem_sessao" : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "metodo" }, 405);
   const auth = req.headers.get("Authorization") || "";
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const sb = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+  const sb = createClient(url, anon, { global: { headers: { Authorization: auth, ...Object.fromEntries(["x-nave-sessao", "x-nave-aparelho"].map((k) => [k, req.headers.get(k) || ""]).filter((x) => x[1])) } } });
   const { data: ok, error: e1 } = await sb.rpc("tem_acesso");
   if (e1 || ok !== true) return json({ erro: "sem_acesso" }, 401);
 
@@ -215,6 +225,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ erro: "corpo" }, 400); }
   const quem = String(b.quem || "");
   if (!PESSOAS[quem]) return json({ erro: "quem" }, 400);
+  { const neg = await confereQuem(sb, quem); if (neg) return json({ erro: neg }, 403); }
   const semPensar = (L: any[]) => L.map((m: any) => Array.isArray(m?.content) ? { ...m, content: m.content.filter((x: any) => x?.type !== "thinking" && x?.type !== "redacted_thinking") } : m);
   const brutas = Array.isArray(b.mensagens) ? b.mensagens.slice(-40) : [];
   const refaz = b.refaz === true; // a resposta anterior veio vazia: agora tem que sair texto, custe o que custar

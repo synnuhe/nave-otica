@@ -10,7 +10,7 @@ import { montaNFCe } from "./monta.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nave-sessao, x-nave-aparelho",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, status = 200) =>
@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "metodo" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, srv = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const sb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
+  const sb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") || "", ...Object.fromEntries(["x-nave-sessao", "x-nave-aparelho"].map((k) => [k, req.headers.get(k) || ""]).filter((x) => x[1])) } } });
   const { data: ok, error: e1 } = await sb.rpc("tem_acesso");
   if (e1 || ok !== true) return json({ erro: "sem_acesso" }, 401);
   const adm = createClient(url, srv);

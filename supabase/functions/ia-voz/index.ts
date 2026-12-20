@@ -6,7 +6,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nave-sessao, x-nave-aparelho",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, status = 200) =>
@@ -16,11 +16,21 @@ const VOZ_PADRAO = "GDzHdQOi6jjf8zaXhCYD"; // Raquel — brasileira, conversa
 const VOZ_RESERVA = "EXAVITQu4vr4xnSDxMaL"; // voz pronta do ElevenLabs (fala português no modelo flash)
 const QUEM = new Set(["juliana", "glaucia", "sandi", "nicole", "gabriele", "pai", "mae"]);
 
+/* Fase 2 da auditoria (21/12/2026): "quem" vem do aparelho. Com a sessão do servidor (PIN conferido no banco), tem de bater;
+   sem sessão, ninguém fala como gerência. Banco ainda sem a migração (função sessao_quem não existe): segue como antes. */
+async function confereQuem(sb: any, quem: string): Promise<string | null> {
+  const { data, error } = await sb.rpc("sessao_quem");
+  const ger = quem === "pai" || quem === "mae";
+  if (error) return error.code === "PGRST202" || !ger ? null : "gerencia_sem_sessao";
+  if (data) return data === quem ? null : "quem_nao_confere";
+  return ger ? "gerencia_sem_sessao" : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "metodo" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const sb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
+  const sb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") || "", ...Object.fromEntries(["x-nave-sessao", "x-nave-aparelho"].map((k) => [k, req.headers.get(k) || ""]).filter((x) => x[1])) } } });
   const { data: ok, error: e1 } = await sb.rpc("tem_acesso");
   if (e1 || ok !== true) return json({ erro: "sem_acesso" }, 401);
   const chave = Deno.env.get("ELEVENLABS_API_KEY");
@@ -30,6 +40,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ erro: "corpo" }, 400); }
   const quem = String(b.quem || "");
   if (!QUEM.has(quem)) return json({ erro: "quem" }, 400);
+  { const neg = await confereQuem(sb, quem); if (neg) return json({ erro: neg }, 403); }
   const { data: cfg } = await sb.from("nave_config").select("valor").eq("chave", "ia").maybeSingle();
   const c = (cfg?.valor ?? {}) as any;
   if (!c.ligada && quem !== "pai" && quem !== "mae") return json({ erro: "desligada" }, 403);
