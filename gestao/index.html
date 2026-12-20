@@ -2557,10 +2557,10 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   var EQ = [['juliana', 'Juliana', '#2563EB'], ['glaucia', 'Gláucia', '#DB2777'], ['sandi', 'Sandy', '#D97706'], ['nicole', 'Nycole', '#7C3AED'], ['gabriele', 'Gabriele', '#059669'], ['simone', 'Simone', '#0EA5E9']];
   var GER = { pai: ['pai', 'Synnuhê', '#C9A227'], mae: ['mae', 'Rúbia', '#C9A227'] };   /* 19/12/2026: donos em dourado */
   var TELAS = [['painel', 'Painel', '📊'], ['corrida', 'Corrida de vendas', '🏁'], ['vivo', 'Ao vivo', '⚡'], ['fluxo', 'Fluxo de vendas', '🧾'], ['horas', 'Horários', '🕘'], ['mexeu', 'Quem mexeu', '🛡️'], ['os', 'Ordem de serviço', '🔬'], ['wa', 'WhatsApp', '💬'], ['clientes', 'Todos os clientes', '👥'], ['varejo', 'Varejo', '🛍️'], ['receitas', 'Receitas vencendo', '👓'], ['estoque', 'Estoque', '🗄️'], ['equipe', 'Equipe e metas', '🏆'], ['ia', 'IA da equipe', '✨'], ['atac', 'Atacado', '📦'],
-    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Contas a pagar', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋'], ['escala', 'Escala e almoço', '📅'], ['notas', 'Notas fiscais', '🧾'], ['relatorio', 'Relatório diário da loja', '🎥'], ['gfin', 'Gestão financeira', '📈']];
+    ['produtos', 'Produtos', '👓'], ['relatorios', 'Relatórios', '📑'], ['patrimonio', 'Controle patrimonial', '🪑'], ['comissoes', 'Gestão de comissões', '💵'], ['cadastros', 'Cadastros', '🗂️'], ['metas', 'Metas do mês', '🎯'], ['pin', 'Trocar meu PIN', '🔐'], ['financeiro', 'Contas a pagar', '💰'], ['caixa', 'Caixa do dia', '💵'], ['acessos', 'Equipe e permissões', '🔐'], ['fornecedores', 'Fornecedores e laboratórios', '🚚'], ['triagem', 'Triagem CNPJ', '🏢'], ['inicio', 'Início', '🏠'], ['vendas', 'Vendas por período', '🧾'], ['tarefas', 'Tarefas da equipe', '📋'], ['escala', 'Escala e almoço', '📅'], ['notas', 'Notas fiscais', '🧾'], ['relatorio', 'Litz Cam', '📹'], ['litzcam', 'Litz Cam', '📹'], ['gfin', 'Gestão financeira', '📈']];
   /* 14/12/2026: menu nas áreas do SS que a Rúbia pediu; as telas já feitas ficam dentro de cada área ('k:' = tela do kit) */
   var AREAS_G = [['painel', 'Painel', '📊', ['painel']], ['clientes', 'Clientes', '👥', ['clientes', 'varejo', 'receitas', 'atac', 'wa']], ['produtos', 'Produtos', '👓', ['produtos']], ['os', 'Ordem de serviço', '🔬', ['os']],
-    ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas', 'relatorio']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['gfin', 'financeiro', 'caixa', 'notas']],
+    ['vendas', 'Vendas', '💳', ['vendas', 'vivo', 'fluxo', 'corrida', 'metas']], ['relatorios', 'Relatórios', '📑', ['relatorios', 'litzcam', 'horas', 'mexeu', 'equipe', 'ia', 'k:Mes']], ['financeiro', 'Financeiro', '💰', ['gfin', 'financeiro', 'caixa', 'notas']],
     ['estoque', 'Estoque', '🗄️', ['estoque']], ['patrimonio', 'Controle patrimonial', '🪑', ['patrimonio']], ['comissoes', 'Gestão de comissões', '💵', ['comissoes']], ['cadastros', 'Cadastros', '🗂️', ['cadastros', 'pin', 'acessos', 'fornecedores', 'triagem']]];
   /* 19/12/2026: modo equipe (vendedora entrou com o PIN dela no computador): só cupom fiscal, OS, clientes, produtos e estoque */
   var AREAS_EQ = [['notas', 'Cupom fiscal', '🧾', ['notas']], ['os', 'Ordem de serviço', '🔬', ['os']], ['clientes', 'Clientes', '👥', ['clientes', 'varejo', 'receitas']], ['produtos', 'Produtos', '👓', ['produtos']], ['estoque', 'Estoque', '🗄️', ['estoque']]];
@@ -2627,7 +2627,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       '<nav>' + AREAS.map(function (a) { return '<a href="' + hrefT(a[3][0]) + '" class="' + (a === areaDe(tela) ? 'on' : '') + '">' + a[2] + ' ' + a[1] + '</a>'; }).join('') + '</nav>' +
       (areaDe(tela)[3].length > 1 ? '<nav class="sub">' + areaDe(tela)[3].filter(visivel).map(function (x) { return '<a href="' + hrefT(x) + '" class="' + (x === tela || x === DENTRO[tela] ? 'on' : '') + '">' + nomeT(x) + '</a>'; }).join('') + '</nav>' : '') + '</div><main id="fxM"><p class="vz c">Carregando…</p></main>';
     $('fxV').onclick = fecha; fx.scrollTop = 0;
-    ({ notas: tNotas, escala: tEscala, tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem, relatorio: tRelatorio, gfin: function () { tGfin(); } })[tela]();
+    ({ notas: tNotas, escala: tEscala, tarefas: tTarefas, inicio: tInicio, vivo: tVivo, vendas: tVendas, painel: tPainel, clientes: tClientes, varejo: tVarejo, receitas: tReceitas, estoque: tEstoque, produtos: tProdutos, relatorios: tRelatorios, cadastros: tCadastros, patrimonio: tPatrimonio, comissoes: tComissoes, corrida: tCorrida, fluxo: tFluxo, horas: tHoras, mexeu: tMexeu, os: tOS, wa: tWA, equipe: tEquipe, atac: tAtac, metas: tMetas, pin: tPin, financeiro: tFinanceiro, caixa: tCaixa, acessos: tAcessos, fornecedores: tFornecedores, triagem: tTriagem, relatorio: tLitzcam, litzcam: tLitzcam, gfin: function () { tGfin(); } })[tela]();
   }
   function fecha() { if (eqMode()) { abre('notas'); return; } var fx = $('fx'); if (fx) fx.remove(); F.tela = null; document.documentElement.style.overflow = ''; var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; }
   /* ---------- barra lateral fixa, como a coluna da esquerda do SS (pedido da Rúbia) ---------- */
@@ -2884,7 +2884,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   /* ---------- Relatórios e Cadastros: as portas de cada área ---------- */
   function grade(L) { return '<div class="gr3">' + L.map(function (x) { return '<a class="c tl3" href="' + x[0] + '"><span>' + x[1] + '</span><b>' + x[2] + '</b><small>' + x[3] + '</small></a>'; }).join('') + '</div>'; }
   function tRelatorios() { $('fxTop').innerHTML = '';
-    M(grade([['#fx-painel', '📊', 'Painel de informações', 'Vendas acumuladas, mês anterior, ano passado e 12 meses'], ['#fx-fluxo', '🧾', 'Vendas do dia', 'Todas as vendas, por hora e por atendente'], ['#fx-corrida', '🏁', 'Corrida de vendas', 'Disputa do dia, da semana e do mês'],
+    M(grade([['#fx-litzcam', '📹', 'Litz Cam', 'Relatórios das câmeras: diário, da semana e do mês, num calendário'], ['#fx-painel', '📊', 'Painel de informações', 'Vendas acumuladas, mês anterior, ano passado e 12 meses'], ['#fx-fluxo', '🧾', 'Vendas do dia', 'Todas as vendas, por hora e por atendente'], ['#fx-corrida', '🏁', 'Corrida de vendas', 'Disputa do dia, da semana e do mês'],
       ['#/Mes', '📅', 'Mês (histórico)', 'O mesmo mês de 2019 a 2026, descontos e categorias'], ['#fx-equipe', '🏆', 'Equipe e metas', 'Quanto cada uma vendeu e quanto falta da meta'], ['#fx-comissoes', '💵', 'Comissões', 'Comissão de cada atendente no mês'],
       ['#fx-horas', '🕘', 'Horários', 'Entrada, pausas e saída de cada uma'], ['#fx-mexeu', '🛡️', 'Quem mexeu', 'Tudo o que cada pessoa fez, com hora'], ['#fx-clientes', '👥', 'Clientes', 'Receitas vencendo, aniversários, sumidos'],
       ['#fx-estoque', '🗄️', 'Estoque', 'Parados, mais vendidos e o que repor'], ['#fx-os', '🔬', 'Ordens de serviço', 'Fases, atrasadas e histórico'], ['#fx-ia', '✨', 'IA da equipe', 'Conversas, dúvidas e o que ensinar']])); }
@@ -3456,6 +3456,118 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       document.querySelectorAll('#fx [data-rd]').forEach(function (b) { b.onclick = function () { if (RELP && Date.now() - RELP.t < 6e5) carrega(RELP.q, RELP.p, b.dataset.rd); else { RELP = null; diaSel = b.dataset.rd; pede(); } }; });
     };
     if (RELP && Date.now() - RELP.t < 6e5) carrega(RELP.q, RELP.p, diaSel); else pede(); }
+
+  /* ---------- Litz Cam: relatórios das câmeras em PDF, num calendário (pedido do Synnuhê, 20/12/2026) ----------
+     Diário fica no dia a que se refere (não no dia em que chegou); domingo guarda o semanal; dia 1º do mês guarda o mensal.
+     Só abre com o PIN do Synnuhê ou da Rúbia. Os PDFs chegam sozinhos do PC (telegram_litz.py → função litzcam-upload) ou pelo botão Anexar. */
+  var LZ = { mes: null, sel: null, aba: null, arq: null, D: null, url: null };
+  var MESL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var LZCSS = '#fx .lzc{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}#fx .lzc .h{font:800 11px Inter,system-ui,sans-serif;color:#8A95AB;text-align:center;text-transform:uppercase;letter-spacing:.06em;padding:2px 0}' +
+    '#fx .lzc button{position:relative;min-height:78px;border-radius:14px;border:1px solid rgba(14,22,40,.08);background:#fff;padding:8px;text-align:left;cursor:pointer;font:inherit;color:#0E1628;display:flex;flex-direction:column;gap:4px;transition:transform .12s,box-shadow .12s}' +
+    '#fx .lzc button:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(30,50,110,.10)}#fx .lzc button b{font:800 15px Inter,system-ui,sans-serif}#fx .lzc button.vazio{background:#F7F9FD;color:#A3ACBE;cursor:default;box-shadow:none;transform:none}' +
+    '#fx .lzc button.dom{background:#FBF8FF;border-color:rgba(124,58,237,.16)}#fx .lzc button.dom.vazio{background:#F7F9FD;border-color:rgba(14,22,40,.06)}#fx .lzc button.hoje{outline:2px solid #2563EB;outline-offset:-2px}#fx .lzc button.on{background:#2563EB;border-color:#2563EB;color:#fff}#fx .lzc button.on small,#fx .lzc button.on i{color:#fff!important;background:rgba(255,255,255,.2)!important}' +
+    '#fx .lzc i{font:700 10.5px Inter,system-ui,sans-serif;font-style:normal;padding:2px 7px;border-radius:999px;align-self:flex-start}#fx .lzc i.d{background:#EEF4FF;color:#1D4ED8}#fx .lzc i.s{background:#F3EDFF;color:#6D28D9}#fx .lzc small{font-size:11px;color:#5B6478;margin-top:auto}' +
+    '#fx .lzm{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:10px;padding:14px 16px;border-radius:16px;border:1px solid rgba(201,162,39,.35);background:linear-gradient(135deg,#FFFBEA,#FFF4CC);font:800 15px Inter,system-ui,sans-serif;color:#5A4300;cursor:pointer;text-align:left}#fx .lzm.vazio{border-color:rgba(14,22,40,.08);background:#F7F9FD;color:#8A95AB;cursor:default}#fx .lzm.on{outline:2px solid #C9A227}' +
+    '#fx .lzt{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}#fx .lzt button{border-radius:999px;border:1px solid rgba(14,22,40,.12);background:#fff;padding:7px 13px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;color:#0E1628}#fx .lzt button.on{background:#0E1628;color:#fff;border-color:#0E1628}#fx .lzt.ar button{font-size:12px;padding:5px 10px}#fx .lzt.ar button.on{background:#EEF4FF;color:#1D4ED8;border-color:#2563EB}' +
+    '#fx .lzv iframe{width:100%;height:72vh;border:1px solid rgba(14,22,40,.1);border-radius:14px;background:#F4F6FB}@media(max-width:760px){#fx .lzc{gap:4px}#fx .lzc button{min-height:58px;padding:6px;border-radius:11px}#fx .lzc button b{font-size:13px}#fx .lzc i{font-size:9px;padding:1px 5px}#fx .lzc small{display:none}#fx .lzv iframe{height:60vh}}';
+  function lzIso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function lzDeduz(nome) { /* mesma regra do PC (nave_litzcam.py): tipo e data pelo nome do arquivo */
+    var n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), hj = new Date(), base = new Date(+hj + 2 * 864e5), D = [], m, re = /(^|[^\d])(\d{1,2})-(\d{1,2})(?!\d)/g;
+    while ((m = re.exec(n))) { var dd = +m[2], mm = +m[3]; if (dd < 1 || dd > 31 || mm < 1 || mm > 12) continue; var y = hj.getFullYear() + 1, x; for (; y >= hj.getFullYear() - 1; y--) { x = new Date(y, mm - 1, dd, 12); if (x <= base) break; } D.push(x); }
+    if (/semana/.test(n)) return D.length ? { tipo: 'semana', ref: lzIso(D[D.length - 1]) } : { tipo: 'semana' };
+    if (/(^|[-_ ])(mes|mensal)([-_ .]|$)/.test(n)) { var mi = MESL.map(function (s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }).findIndex(function (s) { return n.indexOf(s) >= 0; }), a = n.match(/20\d\d/);
+      if (mi >= 0) return { tipo: 'mes', ref: (a ? a[0] : (mi <= hj.getMonth() ? hj.getFullYear() : hj.getFullYear() - 1)) + '-' + pad(mi + 1) + '-01' };
+      var p = new Date(hj.getFullYear(), hj.getMonth() - 1, 1); return { tipo: 'mes', ref: lzIso(p) }; }
+    return D.length ? { tipo: 'dia', ref: lzIso(D[0]) } : { tipo: 'dia' }; }
+  function lzRefFinal(tipo, ref) { if (!ref) return null; var d = new Date(ref + 'T12:00:00'); if (tipo === 'semana') d = new Date(+d + ((7 - d.getDay()) % 7) * 864e5); if (tipo === 'mes') d.setDate(1); return d; }
+  function lzRotulo(tipo, d) { if (!d) return '—'; return tipo === 'mes' ? 'Relatório do mês – ' + MESL[d.getMonth()] + ' ' + d.getFullYear() : tipo === 'semana' ? 'Semana de ' + dia(new Date(+d - 6 * 864e5)) + ' a ' + dia(new Date(+d - 864e5)) + ' (domingo ' + dia(d) + ')' : SEM[d.getDay()] + ', ' + dia(d) + '/' + d.getFullYear(); }
+
+  function tLitzcam() { $('fxTop').innerHTML = '<button class="btn" id="lzAnexa">📎 Anexar PDF</button>';
+    if (!document.getElementById('lzCss')) { var st = document.createElement('style'); st.id = 'lzCss'; st.textContent = LZCSS; document.head.appendChild(st); }
+    if (!LZ.mes) { var h = new Date(), on = new Date(+h - 864e5); LZ.mes = new Date(on.getFullYear(), on.getMonth(), 1); }   /* o relatório de ontem é o mais novo */
+    var ok = function () { return RELP && Date.now() - RELP.t < 6e5; };
+    var pede = function (depois) { M('<div class="c w6"><h2>🔒 Litz Cam</h2><p class="sub">Os relatórios das câmeras só abrem com o PIN do Synnuhê ou da Rúbia. As vendedoras não têm acesso.</p><button class="btn" id="lzAbre" style="margin-top:8px">Abrir com meu PIN</button></div>');
+      $('lzAbre').onclick = function () { pedePin('Para abrir os relatórios das câmeras.', function (q, p, fim) { carrega(q, p, fim, depois); }); }; };
+    var carrega = function (q, p, fim, depois) { api('POST', 'rpc/ges_litzcam_mes', { p_por: q, p_pin: p, p_mes: lzIso(LZ.mes) }).then(function (D) { D = D || {};
+        if (D.erro === 'pin') { RELP = null; if (fim) fim('pin'); else pede(); return; } if (D.erro) { if (fim) fim(D.erro); else falha(); return; }
+        RELP = { q: q, p: p, t: Date.now() }; if (fim) fim('ok'); if (F.tela !== 'litzcam' && F.tela !== 'relatorio') return; LZ.D = D; desenha(); if (depois) depois(); }).catch(function () { if (fim) fim('sem internet'); else falha(); }); };
+    var recarrega = function (depois) { if (ok()) carrega(RELP.q, RELP.p, null, depois); else pede(depois); };
+    $('lzAnexa').onclick = function () { anexa(); };
+
+    function porDia() { var P = {}; (LZ.D.pdfs || []).forEach(function (x) { var k = x.tipo + '|' + x.ref; (P[k] = P[k] || []).push(x); });
+      Object.keys(P).forEach(function (k) { P[k].sort(function (a, b) { var pa = /^relatorio-litz|^resumo/i.test(a.nome) ? 0 : 1, pb = /^relatorio-litz|^resumo/i.test(b.nome) ? 0 : 1; return pa - pb || (a.em < b.em ? 1 : -1); }); });
+      var T = {}; (LZ.D.textos || []).forEach(function (x) { T[x.dia] = x; }); return { P: P, T: T }; }
+
+    function desenha() { var mes = LZ.mes, X = porDia(), hoje = lzIso(new Date()), ultimo = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+      var ini = (new Date(mes.getFullYear(), mes.getMonth(), 1).getDay() + 6) % 7, cel = '';
+      for (var i = 0; i < ini; i++) cel += '<span></span>';
+      for (var d = 1; d <= ultimo; d++) { var dt0 = new Date(mes.getFullYear(), mes.getMonth(), d), k = lzIso(dt0), dom = dt0.getDay() === 0, tD = X.P['dia|' + k], tS = dom && X.P['semana|' + k], tx = X.T[k], tem = tD || tS || tx;
+        cel += '<button data-lz="' + k + '" class="' + (tem ? '' : 'vazio ') + (dom ? 'dom ' : '') + (k === hoje ? 'hoje ' : '') + (LZ.sel === k ? 'on' : '') + '"' + (tem ? '' : ' tabindex="-1"') + '><b>' + d + '</b>' +
+          (tD || tx ? '<i class="d">Dia</i>' : '') + (tS ? '<i class="s">Semana</i>' : '') + (tx && tx.clientes != null ? '<small>' + tx.clientes + ' clientes</small>' : '') + '</button>'; }
+      var kM = 'mes|' + lzIso(mes), tM = X.P[kM], prox = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
+      var mesesCom = LZ.D.meses || [];
+      M('<div class="c"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="flex:1;margin:0;width:auto">📹 Litz Cam · ' + MESL[mes.getMonth()] + ' ' + mes.getFullYear() + '</h2>' +
+        '<button class="ch" id="lzAnt">‹</button><button class="ch" id="lzHj">Hoje</button><button class="ch" id="lzProx">›</button></div>' +
+        '<p class="sub" style="margin:6px 0 12px">Toque num dia para abrir o relatório. Cada relatório fica no dia a que se refere (o de sábado, que chega no domingo, fica no sábado). Domingo guarda o relatório da semana.' + (mesesCom.length > 1 ? ' Meses com relatório: ' + mesesCom.map(function (s) { var a = s.split('-'); return '<a href="#" data-lzm="' + s + '" style="color:#2563EB;font-weight:700">' + MESL[+a[1] - 1].slice(0, 3).toLowerCase() + '/' + a[0].slice(2) + '</a>'; }).join(' · ') : '') + '</p>' +
+        '<div class="lzc">' + ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(function (s) { return '<span class="h">' + s + '</span>'; }).join('') + cel + '</div>' +
+        '<button class="lzm ' + (tM ? '' : 'vazio ') + (LZ.sel === kM ? 'on' : '') + '" id="lzMes"><span>📊 Relatório do mês – ' + MESL[mes.getMonth()] + '</span><small style="font-weight:700;font-size:12px">' + (tM ? 'abrir' : 'chega em 1º de ' + MESL[prox.getMonth()].toLowerCase()) + '</small></button></div>' +
+        '<div class="c lzv" id="lzV"' + (LZ.sel ? '' : ' hidden') + '></div>');
+      $('lzAnt').onclick = function () { LZ.mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); LZ.sel = null; recarrega(); };
+      $('lzProx').onclick = function () { LZ.mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); LZ.sel = null; recarrega(); };
+      $('lzHj').onclick = function () { var h = new Date(); LZ.mes = new Date(h.getFullYear(), h.getMonth(), 1); LZ.sel = null; recarrega(); };
+      document.querySelectorAll('#fx [data-lzm]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var p = a.dataset.lzm.split('-'); LZ.mes = new Date(+p[0], +p[1] - 1, 1); LZ.sel = null; recarrega(); }; });
+      document.querySelectorAll('#fx [data-lz]').forEach(function (b) { b.onclick = function () { if (b.classList.contains('vazio')) return; LZ.sel = b.dataset.lz; LZ.aba = null; LZ.arq = null; desenha(); }; });
+      $('lzMes').onclick = function () { if (!tM) return; LZ.sel = kM; LZ.aba = 'mes'; LZ.arq = null; desenha(); };
+      if (LZ.sel) ver(X); }
+
+    function ver(X) { var box = $('lzV'), k = LZ.sel, ehMes = k.indexOf('mes|') === 0, ref = ehMes ? k.slice(4) : k, d0 = new Date(ref + 'T12:00:00');
+      var abas = ehMes ? [['mes', 'Mês', X.P[k] || []]] : [['dia', 'Dia', X.P['dia|' + ref] || []], ['semana', 'Semana', X.P['semana|' + ref] || []]].filter(function (a) { return a[2].length || (a[0] === 'dia' && X.T[ref]); });
+      if (!abas.length) { box.hidden = true; return; }
+      var aba = abas.filter(function (a) { return a[0] === LZ.aba; })[0] || abas[0]; LZ.aba = aba[0];
+      var L = aba[2], arq = L.filter(function (x) { return x.id === LZ.arq; })[0] || L[0], tx = aba[0] === 'dia' && X.T[ref];
+      box.hidden = false;
+      box.innerHTML = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="flex:1;margin:0;width:auto">' + esc(lzRotulo(aba[0], d0)) + '</h2>' +
+        (arq ? '<button class="ch" id="lzCheia">⤢ Tela cheia</button><button class="ch" id="lzBaixa">⬇︎ Baixar</button><button class="ch" id="lzExc" style="color:#C0263A">Excluir</button>' : '') + '<button class="ch" id="lzFecha">✕</button></div>' +
+        (abas.length > 1 ? '<div class="lzt">' + abas.map(function (a) { return '<button data-lza="' + a[0] + '" class="' + (a === aba ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') +
+        (L.length > 1 ? '<div class="lzt ar">' + L.map(function (x, i) { return '<button data-lzf="' + x.id + '" class="' + (x === arq ? 'on' : '') + '">' + (i ? '' : '★ ') + esc(x.nome.replace(/\.pdf$/i, '')) + '</button>'; }).join('') + (tx ? '<button data-lzf="txt" class="' + (LZ.arq === 'txt' ? 'on' : '') + '">Texto</button>' : '') + '</div>' : (tx && arq ? '<div class="lzt ar"><button data-lzf="' + arq.id + '" class="' + (LZ.arq !== 'txt' ? 'on' : '') + '">PDF</button><button data-lzf="txt" class="' + (LZ.arq === 'txt' ? 'on' : '') + '">Texto</button></div>' : '')) +
+        '<div id="lzPdf" style="margin-top:8px"><p class="vz">Abrindo…</p></div>';
+      $('lzFecha').onclick = function () { LZ.sel = null; desenha(); };
+      box.querySelectorAll('[data-lza]').forEach(function (b) { b.onclick = function () { LZ.aba = b.dataset.lza; LZ.arq = null; ver(X); }; });
+      box.querySelectorAll('[data-lzf]').forEach(function (b) { b.onclick = function () { LZ.arq = b.dataset.lzf === 'txt' ? 'txt' : +b.dataset.lzf; ver(X); }; });
+      if (LZ.arq === 'txt' || !arq) { api('POST', 'rpc/ges_relatorio_loja', { p_por: RELP.q, p_pin: RELP.p, p_dia: ref }).then(function (R0) { var e = $('lzPdf'); if (e) e.innerHTML = R0 && R0.texto ? mdHtml(R0.texto) : '<p class="vz">Sem texto para este dia.</p>'; }).catch(falha); return; }
+      $('lzExc').onclick = function () { if (!confirm('Excluir "' + arq.nome + '" da Litz Cam? (O arquivo continua no PC e no Telegram.)')) return;
+        pedePin('Excluir o PDF "' + arq.nome + '".', function (q, p, fim) { api('POST', 'rpc/ges_litzcam_excluir', { p_por: q, p_pin: p, p_id: arq.id }).then(function (r) { fim(r); if (r === 'ok') { LZ.arq = null; recarrega(); } }).catch(function () { fim('sem internet'); }); }); };
+      api('POST', 'rpc/ges_litzcam_pdf', { p_por: RELP.q, p_pin: RELP.p, p_id: arq.id }).then(function (P) { var e = $('lzPdf'); if (!e) return;
+        if (!P || P.erro) { e.innerHTML = '<p class="vz">' + (P && P.erro === 'pin' ? 'O PIN expirou. Abra de novo.' : 'Não consegui abrir o PDF.') + '</p>'; return; }
+        var bin = atob(P.pdf), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        if (LZ.url) URL.revokeObjectURL(LZ.url); LZ.url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+        e.innerHTML = '<iframe src="' + LZ.url + '#view=FitH" title="' + esc(arq.nome) + '"></iframe><p class="sub" style="margin-top:6px">' + esc(arq.nome) + ' · ' + Math.max(1, Math.round((arq.bytes || u8.length) / 1024)) + ' KB · ' + (arq.origem === 'pc' ? 'veio do PC da loja' : 'anexado à mão') + ' em ' + dia(new Date(arq.em)) + ' ' + hm(arq.em) + '</p>';
+        $('lzCheia').onclick = function () { window.open(LZ.url, '_blank'); };
+        $('lzBaixa').onclick = function () { var a = document.createElement('a'); a.href = LZ.url; a.download = arq.nome; document.body.appendChild(a); a.click(); a.remove(); };
+      }).catch(function () { var e = $('lzPdf'); if (e) e.innerHTML = '<p class="vz">Sem internet.</p>'; }); }
+
+    function anexa() { var d = document.createElement('div'); d.className = 'pin'; d.innerHTML = '<div style="max-width:460px;text-align:left"><b style="font-size:18px">📎 Anexar relatório em PDF</b><p class="sub" style="margin:6px 0 12px">Escolha o PDF. O tipo e a data já vêm do nome do arquivo; confira antes de salvar. A data é a que o relatório se refere, não a do envio.</p>' +
+        '<label style="display:block;font-weight:700;font-size:13px;color:#4A5670">Arquivo<input type="file" id="lzF" accept="application/pdf,.pdf" style="display:block;width:100%;margin:4px 0 12px"></label>' +
+        '<div class="lzt" id="lzTp">' + [['dia', 'Diário'], ['semana', 'Semanal'], ['mes', 'Mensal']].map(function (t, i) { return '<button data-tp="' + t[0] + '" class="' + (i ? '' : 'on') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<label style="display:block;font-weight:700;font-size:13px;color:#4A5670">Data a que se refere<input type="date" id="lzD" style="display:block;width:100%;box-sizing:border-box;margin:4px 0 6px;padding:10px;border-radius:10px;border:1px solid rgba(14,22,40,.15);font:16px Inter,sans-serif"></label>' +
+        '<p id="lzOnde" style="margin:4px 0 12px;font-weight:700;color:#2563EB;min-height:20px"></p><p id="lzErr" style="color:#C0263A;font-weight:700;min-height:18px;margin:0"></p>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="ch" id="lzC">Cancelar</button><button class="btn" id="lzS">Salvar</button></div></div>';
+      $('fx').appendChild(d); var tipo = 'dia', f = d.querySelector('#lzF'), di = d.querySelector('#lzD');
+      var onde = function () { var x = lzRefFinal(tipo, di.value); d.querySelector('#lzOnde').textContent = x ? 'Vai ficar em: ' + lzRotulo(tipo, x) : ''; };
+      var poeTipo = function (t) { tipo = t; d.querySelectorAll('[data-tp]').forEach(function (b) { b.classList.toggle('on', b.dataset.tp === t); }); onde(); };
+      d.querySelectorAll('[data-tp]').forEach(function (b) { b.onclick = function () { poeTipo(b.dataset.tp); }; });
+      di.oninput = onde; d.querySelector('#lzC').onclick = function () { d.remove(); };
+      f.onchange = function () { var a = f.files[0]; if (!a) return; var g = lzDeduz(a.name); if (g.ref) di.value = g.ref; poeTipo(g.tipo); };
+      d.querySelector('#lzS').onclick = function () { var a = f.files[0], err = d.querySelector('#lzErr'); err.textContent = '';
+        if (!a) { err.textContent = 'Escolha o PDF.'; return; } if (!di.value) { err.textContent = 'Escolha a data.'; return; } if (a.size > 15e6) { err.textContent = 'PDF grande demais (máx. 15 MB).'; return; }
+        var rd = new FileReader(); rd.onload = function () { var b64 = String(rd.result).split(',')[1] || '';
+          if (b64.slice(0, 6) !== 'JVBERi') { err.textContent = 'Esse arquivo não é um PDF.'; return; }
+          var ref = di.value; d.remove();
+          pedePin('Salvar "' + a.name + '" na Litz Cam.', function (q, p, fim) { api('POST', 'rpc/ges_litzcam_salvar', { p_por: q, p_pin: p, p_tipo: tipo, p_ref: ref, p_nome: a.name, p_pdf: b64 }).then(function (r) { fim(r);
+              if (r === 'ok') { RELP = { q: q, p: p, t: Date.now() }; var x = lzRefFinal(tipo, ref); LZ.mes = new Date(x.getFullYear(), x.getMonth(), 1); LZ.sel = tipo === 'mes' ? 'mes|' + lzIso(x) : lzIso(x); LZ.aba = tipo; LZ.arq = null; recarrega(); } }).catch(function () { fim('sem internet'); }); }); };
+        rd.readAsDataURL(a); }; }
+
+    recarrega(); }
 
   /* ---------- Equipe e permissões ---------- */
   function tAcessos() { $('fxTop').innerHTML = '';
