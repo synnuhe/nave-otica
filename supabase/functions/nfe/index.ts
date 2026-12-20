@@ -82,6 +82,10 @@ Deno.serve(async (req) => {
     await adm.from("notas_fiscais").update({ tentativa: (nota.tentativa || 0) + 1 }).eq("ref", nota.ref);
     const r = await focus("POST", `/v2/nfce?ref=${encodeURIComponent(nota.ref)}`, nota.payload);
     if (r.j && r.j.status) return await salvaResposta(nota.ref, nota.os, r.j);
+    /* auditoria 20/12/2026: a Focus recusou o envio sem dizer a situação (ex.: referência já recebida por outro envio
+       simultâneo, ou resposta perdida). Antes de marcar "erro", pergunta a situação real: a nota pode já estar
+       autorizada ou em processamento, e marcar "erro" faria a tela mostrar falha de uma nota válida. */
+    if (r.http !== 0) { const ja = await consultaFocus(nota.ref); if (ja && ja.status) return await salvaResposta(nota.ref, nota.os, ja); }
     /* sem resposta ou erro da Focus: fica na fila (erro_envio) e o sistema tenta de novo sozinho */
     const transit = r.http === 0 || r.http >= 500 || r.http === 429;
     const { data: row } = await adm.from("notas_fiscais").update({ status: transit ? "erro_envio" : "erro", resposta: r.j, mensagem: r.j?.mensagem || r.j?.codigo || `HTTP ${r.http}`, atualizado_em: new Date().toISOString() }).eq("ref", nota.ref).select("*").maybeSingle();

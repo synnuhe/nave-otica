@@ -2,7 +2,10 @@
 // Função pura (sem rede), testada à parte: supabase/functions/nfe/teste.mjs
 // Problemas = impedem emitir. Avisos = emite, mas a gerência deve olhar.
 
-const r2 = (v: any) => Math.round((+v || 0) * 100) / 100;
+/* auditoria 20/12/2026: arredonda centavos sem o erro binário (1,005 virava 1,00) */
+const r2 = (v: any) => { const n = +v || 0; return Math.round((Math.abs(n) * 100 + 1e-7)) / 100 * Math.sign(n || 1) || 0; };
+/* valor unitário com até 10 casas (vUnCom da NF-e): qtd × unitário precisa bater com o bruto (rejeição 629) */
+const r10 = (v: any) => Math.round((+v || 0) * 1e10) / 1e10;
 const so = (t: any) => String(t || "").replace(/\D/g, "");
 const sem = (t: any) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -70,7 +73,7 @@ export function montaNFCe(r: any, cfg: any, cat: Record<string, any>, op: { cpf?
     const orig = c && c.origem != null && /^[0-8]$/.test(String(c.origem)) ? String(c.origem) : "0";
     if (!(c && c.origem != null) && it.cad === "ss") avisos.push(`Item ${it.n}: origem do produto não informada no catálogo; usando 0 (nacional).`);
     if (it.vLiq <= 0) avisos.push(`Item ${it.n} "${it.desc}": sai com desconto total (2º par grátis). Conferir no teste se a Receita aceita.`);
-    const q = +it.qtd || 1, vu = r2(it.vUnit || it.vBruto / q);
+    const q = +it.qtd || 1, vu = it.vUnit && Math.abs(r2(it.vUnit) * q - r2(it.vBruto)) <= 0.01 ? r2(it.vUnit) : r10(r2(it.vBruto) / q);
     const x: any = {
       numero_item: String(itens.length + 1),
       codigo_produto: String(it.ref || `NAVE-${r.os}-${it.n}`).slice(0, 60),
@@ -112,7 +115,12 @@ export function montaNFCe(r: any, cfg: any, cat: Record<string, any>, op: { cpf?
     return x; });
   const pago = r2(formas.reduce((t, x) => t + x.valor_pagamento, 0));
   if (pago < total - 0.01) { formas.push({ forma_pagamento: "05", valor_pagamento: r2(total - pago) }); avisos.push(`Faltam ${r2(total - pago).toFixed(2)} a receber: entra como crédito loja na nota.`); }
-  if (pago > total + 0.01) { formas[formas.length - 1].valor_pagamento = r2(formas[formas.length - 1].valor_pagamento - (pago - total)); avisos.push(`Recebido a mais (${r2(pago - total).toFixed(2)}): conferir troco.`); }
+  if (pago > total + 0.01) { /* auditoria 20/12/2026: tira o excedente primeiro do dinheiro (troco), depois das últimas formas, sem deixar forma negativa */
+    let sobra = r2(pago - total); avisos.push(`Recebido a mais (${sobra.toFixed(2)}): conferir troco.`);
+    const ordem = formas.map((x, i) => i).sort((a, b) => (formas[a].forma_pagamento === "01" ? 0 : 1) - (formas[b].forma_pagamento === "01" ? 0 : 1) || b - a);
+    for (const i of ordem) { if (sobra <= 0) break; const tira = Math.min(sobra, formas[i].valor_pagamento); formas[i].valor_pagamento = r2(formas[i].valor_pagamento - tira); sobra = r2(sobra - tira); }
+    for (let i = formas.length - 1; i >= 0; i--) if (formas[i].valor_pagamento <= 0) formas.splice(i, 1);
+  }
   if (!formas.length) problemas.push("Sem forma de pagamento.");
 
   // CPF: o que a funcionária digitou na hora da nota, ou o do cadastro da venda
