@@ -1,0 +1,68 @@
+-- Volta o banco ao estado de 20/12/2026 (antes da PROPOSTA_20261221_seguranca_sessoes.sql). Não apaga dados das tabelas antigas.
+-- As tabelas novas (nave_sessoes, pin_tentativas, nave_perfis) e as colunas novas ficam (sem uso), para não perder o registro.
+begin;
+-- portas da gerência → funções originais
+do $volta$
+declare f record;
+begin
+  for f in select p.proname, pg_get_function_identity_arguments(p.oid) ident from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like '\_sg\_%' loop
+    execute format('drop function if exists public.%I(%s)', substr(f.proname, 5), f.ident);
+    execute format('alter function public.%I(%s) rename to %I', f.proname, f.ident, substr(f.proname, 5));
+    execute format('grant execute on function public.%I(%s) to authenticated', substr(f.proname, 5), f.ident);
+  end loop;
+end $volta$;
+drop trigger if exists registros_a_versao_tg on public.registros; drop trigger if exists eventos_quem_tg on public.eventos;
+drop function if exists public.tg_registros_versao(); drop function if exists public.tg_eventos_quem(); drop function if exists public._quem_validado();
+-- pessoas_pin como era
+drop policy if exists ler_sem_segredo on public.pessoas_pin;
+create policy ler on public.pessoas_pin for select to public using ((select public.tem_acesso()));
+grant select on public.pessoas_pin to authenticated;
+-- conferências de PIN como eram
+create or replace function public._ger_pin_ok(p_por text, p_pin text) returns boolean language plpgsql security definer set search_path to 'public', 'extensions' as $$
+declare r record;
+begin
+  if p_por not in ('pai','mae') then return false; end if;
+  select * into r from public.pessoas_pin where id=p_por;
+  if not found or encode(digest(r.sal||':'||coalesce(p_pin,''),'sha256'),'hex')<>r.hash then perform pg_sleep(0.6); return false; end if;
+  return true; end $$;
+create or replace function public._pessoa_pin_ok(p_por text, p_pin text) returns boolean language plpgsql security definer set search_path to 'public', 'extensions' as $$
+declare r record; begin select * into r from public.pessoas_pin where id=p_por;
+  if not found or encode(digest(r.sal||':'||coalesce(p_pin,''),'sha256'),'hex')<>r.hash then perform pg_sleep(0.6); return false; end if; return true; end $$;
+revoke all on function public._ger_pin_ok(text,text) from public, anon, authenticated; revoke all on function public._pessoa_pin_ok(text,text) from public, anon, authenticated;
+create or replace function public.trocar_pin(p_id text, p_antigo text, p_novo text) returns text language plpgsql security definer set search_path to 'public', 'extensions' as $$
+declare r record; o record; novo_sal text;
+begin
+  if not public.tem_acesso() then return 'sem_acesso'; end if;
+  select * into r from public.pessoas_pin where id = p_id;
+  if not found then return 'quem'; end if;
+  if encode(digest(r.sal || ':' || coalesce(p_antigo,''), 'sha256'), 'hex') <> r.hash then
+    perform pg_sleep(0.6); insert into public.eventos(acao, quem, detalhes) values ('pin_troca_negada', p_id, '{}'::jsonb); return 'antigo_errado'; end if;
+  if p_novo !~ '^[0-9]{4}$' or p_novo ~ '^(.)\1{3}$' or p_novo in ('1234','2345','3456','4567','5678','6789','0123','9876','8765','7654','6543','5432','4321','3210') then return 'fraco'; end if;
+  if p_novo = p_antigo then return 'igual'; end if;
+  for o in select * from public.pessoas_pin where id <> p_id loop
+    if encode(digest(o.sal || ':' || p_novo, 'sha256'), 'hex') = o.hash then return 'repetido'; end if; end loop;
+  novo_sal := encode(gen_random_bytes(8), 'hex');
+  update public.pessoas_pin set sal = novo_sal, hash = encode(digest(novo_sal || ':' || p_novo, 'sha256'), 'hex'), atualizado_em = now() where id = p_id;
+  insert into public.eventos(acao, quem, detalhes) values ('pin_trocado', p_id, '{}'::jsonb); return 'ok';
+end $$;
+drop function if exists public.pin_entrar(text, text, text); drop function if exists public.pin_sair(); drop function if exists public.pins_cadastrados();
+-- políticas como eram
+drop policy if exists ler on public.nave_config; create policy ler on public.nave_config for select to public using ((select public.tem_acesso()));
+drop policy if exists ler on public.ia_conversas; create policy ler on public.ia_conversas for select to authenticated using ((select public.tem_acesso()));
+drop policy if exists ler on public.ia_perfil; create policy ler on public.ia_perfil for select to authenticated using ((select public.tem_acesso()));
+drop policy if exists mudar on public.ia_conhecimento; create policy mudar on public.ia_conhecimento for update to authenticated using ((select public.tem_acesso())) with check ((select public.tem_acesso()));
+drop policy if exists gravar on public.ia_conhecimento; create policy gravar on public.ia_conhecimento for insert to authenticated with check ((select public.tem_acesso()));
+drop policy if exists gravar on public.ia_orientacoes; create policy gravar on public.ia_orientacoes for insert to authenticated with check ((select public.tem_acesso()));
+drop policy if exists mudar on public.ia_orientacoes; create policy mudar on public.ia_orientacoes for update to authenticated using ((select public.tem_acesso())) with check ((select public.tem_acesso()));
+drop policy if exists apagar on public.ia_orientacoes; create policy apagar on public.ia_orientacoes for delete to authenticated using ((select public.tem_acesso()));
+drop policy if exists ia_pareceres_ler on public.ia_pareceres; drop policy if exists ia_pareceres_gravar on public.ia_pareceres;
+create policy ia_pareceres_tudo on public.ia_pareceres for all to authenticated using (tem_acesso()) with check (tem_acesso());
+drop policy if exists escala_folga_ler on public.escala_folga; create policy escala_folga_acesso on public.escala_folga for all to authenticated using (tem_acesso()) with check (tem_acesso());
+drop policy if exists escala_almoco_ler on public.escala_almoco; create policy escala_almoco_acesso on public.escala_almoco for all to authenticated using (tem_acesso()) with check (tem_acesso());
+drop policy if exists escala_trocas_ler on public.escala_trocas; drop policy if exists escala_trocas_pedir on public.escala_trocas;
+create policy escala_trocas_acesso on public.escala_trocas for all to authenticated using (tem_acesso()) with check (tem_acesso());
+alter function public._func_id(text) reset search_path; alter function public._litzcam_ref(text, date) reset search_path;
+drop function if exists public.eh_gerencia(); drop function if exists public.sessao_quem(); drop function if exists public._sessao();
+drop function if exists public._pin_bloqueado(text, text); drop function if exists public._pin_confere(text, text); drop function if exists public._cabecalho(text);
+commit;
