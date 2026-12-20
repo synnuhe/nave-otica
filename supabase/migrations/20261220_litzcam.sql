@@ -81,3 +81,35 @@ revoke execute on function public._litzcam_ref(text, date) from public, anon, au
 create table if not exists public.litzcam_cfg (id int primary key default 1 check (id = 1), hash text not null, em timestamptz not null default now());
 alter table public.litzcam_cfg enable row level security;
 revoke all on public.litzcam_cfg from anon, authenticated;
+
+-- 20/12/2026 (Synnuhê): não pedir o PIN de novo nos relatórios. Ao entrar na Gestão com o PIN dele ou da Rúbia,
+-- o aparelho ganha uma chave (vale 120 dias; só o sha256 fica no banco). Sair da conta ou entrar no modo equipe apaga a chave.
+create table if not exists public.ges_chaves (hash text primary key, por text not null check (por in ('pai','mae')), criado_em timestamptz not null default now(), expira timestamptz not null);
+alter table public.ges_chaves enable row level security;
+revoke all on public.ges_chaves from anon, authenticated;
+
+create or replace function public.ges_chave_criar(p_por text, p_pin text) returns text
+language plpgsql security definer set search_path to 'public', 'extensions' as $$
+declare t text;
+begin
+  if not public.tem_acesso() then return null; end if;
+  if not public._ger_pin_ok(p_por, p_pin) then return null; end if;
+  delete from public.ges_chaves where expira < now();
+  t := encode(gen_random_bytes(24), 'hex');
+  insert into public.ges_chaves (hash, por, expira) values (encode(digest(t, 'sha256'), 'hex'), p_por, now() + interval '120 days');
+  return t;
+end $$;
+
+create or replace function public._litz_ok(p_por text, p_pin text) returns boolean
+language plpgsql security definer set search_path to 'public', 'extensions' as $$
+begin
+  if p_pin like 'chave:%' then
+    if exists (select 1 from public.ges_chaves where hash = encode(digest(substr(p_pin, 7), 'sha256'), 'hex') and por = p_por and expira > now()) then return true; end if;
+    perform pg_sleep(0.6); return false;
+  end if;
+  return public._ger_pin_ok(p_por, p_pin);
+end $$;
+revoke execute on function public._litz_ok(text, text) from public, anon, authenticated;
+revoke execute on function public.ges_chave_criar(text, text) from public, anon;
+grant execute on function public.ges_chave_criar(text, text) to authenticated;
+-- as funções da Litz Cam e ges_relatorio_loja passam a usar _litz_ok (PIN ou chave do aparelho)

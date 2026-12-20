@@ -68,7 +68,7 @@
   var REAIS = { 'Mes.dc.html': 'Dados reais · histórico SS Ótica', 'Main.dc.html': 'Ao vivo · NAVE', 'Sede.dc.html': 'Dados reais' };
   window.__gesGlobais = function (tela) { var q = G.quem || GERS.pai; return { __badge: REAIS[tela] || 'Dados de exemplo (tela em construção)', __ini: q[2], __nome: q[1] }; };
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.trim() === 'Sair') { e.preventDefault(); sairGer(); } }, true);
-  function sairGer() { if (!confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) return; try { sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.replace(location.pathname); }
+  function sairGer() { if (!confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) return; try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.replace(location.pathname); }
 
   /* ---------- entrada: login da loja (se precisar) + PIN da gerência ---------- */
   function sha256(m){var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
@@ -105,12 +105,15 @@
       [].forEach.call(document.querySelectorAll('#gesGate [data-eq]'), function (b) { b.onclick = function () { quem = b.dataset.eq; pin = ''; desenha(PINH[quem] ? '' : EQG[quem][1] + ' ainda não tem PIN.'); }; });
       [].forEach.call(document.querySelectorAll('#gesGate [data-k]'), function (b) { b.onclick = function () { tecla(b.dataset.k); }; });
       var cxG = document.querySelector('#gesGate .cx'), sc = document.createElement('a'); sc.href = '#'; sc.textContent = 'Computador de outra pessoa? Sair da conta da loja'; sc.style.cssText = 'display:block;text-align:center;margin-top:14px;font-size:13px;color:#8A95AB;text-decoration:underline';
-      sc.onclick = function (e) { e.preventDefault(); try { sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
+      sc.onclick = function (e) { e.preventDefault(); try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
     };
-    var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { entra(quem); try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
+    var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { entra(quem); try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} guardaChave(quem, pin); abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
     desenha();
   }
+  /* 20/12/2026: chave do aparelho para os relatórios (Litz Cam) não pedirem o PIN de novo. Só Synnuhê/Rúbia; modo equipe apaga. */
+  function guardaChave(q, pin) { try { localStorage.removeItem('ges-chave'); } catch (_) {} if (!GERS[q]) return;
+    api('POST', 'rpc/ges_chave_criar', { p_por: q, p_pin: pin }).then(function (c) { if (typeof c === 'string' && c.length > 20) try { localStorage.setItem('ges-chave', JSON.stringify({ q: q, c: c })); } catch (_) {} }).catch(function () {}); }
   function entra(q) { if (GERS[q]) { G.quem = GERS[q]; window.GES_EQUIPE = null; } else { G.quem = EQG[q]; window.GES_EQUIPE = { id: q, nome: EQG[q][1] }; } }
   function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); if (window.__naveStart) window.__naveStart();
     if (window.GES_EQUIPE) { var ib = document.getElementById('gIAbtn'); if (ib) ib.remove(); setTimeout(function () { if (window.GESFX) window.GESFX.abre('notas'); }, 50); return; }

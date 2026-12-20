@@ -206,5 +206,8 @@ if 'maximum-scale=1' not in saida: raise SystemExit('viewport não trocado')
 open(os.path.join(RAIZ, 'gestao', 'index.html'), 'w', encoding='utf8').write(saida)
 import shutil
 for _f in ('apple-touch-icon.png', 'icone-192.png', 'icone-512.png'): shutil.copy(os.path.join(RAIZ, 'fonte', 'gestao', 'pwa', _f), os.path.join(RAIZ, 'gestao', _f))
+# 20/12/2026: pdf.js (visualizador dos relatórios da Litz Cam), copiado de fonte/gestao/pdfjs
+os.makedirs(os.path.join(RAIZ, 'gestao', 'pdfjs'), exist_ok=True)
+for _f in ('pdf.min.mjs', 'pdf.worker.min.mjs', 'LICENSE'): shutil.copy(os.path.join(RAIZ, 'fonte', 'gestao', 'pdfjs', _f), os.path.join(RAIZ, 'gestao', 'pdfjs', _f))
 open(os.path.join(RAIZ, 'gestao', 'manifest.webmanifest'), 'w', encoding='utf8').write(json.dumps({'name': 'NAVE Gestão', 'short_name': 'NAVE Gestão', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#FFFFFF', 'theme_color': '#FFFFFF', 'icons': [{'src': 'icone-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'}, {'src': 'icone-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'}]}, ensure_ascii=False, indent=1))
 print('ok gestao/index.html', round(len(saida.encode()) / 1024), 'KB')
