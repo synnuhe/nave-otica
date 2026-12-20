@@ -46,3 +46,6 @@ end $$;
 revoke execute on function public.minhas_metas(text,text), public.meta_trofeu(text,text,date,numeric,numeric) from public, anon;
 grant execute on function public.minhas_metas(text,text), public.meta_trofeu(text,text,date,numeric,numeric) to authenticated;
 revoke execute on function public._func_id(text) from public, anon, authenticated;
+
+-- 20/12/2026 (Synnuhê): meta da equipe para o dono (quem='equipe'): meta lançada em nave_config metas[mês].equipe
+-- ou a soma das metas das cinco; vendas da loja toda. salvar_meta e meta_trofeu aceitam 'equipe'. (aplicado via migração metas_equipe)
