@@ -1,5 +1,5 @@
 // NAVE · Gestão da IA — Supabase Edge Function "ia-gestao" · v1 (13/12/2026)
-// Para o Synnuhê e a Rúbia: lê as conversas das meninas com a IA num dia e devolve
+// Para o Synnuhê e a Rubia: lê as conversas das meninas com a IA num dia e devolve
 // o resumo, as principais dúvidas, o que travou no app e sugestões do que ensinar à IA.
 // A chave da API (ANTHROPIC_API_KEY) fica só aqui, no cofre do Supabase.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -13,7 +13,7 @@ const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const NOMES: Record<string, string> = {
-  juliana: "Juliana", glaucia: "Gláucia", sandi: "Sandy", nicole: "Nycole", gabriele: "Gabriele", pai: "Synnuhê", mae: "Rúbia",
+  juliana: "Juliana", glaucia: "Gláucia", sandi: "Sandy", nicole: "Nycole", gabriele: "Gabriele", pai: "Synnuhê", mae: "Rubia",
 };
 const MODELO = "claude-sonnet-5-5";
 
@@ -78,3 +78,4 @@ ${manual}`;
   try { return json(JSON.parse(m ? m[0] : txt)); }
   catch { return json({ resumo: txt.slice(0, 3000) }); }
 });
+
