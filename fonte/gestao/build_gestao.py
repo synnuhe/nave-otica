@@ -195,7 +195,8 @@ saida = saida.replace('</body>', '<script>\n' + nuv + '\n</script>\n<script>\n' 
 os.makedirs(os.path.join(RAIZ, 'gestao'), exist_ok=True)
 # 16/12/2026 (regra do Synnuhê): confere a sintaxe de todo o JavaScript antes de gravar; com erro, não grava nem publica
 import subprocess, tempfile, shutil as _sh
-if _sh.which('node'):
+if not _sh.which('node'): raise SystemExit('ERRO: node não encontrado — sem ele não dá para conferir a sintaxe da Gestão. NÃO publique.')  # auditoria 20/12/2026: antes pulava em silêncio
+if True:
     for _i, _js in enumerate(re.findall(r'<script>(.*?)</script>', saida, re.S)):
         with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf8') as _f: _f.write(_js)
         _r = subprocess.run(['node', '--check', _f.name], capture_output=True, text=True)
