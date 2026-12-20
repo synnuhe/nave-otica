@@ -28,6 +28,24 @@
             reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [],
             filaEm: +(localStorage.getItem(K_FILA_EM) || 0), filaPronta: false, novos: [], erroFila: false, recusados: ler(K_RECUSADOS, []) };
 
+  /* Fase 2 da auditoria (21/12/2026): sessão individual dada pelo SERVIDOR depois do PIN (pin_entrar). O token vai no
+     cabeçalho x-nave-sessao; o banco decide o que cada pessoa pode fazer. Na Gestão fica só na aba (sessionStorage).
+     Enquanto o banco não tiver a migração nova, nada disso é usado (o app funciona como antes). */
+  var NA_GESTAO = /\/gestao(\/|$)/.test(location.pathname || ''), K_PIN = NA_GESTAO ? 'nave-sessao-pin-gestao' : 'nave-sessao-pin',
+      K_V2 = 'nave-servidor-v2', K_VERSOES = 'nave-nuvem-versoes';
+  var ARM_PIN = (function () { try { return NA_GESTAO ? sessionStorage : localStorage; } catch (e) { return null; } })();
+  function lerPin() { try { var v = ARM_PIN && ARM_PIN.getItem(K_PIN); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function gravarPin() { try { if (!ARM_PIN) return; if (S.pinSess) ARM_PIN.setItem(K_PIN, JSON.stringify(S.pinSess)); else ARM_PIN.removeItem(K_PIN); } catch (e) {} }
+  S.pinSess = lerPin(); S.v2 = localStorage.getItem(K_V2) === '1'; S.semCab = false;
+  S.versoes = ler(K_VERSOES, null); S.versoesProntas = !!(S.versoes && S.versoes.__prontas); if (!S.versoes) S.versoes = {};
+  S.temVersao = !!S.versoes.__temVersao;
+  function gravarVersoes() { gravar(K_VERSOES, S.versoes); }
+  function sessaoValida() { return !!(S.pinSess && S.pinSess.token && Date.parse(S.pinSess.expira_em) > Date.now()); }
+  function cabecalhos() {
+    if (!S.v2 || S.semCab) return {};
+    var h = { 'x-nave-aparelho': aparelho }; if (sessaoValida()) h['x-nave-sessao'] = S.pinSess.token; return h;
+  }
+
   /* 18/12/2026: a fila de envio e as vendas recusadas ficam no IndexedDB do aparelho (cabe muito mais que o localStorage).
      O localStorage guarda uma cópia só se couber; se nenhum dos dois conseguir gravar, o selo fica vermelho. */
   var IDB = null;
@@ -93,11 +111,12 @@
 
   /* ---------- REST ---------- */
   async function rest(metodo, caminho, corpo, extra) {
-    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' };
+    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, cb = cabecalhos();
+    for (var c in cb) h[c] = cb[c];
     for (var k in (extra || {})) h[k] = extra[k];
     var r = await fetch(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined });
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
-    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; throw e; }
+    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
     var txt = await r.text(); return txt ? JSON.parse(txt) : null;
   }
 
@@ -111,13 +130,25 @@
   function salvarEstado(chave, dados, quem) { enfileirar({ t: 'estado', k: chave, d: dados, q: quem || null, em: Date.now() }); }
   function evento(acao, os, detalhes, quem) { enfileirar({ t: 'evento', k: acao, os: os || null, d: detalhes || null, q: quem || null, em: Date.now() }); }
 
+  function versaoBase(it) {
+    if (!S.temVersao) return null;                    /* banco ainda sem controle de versão: grava como antes */
+    if (S.versoes[it.k] != null) return S.versoes[it.k];
+    return S.versoesProntas && !it.forcar ? 0 : null;  /* número que o banco nunca mostrou a este aparelho = OS nova */
+  }
   async function enviar() {
     if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
     S.enviando = true;
     try {
       while (S.fila.length) {
         var it = S.fila[0];
-        if (it.t === 'os') await rest('POST', 'registros?on_conflict=os', { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        if (it.t === 'os') {
+          /* versão da OS que este aparelho viu (0 = OS nova). O banco recusa (409) se outro aparelho mudou a OS antes: nada é sobrescrito em silêncio.
+             it.forcar = a funcionária viu o aviso de conflito e mandou gravar por cima da versão atual (o histórico guarda as duas). */
+          var corpo = { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, vb = versaoBase(it);
+          if (vb !== null) corpo.versao_base = vb;
+          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') });
+          if (resp && resp[0] && resp[0].versao != null) { S.versoes[it.k] = resp[0].versao; gravarVersoes(); }
+        }
         else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
         else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' });
         S.fila.shift(); gravarFila();
@@ -126,9 +157,10 @@
     } catch (e) {
       S.online = !(e instanceof TypeError); // TypeError = sem rede
       if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
-        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300);
-        S.recusados.push({ item: it0, erro: erro, quando: Date.now() }); gravarRecusados(); gravarFila();
-        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
+        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
+        S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
+        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
         gravarFila(); setTimeout(enviar, 1000);
       }
     } finally { S.enviando = false; avisar(); }
@@ -137,14 +169,14 @@
   /* ---------- Vendas recusadas pelo banco: a funcionária vê e pode tentar de novo ---------- */
   function reenviarRecusados() {
     var R = S.recusados; S.recusados = []; gravarRecusados();
-    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
+    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (x.conflito) it.forcar = true; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
     gravarFila(); avisar(); enviar();
   }
   function painelRecusados() {
     var v = document.getElementById('nave-recusados'); if (v) v.remove();
     var d = document.createElement('div'); d.id = 'nave-recusados';
     var lin = S.recusados.map(function (x) { var it = x.item || {}; return '<li><b>' + (it.t === 'os' ? 'OS ' + esc(it.k) : it.t === 'estado' ? 'Dados da loja (' + esc(it.k) + ')' : 'Registro ' + esc(it.k)) + '</b><small>' +
-      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + esc(String(x.erro || '').slice(0, 160)) + '</small></li>'; }).join('');
+      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + (x.conflito ? 'Outro aparelho mudou esta OS antes. A versão do outro aparelho está no app; esta aqui ficou guardada. “Tentar de novo” grava esta por cima (as duas ficam no histórico).' : esc(String(x.erro || '').slice(0, 160))) + '</small></li>'; }).join('');
     d.innerHTML = '<style>#nave-recusados{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:Inter,-apple-system,sans-serif}' +
       '#nave-recusados .cx{width:min(420px,92vw);max-height:80vh;overflow:auto;background:#141c2e;color:#eaf2ff;border:1px solid #ff5a6e;border-radius:18px;padding:20px}' +
       '#nave-recusados h2{margin:0 0 6px;font-size:18px;color:#ff8a98}#nave-recusados p{margin:0 0 12px;font-size:13px;opacity:.85}#nave-recusados ul{margin:0 0 14px;padding:0;list-style:none}' +
@@ -178,16 +210,20 @@
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
+      if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; } }
+      if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
     });
-    gravar(K_SINC, S.sinc);
+    gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
   }
   async function sincronizar() {
     if (!S.sessao) return;
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
-    try { await enviar(); var n = await puxar('registros', 'os'); await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+    if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
+    try { await enviar(); var n = await puxar('registros', 'os');
+      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();
@@ -303,6 +339,37 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 
+  /* ---------- PIN conferido no servidor (Fase 2) ---------- */
+  function marcaV2() { if (!S.v2) { S.v2 = true; try { localStorage.setItem(K_V2, '1'); } catch (e) {} } }
+  /* devolve {ok,quem,perfil} | {erro:'pin'|'bloqueado'|'repetido'|'sem_acesso'} | {indisponivel:true,motivo} (sem rede ou banco antigo: o app usa o modo antigo/offline) */
+  async function entrarPin(pin, quem) {
+    var r;
+    try { r = await rest('POST', 'rpc/pin_entrar', { p_pin: String(pin || ''), p_quem: quem || null, p_aparelho: aparelho }); }
+    catch (e) {
+      if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
+      if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) return { indisponivel: true, motivo: 'servidor_antigo' };
+      return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
+    }
+    if (r && r.ok && r.token) {
+      marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
+      await testaCabecalho(); avisar();
+      return { ok: true, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em };
+    }
+    if (r && r.erro) marcaV2();
+    return r || { erro: 'vazio' };
+  }
+  /* se a rede bloquear os cabeçalhos novos (CORS), o app não pode parecer "sem internet": desliga os cabeçalhos e registra */
+  async function testaCabecalho() {
+    try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
+    catch (e) { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+  }
+  async function sairPin() {
+    var tinha = sessaoValida();
+    if (tinha) { try { await rest('POST', 'rpc/pin_sair', {}); } catch (e) {} }
+    S.pinSess = null; gravarPin(); avisar();
+  }
+  function sessaoPin() { return sessaoValida() ? { quem: S.pinSess.quem, perfil: S.pinSess.perfil, expira_em: S.pinSess.expira_em } : null; }
+
   /* ---------- Impressora térmica da loja: fila no banco, o computador da loja imprime ---------- */
   async function imprimirTermica(dados) { return imprimirNaLoja('termica', dados); }
   async function imprimirNaLoja(impressora, dados) {
@@ -315,5 +382,6 @@
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
+    entrarPin: entrarPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();
