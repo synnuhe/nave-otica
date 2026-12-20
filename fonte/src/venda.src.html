@@ -1617,7 +1617,7 @@ function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e
 function posPin(e){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
   if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
     folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
-      {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
+      {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+esc(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
       {html:'<div class="av">+</div><div><b>Atender outro cliente</b><small>Esta venda fica salva e você volta nela depois</small></div>',on:()=>{fechaSheet();novaVenda(e);}}]);}
   else novaVenda(e);}
 $('enKp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<button type="button" data-k="${k}" aria-label="${k==='⌫'?'Apagar':k}">${k}</button>`:'<span></span>').join('');
@@ -1639,7 +1639,7 @@ function tocaPessoa(id){comoPessoa(id,()=>tocaPessoa2(id));}
 function tocaPessoa2(id){const e=pessoa(id),C=clientesDe(id);
   if(!C.length){S.pinVez=id===vezDe();posPin(S.sess);return;}
   folha(e[1],'Escolha o cliente ou comece um novo atendimento.',[
-    ...C.map(c=>({html:`<div class="av" style="--c:var(--sc,var(--cyan))">${(c.cli||'?')[0]}</div><div><b>${c.cli||'Cliente sem nome'}</b><small>${c.fase||'em atendimento'} · ${ha(c.ini||c.t)}</small></div><span class="tag t-mute">Continuar</span>`,
+    ...C.map(c=>({html:`<div class="av" style="--c:var(--sc,var(--cyan))">${esc((c.cli||'?')[0])}</div><div><b>${esc(c.cli||'Cliente sem nome')}</b><small>${c.fase||'em atendimento'} · ${ha(c.ini||c.t)}</small></div><span class="tag t-mute">Continuar</span>`,
       on:()=>{fechaSheet();if(!c.salva){show('venda');return;}const x=S.salvas[c.os];guardaAtual();delete S.salvas[x.os];restore(x,S.sess);loga(id,'voltou ao cliente '+(x.cliente||'sem nome'));}})),
     {html:`<div class="av">+</div><div><b>Novo cliente</b><small>${situacao(id)==='ocupada'?'Ela está marcada como ocupada':'Atender mais um'}</small></div>`,on:()=>{fechaSheet();S.pinVez=id===vezDe();novaVenda(S.sess);}}]);
 }
@@ -1653,7 +1653,7 @@ $('kp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;$
     if(pc.ok){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
       if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
         folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
-          {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
+          {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+esc(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
           {html:'<div class="av">+</div><div><b>Atender outro cliente</b><small>Esta venda fica salva e você volta nela depois</small></div>',on:()=>{fechaSheet();novaVenda(e);}}]);}
       else novaVenda(e);}
     else{$('dots').className='dots err';$('pinMsg').textContent=pc.msg||'PIN incorreto. Tente de novo.';S.pin='';setTimeout(dots,350);}
@@ -3465,7 +3465,7 @@ function renderOS(){
   $('etabs').querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{S.osEtapa=+b.dataset.et;renderOS();});
   const L=base.filter(r=>S.osEtapa===8?temAss(r):S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
   $('oslist').innerHTML=L.slice(0,80).map(r=>{const sd=saldoDe(r),ac=acaoDe(r);return `<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}">
-    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}${r.semPag?(r.perdida?' <span class="tag" style="padding:2px 8px;background:rgba(255,77,106,.18);color:#FF8FA3">venda perdida</span>':' <span class="tag" style="padding:2px 8px;background:rgba(255,196,0,.18);color:#FFD27A">⏳ cliente ainda não pagou</span>'):''}<small>${r.cli.nome||'Sem nome'} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
+    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}${r.semPag?(r.perdida?' <span class="tag" style="padding:2px 8px;background:rgba(255,77,106,.18);color:#FF8FA3">venda perdida</span>':' <span class="tag" style="padding:2px 8px;background:rgba(255,196,0,.18);color:#FFD27A">⏳ cliente ainda não pagou</span>'):''}<small>${esc(r.cli.nome||'Sem nome')} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
     ${ac.length?`<span class="acs">${ac.map(a=>`<span class="ac"><i></i>${a}</span>`).join('')}</span>`:''}</div>
     <span class="r">${brl(r.total)}${sd>0?`<em>falta ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nada aqui. Tudo em dia.</p>';
   $('oslist').querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>abrirOS(b.dataset.os));
@@ -3988,7 +3988,7 @@ function abrirOS(os){
     <button class="btn alt" type="button" id="fCupom">🧾 ${r.cupom&&r.cupom.numero?'Ver, imprimir ou mandar o cupom':'Emitir cupom fiscal'}</button>
     <p class="note">O cupom sai na entrega dos óculos, com o valor total da venda. O sinal não leva cupom.</p></div>`:''}
   <div class="sec"><header><h2>Cliente</h2></header>
-    <div class="kv"><span>Nome</span><b>${r.cli.nome||'—'}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
+    <div class="kv"><span>Nome</span><b>${esc(r.cli.nome||'—')}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
   </div>
   <div class="sec"><header><h2>Itens e pagamento</h2></header>
     <div class="sum">${linhasHTML(r.itens)}<div class="tot"><span>Total</span><b>${brl(r.total)}</b></div></div>
@@ -4472,7 +4472,7 @@ function renderCli(){
   const L=clientes().filter(c=>!q||norm(c.nome).includes(q)||(qd&&((c.tel||'').replace(/\D/g,'').includes(qd)||(c.cpf||'').replace(/\D/g,'').includes(qd))))
     .sort((a,b)=>Math.max(...b.regs.map(r=>r.data))-Math.max(...a.regs.map(r=>r.data)));
   $('clid').hidden=true;$('clilist').hidden=false;
-  $('clilist').innerHTML=L.slice(0,50).map(c=>{const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);return `<button class="osrow" type="button" data-ck="${c.k}" style="--ec:var(--violet,#8B5CFF)"><div><b>${c.nome}</b>${c.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${c.tel||'sem telefone'} · ${c.regs.length} ${c.regs.length===1?'compra':'compras'} · última ${fmtData(Math.max(...c.regs.map(r=>r.data)))}</small></div><span class="r">${sd>0?`<em>deve ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nenhum cliente encontrado.</p>';
+  $('clilist').innerHTML=L.slice(0,50).map(c=>{const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);return `<button class="osrow" type="button" data-ck="${c.k}" style="--ec:var(--violet,#8B5CFF)"><div><b>${esc(c.nome)}</b>${c.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${c.tel||'sem telefone'} · ${c.regs.length} ${c.regs.length===1?'compra':'compras'} · última ${fmtData(Math.max(...c.regs.map(r=>r.data)))}</small></div><span class="r">${sd>0?`<em>deve ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nenhum cliente encontrado.</p>';
   $('clilist').querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>fichaCli(b.dataset.ck));
   ssCliLista(L);
 }
@@ -4542,7 +4542,7 @@ function fichaCli(k){
   const c=clientes().find(x=>x.k===k);if(!c)return;const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);
   $('clilist').hidden=true;$('clid').hidden=false;
   $('clid').innerHTML=`<button class="link" type="button" id="cliBack" style="padding-left:0">‹ Voltar aos clientes</button>
-   <div class="sec"><header><h2>${c.nome}</h2>${sd>0?`<span class="tag t-amber">deve ${brl(sd)}</span>`:'<span class="tag t-green">sem saldo</span>'}</header>
+   <div class="sec"><header><h2>${esc(c.nome)}</h2>${sd>0?`<span class="tag t-amber">deve ${brl(sd)}</span>`:'<span class="tag t-green">sem saldo</span>'}</header>
     <div class="kv"><span>Telefone</span><b>${c.tel||'—'}</b><span>CPF</span><b>${c.cpf||'—'}</b><span>Compras</span><b>${c.regs.length}</b></div>
     <button class="btn" type="button" id="cliVenda">Nova venda para este cliente</button></div>
    <div class="sec"><header><h2>Receitas</h2></header>${rxCartoes(c)||'<p class="note">Nenhuma receita registrada.</p>'}</div>
@@ -4585,7 +4585,7 @@ function osAtrasadas(){
   return `<div class="tiles"><div class="tile"><span>Para enviar ao laboratório</span><b>${P.enviar}</b></div><div class="tile"><span>No laboratório</span><b>${P.lab}</b></div><div class="tile"><span>Voltaram: arrumar</span><b>${P.arrumar}</b></div><div class="tile"><span>Aguardando retirada</span><b>${P.retirada}</b></div><div class="tile"><span>Notas a emitir</span><b>${P.nf}</b></div></div>
   ${(()=>{const A=emAlerta();return `<div class="lbl">Previsão de entrega vencida ou vencendo (dias úteis)</div>${A.length?`<div class="lista">${A.map(a=>`<button class="osrow" type="button" data-osg="${a.r.os}" style="--ec:${a.atr>0?'#FF5A6E':'var(--amber)'}"><div><b>${a.f.sub||a.r.os}</b><small>${escH(a.r.cli.nome||'')} · ${rotAlerta(a)}</small></div><span class="r">${fmtPv(a.pv)}</span></button>`).join('')}</div>`:'<p class="note">Todas as previsões em dia.</p>'}`;})()}
   <div class="lbl">OS paradas há mais tempo do que deviam</div>
-  ${L.length?`<div class="lista">${L.map(r=>`<button class="osrow" type="button" data-osg="${r.os}" style="--ec:${ETCOR[r.etapa]}"><div><b>${r.os}</b><small>${r.cli.nome} · ${ETAPAS[r.etapa]} · ${pessoa(r.dona)[1]}</small></div><span class="r">${dias(r)} dias</span></button>`).join('')}</div>`:'<p class="note">Nenhuma OS atrasada.</p>'}`;
+  ${L.length?`<div class="lista">${L.map(r=>`<button class="osrow" type="button" data-osg="${r.os}" style="--ec:${ETCOR[r.etapa]}"><div><b>${r.os}</b><small>${esc(r.cli.nome)} · ${ETAPAS[r.etapa]} · ${pessoa(r.dona)[1]}</small></div><span class="r">${dias(r)} dias</span></button>`).join('')}</div>`:'<p class="note">Nenhuma OS atrasada.</p>'}`;
 }
 function aoVivo(){return corridaHTML(true)+aoVivoBase();}
 function aoVivoBase(){
@@ -4595,7 +4595,7 @@ function aoVivoBase(){
   const equipe=S.fila.map(id=>{const e=pessoa(id),st=situacao(id),C=clientesDe(id),vh=H.filter(r=>r.dona===id);
     return `<div class="gv" style="--sc:${ST[st][1]}"><div class="gv-hd"><div class="av" style="--c:var(--sc)">${e[1][0]}</div><div><b>${e[1]}</b><small>${ST[st][0]}${id===vez?' · é a vez dela':''}</small></div>
       <span class="gv-v">${vh.length} ${vh.length===1?'venda':'vendas'}<b>${brl(vh.reduce((t,r)=>t+r.total,0))}</b></span></div>
-      ${C.map(c=>`<div class="gv-c"><span>${c.cli||'Cliente sem nome'}</span><em class="${/finaliz|pagamento/.test(c.fase)?'fim':''}">${c.fase||'em atendimento'}</em><small>${ha(c.ini||c.t)}${c.valor?' · '+brl(c.valor):''}</small></div>`).join('')}</div>`;}).join('');
+      ${C.map(c=>`<div class="gv-c"><span>${esc(c.cli||'Cliente sem nome')}</span><em class="${/finaliz|pagamento/.test(c.fase)?'fim':''}">${c.fase||'em atendimento'}</em><small>${ha(c.ini||c.t)}${c.valor?' · '+brl(c.valor):''}</small></div>`).join('')}</div>`;}).join('');
   const L=S.log.filter(l=>l[0]>=hoje.getTime()).slice(0,60);
   return `<div class="tiles">${tile('Vendas hoje',H.length)}${tile('Faturado hoje',brl(fat))}${tile('Recebido hoje',brl(rec))}${tile('Clientes na loja agora',A.length,vez?'Na vez: '+pessoa(vez)[1]:'Ninguém disponível')}</div>
   <div class="lbl">Equipe agora</div><div class="gvs">${equipe}</div>
@@ -4971,7 +4971,7 @@ function editorFaltas(r){
     return `<div class="rxc">${c==='cil'?'<span class="sgf">−</span>':c==='add'?'<span class="sgf">+</span>':''}<input class="in" id="${id}" data-rx="${c}" inputmode="numeric" placeholder="${c==='eixo'?'0°':'0,00'}" value="${c==='eixo'&&val?String(val).replace(/°/g,'')+'°':val}"></div>`;};
   const md=(k,key,t,ph,g)=>`<div class="f"><label for="ed${k}-${key}">${t}</label><input class="in" id="ed${k}-${key}" ${g?'data-gr="1"':'data-med="1"'} inputmode="numeric" placeholder="${ph}" value="${rasc(r,`ed${k}-${key}`,r.fichas[k].md[key]||'')}"></div>`;
   return `<div class="sec edf" id="edFaltas"><header><h2>${(S.edTodas||{})[r.os]&&!faltasOS(r).length?'Editar dados':'Completar dados'}</h2>${faltasOS(r).length?`<span class="tag t-amber">falta para o laboratório</span>${(S.edTodas||{})[r.os]?'':'<button type="button" class="chip" id="edTudo">Editar tudo</button>'}`:`<button type="button" class="chip" id="edFecha">Fechar</button>`}</header>
-   ${r.fichas.map((f,k)=>{const tudo=(S.edTodas||{})[r.os];const it=tudo?['receita','medidas','medidas da armação']:faltasFicha(f);if(!it.length)return '';return `<div class="edb"><div class="edt"><b>${f.sub}</b><span>${f.cliente||''} · ${f.produto||''}</span>${k>0?`<button type="button" class="chip" data-edcopia="${k}">Copiar da ficha ${r.fichas[k-1].sub.slice(-3)}</button>`:''}</div>
+   ${r.fichas.map((f,k)=>{const tudo=(S.edTodas||{})[r.os];const it=tudo?['receita','medidas','medidas da armação']:faltasFicha(f);if(!it.length)return '';return `<div class="edb"><div class="edt"><b>${f.sub}</b><span>${esc(f.cliente||'')} · ${esc(f.produto||'')}</span>${k>0?`<button type="button" class="chip" data-edcopia="${k}">Copiar da ficha ${r.fichas[k-1].sub.slice(-3)}</button>`:''}</div>
      ${tudo||r.fichas.length>1?`<div class="f"><label for="ed${k}-nome">Nome de quem vai usar</label><input class="in" id="ed${k}-nome" autocomplete="off" value="${esc(rasc(r,`ed${k}-nome`,f.cliente||''))}"></div>`:''}
      ${it.includes('receita')?`<div class="lbl">Receita</div><div class="chips"><button class="chip ia-btn" type="button" data-iaed="${k}">✨ Ler receita com IA (foto ou arquivo)</button></div><div class="iamsg" id="iamsgEd${k}" hidden></div><div class="rx edrx"><span></span><span class="rh">Esférico</span><span class="rh">Cilíndrico</span><span class="rh">Eixo</span><span class="rh">Adição</span>
        ${['OD','OE'].map(o=>`<span class="re">${o}</span>${['esf','cil','eixo','add'].map(c=>rxIn(k,o,c,f.rx[o]&&f.rx[o][c])).join('')}`).join('')}</div>`:''}
