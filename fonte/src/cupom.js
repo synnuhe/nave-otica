@@ -16,7 +16,7 @@
   /* ---------- servidor ---------- */
   async function chama(corpo) {
     var N = window.NaveNuvem, tk = await N.token(), api = N.chaveApi();
-    var r = await fetch(api.url + '/functions/v1/nfe', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, apikey: api.chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    var r = await fetch(api.url + '/functions/v1/nfe', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + tk, apikey: api.chave, 'Content-Type': 'application/json' }, NaveNuvem.cabecalhos ? NaveNuvem.cabecalhos() : {}), body: JSON.stringify(corpo) });
     var j = await r.json().catch(function () { return { erro: 'resposta' }; }); j._http = r.status; return j;
   }
   /* fila: se algum cupom ficou sem resposta (internet/Sefaz fora), o servidor tenta de novo sem duplicar */

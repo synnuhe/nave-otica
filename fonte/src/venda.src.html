@@ -1359,9 +1359,38 @@ function sha256(m){const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c2
   return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');}
 let PINH={};try{PINH=JSON.parse(localStorage.getItem('nave_pinh')||'{}')||{};}catch(_){PINH={};}
 function pinOk(e,pin){const h=e&&PINH[e[0]];return !!(h&&sha256(h[0]+':'+pin)===h[1]);}
-const semPins=()=>!Object.keys(PINH).length;
-async function carregaPins(){if(!window.NaveNuvem||!NaveNuvem.api)return;try{const L=await NaveNuvem.api('GET','pessoas_pin?select=id,sal,hash');if(Array.isArray(L)&&L.length){PINH={};L.forEach(x=>PINH[x.id]=[x.sal,x.hash]);try{localStorage.setItem('nave_pinh',JSON.stringify(PINH));}catch(_){}}}catch(_){}}
+const servidorPin=()=>!!(window.NaveNuvem&&NaveNuvem.modoServidor&&NaveNuvem.modoServidor());
+const semPins=()=>!servidorPin()&&!Object.keys(PINH).length;
+async function carregaPins(){if(!window.NaveNuvem||!NaveNuvem.api||servidorPin())return;try{const L=await NaveNuvem.api('GET','pessoas_pin?select=id,sal,hash');if(Array.isArray(L)&&L.length){PINH={};L.forEach(x=>PINH[x.id]=[x.sal,x.hash]);try{localStorage.setItem('nave_pinh',JSON.stringify(PINH));}catch(_){}}}catch(_){}}
 const ehGer=id=>!!(id&&GER[id]);
+/* Fase 2 da auditoria (21/12/2026): o PIN passa a ser conferido no SERVIDOR (pin_entrar), que devolve a sessão individual
+   usada pelo banco para liberar ou negar cada operação. Os resumos de PIN de todas deixam de ficar no aparelho.
+   Sem internet: entra só funcionária que já entrou on-line neste aparelho (verificador PBKDF2 local, só dela);
+   a gerência precisa de internet. Com o banco ainda antigo, tudo funciona como antes (PINH). */
+let PINOFF={};try{PINOFF=JSON.parse(localStorage.getItem('nave-pin-off')||'{}')||{};}catch(_){PINOFF={};}
+const PIN_MSG={pin:'PIN incorreto. Tente de novo.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos ou chame a gerência.',repetido:'Este PIN está repetido. Fale com a gerência.',sem_acesso:'Este aparelho saiu do login da loja. Chame a gerência.'};
+const hex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('');
+async function pinDeriva(quem,pin,sal){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveBits']);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(sal+':'+quem),iterations:100000},k,256)));}
+async function pinGuardaOff(quem,pin){try{if(ehGer(quem))delete PINOFF[quem];else{const sal=hex(crypto.getRandomValues(new Uint8Array(12)));PINOFF[quem]=[sal,await pinDeriva(quem,pin,sal)];}
+  localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF));}catch(_){}}
+async function pinOff(quem,pin){const h=PINOFF[quem];if(!h||ehGer(quem))return false;try{return (await pinDeriva(quem,pin,h[0]))===h[1];}catch(_){return false;}}
+function pinSaiServidor(){PINH={};try{localStorage.removeItem('nave_pinh');}catch(_){}} /* modo servidor: os resumos antigos de TODOS os PINs saem deste aparelho */
+async function pinConfere(e,pin){ /* PIN de uma pessoa já escolhida → {ok,msg} */
+  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=await NaveNuvem.entrarPin(pin,e[0]);
+    if(r.ok){pinSaiServidor();await pinGuardaOff(e[0],pin);return {ok:true};}
+    if(!r.indisponivel)return {ok:false,msg:PIN_MSG[r.erro]||PIN_MSG.pin};}
+  if(servidorPin())return (await pinOff(e[0],pin))?{ok:true,off:true}:{ok:false,msg:ehGer(e[0])?'Sem internet: o PIN da gerência só é conferido on-line.':'PIN incorreto (ou sem internet e ainda não entrou on-line neste aparelho).'};
+  return {ok:pinOk(e,pin),msg:PIN_MSG.pin};}
+async function pinQuem(pin){ /* "Entrar com PIN": descobre quem é → {e} ou {msg} */
+  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=await NaveNuvem.entrarPin(pin,null);
+    if(r.ok){const e=TODOS().find(x=>x[0]===r.quem);if(e){pinSaiServidor();await pinGuardaOff(e[0],pin);return {e};}return {msg:'Este PIN é de alguém que não está na equipe deste app.'};}
+    if(!r.indisponivel)return {msg:PIN_MSG[r.erro]||'PIN não encontrado. Tente de novo.'};}
+  if(servidorPin()){for(const q in PINOFF)if(await pinOff(q,pin)){const e=TODOS().find(x=>x[0]===q);if(e)return {e,off:true};}
+    return {msg:'Sem internet: só entra quem já entrou on-line neste aparelho. A gerência precisa de internet.'};}
+  let ach=TODOS().filter(e=>pinOk(e,pin));if(ach.length!==1&&navigator.onLine){await carregaPins();ach=TODOS().filter(e=>pinOk(e,pin));} /* PIN trocado em outro aparelho */
+  return ach.length===1?{e:ach[0]}:{msg:semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':ach.length>1?'Este PIN está repetido. Fale com a gerência.':'PIN não encontrado. Tente de novo.'};}
+
 const S={fila:EQUIPE.map(e=>e[0]),seq:{},salvas:{},dona:null,hist:[],pessoa:null,pinDe:null,pin:'',tela:'fila',canal:'varejo',cats:new Set(),
   promo:'nao',lens:[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}],armModo:{1:'cat',2:'cat',3:'cat'},dot:{},autoP:{},pags:[],pgMeio:'Pix',parc:1,sinal:{},feito:false,os:''};
 const $=id=>document.getElementById(id);
@@ -1579,7 +1608,7 @@ function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderF
     ...minhas.map(x=>({html:`<div class="av">${(x.cliente||'?')[0]}</div><div><b>${esc(x.cliente||'Cliente sem nome')}</b><small>${x.os} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,
       on:()=>{fechaSheet();guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));}})),
     {html:'<div class="av">☰</div><div><b>Ir para a fila</b><small>As vendas continuam guardadas</small></div>',on:fechaSheet}]);}
-function sairSess(){S.gpin=null;try{localStorage.removeItem(SESS_K);}catch(_){}if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S.sess=null;S.ger=null;S.pessoa=null;S.dona=null;topo();renderFila();show('fila');abreEntrada();}
+function sairSess(){S.gpin=null;try{window.NaveNuvem&&NaveNuvem.sairPin&&NaveNuvem.sairPin();}catch(_){}try{localStorage.removeItem(SESS_K);}catch(_){}if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S.sess=null;S.ger=null;S.pessoa=null;S.dona=null;topo();renderFila();show('fila');abreEntrada();}
 /* quem vai mexer: a dona da sessão segue direto; outra pessoa digita o PIN e o aparelho passa a ser dela */
 function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e=pessoa(id);
   pedirPin(e,'Olá, '+e[1].replace(/ \(.*\)/,''),(S.sess?S.sess[1].replace(/ \(.*\)/,'')+' está com o aparelho. ':'')+'Digite o PIN de '+e[1].replace(/ \(.*\)/,''),p=>{
@@ -1598,10 +1627,9 @@ $('enBt').onclick=()=>{$('enBt').hidden=true;$('enPin').hidden=false;S.enPin='';
 $('enKp').onclick=ev=>{const k=ev.target.closest('button')?.dataset.k;if(!k)return;$('enDots').className='dots';$('enMsg').className='emsg';
   if(k==='⌫'){S.enPin=S.enPin.slice(0,-1);enDots();return}
   if(S.enPin.length>=4)return;S.enPin+=k;enDots();
-  if(S.enPin.length===4)setTimeout(async()=>{const pin=S.enPin;let ach=TODOS().filter(e=>pinOk(e,pin));
-    if(ach.length!==1&&navigator.onLine){await carregaPins();ach=TODOS().filter(e=>pinOk(e,pin));} /* PIN trocado em outro aparelho */
-    if(ach.length===1){S.enPin='';S.gpin=ehGer(ach[0][0])?pin:null;entrou(ach[0]);}
-    else{$('enDots').className='dots err';$('enMsg').className='emsg err';$('enMsg').textContent=semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':ach.length>1?'Este PIN está repetido. Fale com a gerência.':'PIN não encontrado. Tente de novo.';S.enPin='';setTimeout(enDots,350);}
+  if(S.enPin.length===4)setTimeout(async()=>{const pin=S.enPin;$('enMsg').textContent='Conferindo…';const q=await pinQuem(pin);$('enMsg').textContent='';
+    if(q.e){S.enPin='';S.gpin=ehGer(q.e[0])?pin:null;entrou(q.e);}
+    else{$('enDots').className='dots err';$('enMsg').className='emsg err';$('enMsg').textContent=q.msg;S.enPin='';setTimeout(enDots,350);}
   },160);};
 $('sairBt').onclick=()=>{const e=S.sess;if(!e)return;const v=temVenda();
   folha('Sair do aparelho?',(v?'A venda de '+(val('nome')||'cliente sem nome')+' fica guardada onde parou. ':'')+'Quem pegar o aparelho entra com o PIN dela.',[
@@ -1621,14 +1649,14 @@ $('kp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<
 $('kp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;$('dots').className='dots';
   if(k==='⌫'){S.pin=S.pin.slice(0,-1);dots();return}
   if(S.pin.length>=4)return;S.pin+=k;dots();
-  if(S.pin.length===4) setTimeout(()=>{const e=pessoa(S.pinDe);
-    if(pinOk(e,S.pin)){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
+  if(S.pin.length===4) setTimeout(async()=>{const e=pessoa(S.pinDe);const pc=await pinConfere(e,S.pin);
+    if(pc.ok){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
       if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
         folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
           {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
           {html:'<div class="av">+</div><div><b>Atender outro cliente</b><small>Esta venda fica salva e você volta nela depois</small></div>',on:()=>{fechaSheet();novaVenda(e);}}]);}
       else novaVenda(e);}
-    else{$('dots').className='dots err';$('pinMsg').textContent='PIN incorreto. Tente de novo.';S.pin='';setTimeout(dots,350);}
+    else{$('dots').className='dots err';$('pinMsg').textContent=pc.msg||'PIN incorreto. Tente de novo.';S.pin='';setTimeout(dots,350);}
   },160);
 };
 $('pinBack').onclick=()=>show('fila');
@@ -1677,13 +1705,13 @@ $('shKp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return
   if(k==='⌫'){SH.pin=SH.pin.slice(0,-1);shDots();return}
   if(SH.pin.length>=4)return;SH.pin+=k;shDots();
   if(SH.pin.length===4&&SH.cru){const p=SH.pin;setTimeout(()=>{SH.pin='';shDots();SH.cru(p);},160);return;}
-  if(SH.pin.length===4)setTimeout(()=>{if(pinOk(SH.e,SH.pin)){if(ehGer(SH.e[0]))S.gpin=SH.pin;fechaSheet();SH.ok(SH.e)}else{$('shDots').className='dots err';$('shMsg').textContent='PIN incorreto. Tente de novo.';SH.pin='';setTimeout(shDots,350)}},160);};
+  if(SH.pin.length===4)setTimeout(async()=>{const pc=await pinConfere(SH.e,SH.pin);if(pc.ok){if(ehGer(SH.e[0]))S.gpin=SH.pin;fechaSheet();SH.ok(SH.e)}else{$('shDots').className='dots err';$('shMsg').textContent=pc.msg||'PIN incorreto. Tente de novo.';SH.pin='';setTimeout(shDots,350)}},160);};
 
 /* TROCAR MEU PIN: atual → novo → confirma; o servidor confere o atual e não deixa repetir PIN de outra pessoa */
 function trocaPinPasso(e,tit,msg,cru,erro){pedirPin(e,tit,msg,()=>{});SH.cru=cru;if(erro){$('shDots').className='dots err';$('shMsg').textContent=erro;}}
 function trocarMeuPin(){const e=S.sess;if(!e)return;
-  const passo1=erro=>trocaPinPasso(e,'Trocar meu PIN','Digite o seu PIN atual.',atual=>{
-      if(!pinOk(e,atual)){passo1('PIN atual incorreto. Tente de novo.');return;}
+  const passo1=erro=>trocaPinPasso(e,'Trocar meu PIN','Digite o seu PIN atual.',async atual=>{
+      const pc=await pinConfere(e,atual);if(!pc.ok){passo1(pc.msg||'PIN atual incorreto. Tente de novo.');return;}
       const passo2=erro2=>trocaPinPasso(e,'PIN novo','Escolha 4 números. Evite 1111, 1234 ou datas fáceis.',novo=>{
           if(/^(\d)\1{3}$/.test(novo)||'0123456789 9876543210'.includes(novo)){passo2('Esse PIN é fácil demais. Escolha outro.');return;}
           if(novo===atual){passo2('O novo tem que ser diferente do atual.');return;}
@@ -1691,8 +1719,8 @@ function trocarMeuPin(){const e=S.sess;if(!e)return;
               if(conf!==novo){passo2('Os dois não bateram. Escolha o PIN novo de novo.');return;}
               $('shKp').hidden=true;$('shDots').hidden=true;$('shTit').textContent='Salvando…';$('shMsg').textContent='Um instante.';
               NaveNuvem.api('POST','rpc/trocar_pin',{p_id:e[0],p_antigo:atual,p_novo:novo}).then(async r=>{
-                const M={antigo_errado:'O PIN atual não confere.',fraco:'Esse PIN é fácil demais. Escolha outro.',igual:'O novo tem que ser diferente do atual.',repetido:'Esse PIN já é de outra pessoa da equipe. Escolha outro.'};
-                if(r==='ok'){await carregaPins();try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
+                const M={bloqueado:PIN_MSG.bloqueado,antigo_errado:'O PIN atual não confere.',fraco:'Esse PIN é fácil demais. Escolha outro.',igual:'O novo tem que ser diferente do atual.',repetido:'Esse PIN já é de outra pessoa da equipe. Escolha outro.'};
+                if(r==='ok'){await carregaPins();if(servidorPin()){await pinGuardaOff(e[0],novo);await pinConfere(e,novo);} /* sessão nova: a antiga caiu com a troca */try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
                   $('shTit').textContent='PIN trocado ✓';$('shMsg').textContent='Pronto! A partir de agora, use o PIN novo em todos os aparelhos.';$('shCancel').textContent='OK';
                   $('shCancel').onclick=()=>{$('shCancel').textContent='Cancelar';$('shCancel').onclick=fechaSheet;fechaSheet();};}
                 else if(r==='antigo_errado')passo1(M[r]);else passo2(M[r]||'Não consegui trocar agora. Tente de novo.');
@@ -2838,12 +2866,12 @@ async function iaFerramentaFaz(nome,x){const q=iaQuem();
   return {erro:'ferramenta desconhecida'};}
 /* ---------- conversa ---------- */
 async function iaChama(msgs){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
-  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},
+  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},
     body:JSON.stringify({quem:iaQuem(),nome_ia:IA.nome[iaQuem()]||'',mensagens:msgs,recursos:['atacado'],tela:iaTela()})});
   const d=await r.json().catch(()=>({erro:'resposta'}));if(!r.ok)throw Object.assign(new Error(d.msg||d.erro||('erro '+r.status)),{cod:d.erro});return d;}
 /* modo rápido: o texto aparece enquanto a IA escreve (SSE da API, repassado pela função) */
 async function iaChamaRapido(msgs,naLetra){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();IA.ctrl=new AbortController();
-  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',signal:IA.ctrl.signal,headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},
+  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',signal:IA.ctrl.signal,headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},
     body:JSON.stringify({quem:iaQuem(),nome_ia:IA.nome[iaQuem()]||'',mensagens:msgs,recursos:['atacado'],tela:iaTela(),stream:true,rapido:!!IA.naLigacao,refaz:!!IA.refez})});
   if(!r.ok||!/event-stream/.test(r.headers.get('content-type')||'')||!r.body){const d=await r.json().catch(()=>({erro:'resposta'}));if(!r.ok)throw Object.assign(new Error(d.msg||d.erro||('erro '+r.status)),{cod:d.erro});return d;}
   const B=[],js={};let stop=null,buf='';const rd=r.body.getReader(),dec=new TextDecoder();
@@ -2931,7 +2959,7 @@ function iaTeclado(){const t=$('iaTxt');t.focus();t.placeholder='Toque no 🎙�
    🎙️ microfone: o texto aparece enquanto ela fala; quando ela para de falar, já vai para a IA.
    📞 ligar: conversa por voz — ela fala, a IA responde falando (frase por frase, sem esperar terminar), e volta a ouvir. */
 async function iaVozApi(corpo){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
-  return fetch(api.url+'/functions/v1/ia-voz',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},body:JSON.stringify({quem:iaQuem(),...corpo})});}
+  return fetch(api.url+'/functions/v1/ia-voz',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},body:JSON.stringify({quem:iaQuem(),...corpo})});}
 const VZ={ws:null,ctx:null,src:null,proc:null,stream:null,modo:null,mudo:false,base:'',parcial:'',fila:[],tocando:null,falados:0,gen:0};
 function vzCtx(){if(!VZ.ctx){const C=window.AudioContext||window.webkitAudioContext;VZ.ctx=new C();}if(VZ.ctx.state==='suspended')VZ.ctx.resume();return VZ.ctx;}
 function vzEstado(t){$('iaCallSt').textContent=t;}
@@ -3172,6 +3200,7 @@ renderFila();render();
 /* 20/12/2026 (Synnuhê): abriu o app de novo = entra com o PIN. A venda que estava aberta fica guardada no nome dela e volta quando ela entrar. */
 {let sid=null;try{sid=localStorage.getItem(SESS_K);}catch(_){}const eS=sid&&TODOS().find(x=>x[0]===sid);
  if(eS){try{S.sess=eS;S.pessoa=eS;guardaAtual();}catch(_){}S.sess=null;S.pessoa=null;S.ger=null;S.gpin=null;try{localStorage.removeItem(SESS_K);}catch(_){}}
+ try{window.NaveNuvem&&NaveNuvem.sairPin&&NaveNuvem.sairPin();}catch(_){} /* reabriu o app: a sessão do servidor da pessoa anterior cai junto */
  abreEntrada();}
 /* ================= PASTAS: OS, Clientes, Mais ================= */
 const ETAPAS=['Para enviar ao laboratório','No laboratório','Voltou: arrumar','Aguardando retirada','Entregue'];
@@ -4776,7 +4805,7 @@ let iaSample=null;
 const iaRxServidor={json:async(_p,o)=>{const blob=o&&o.images&&o.images[0];if(!blob)throw new Error('sem foto');
   const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result));fr.onerror=no;fr.readAsDataURL(blob);});
   const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
-  const r=await fetch(api.url+'/functions/v1/ia-receita',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},body:JSON.stringify({imagem:b64,tipo:blob.type||'image/jpeg'})});
+  const r=await fetch(api.url+'/functions/v1/ia-receita',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},body:JSON.stringify({imagem:b64,tipo:blob.type||'image/jpeg'})});
   const d=await r.json().catch(()=>null);if(!r.ok||!d||d.erro)throw Object.assign(new Error((d&&(d.msg||d.erro))||('erro '+r.status)),{code:r.status===429?'rate_limited':(d&&d.erro)||'erro'});return d;}};
 const iaRx=()=>iaSample||(window.NaveNuvem&&NaveNuvem.token&&NaveNuvem.chaveApi?iaRxServidor:null);
 const PROMPT_RX=`Você lê receitas de óculos brasileiras (de oftalmologista ou optometrista) a partir de uma foto.
