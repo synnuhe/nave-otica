@@ -160,12 +160,24 @@
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- Receber mudanças dos outros aparelhos ---------- */
+  /* auditoria 20/12/2026: o banco carimba atualizado_em com a hora do INÍCIO da gravação (now()). Duas gravações quase ao mesmo
+     tempo podem terminar fora de ordem, e o cursor "maior que a última hora vista" pulava para sempre a que terminou depois.
+     Agora cada busca volta SOBREPOSICAO ms antes do cursor (reaplicar uma linha já vista é inofensivo: só a última versão vale).
+     Quando a página anterior veio cheia (500), não volta, para não ficar preso relendo as mesmas linhas. */
+  var SOBREPOSICAO = 15000, cheio = {}, visto = {};
   async function puxar(tabela, chaveCol) {
-    var desde = S.sinc[tabela];
-    var q = tabela + '?select=*&order=atualizado_em.asc&limit=500' + (desde ? '&atualizado_em=gt.' + encodeURIComponent(desde) : '');
+    var desde = S.sinc[tabela], filtro = '';
+    var aspas = function (v) { return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; };
+    if (desde && cheio[tabela] && cheio[tabela].k != null) /* continuação da página cheia: (hora, chave) depois da última linha lida — linhas com a mesma hora não se perdem */
+      filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
+    else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
+    var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
     var linhas = await rest('GET', q);
+    cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
     linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
+      var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
+      if (!pendente) visto[marca] = l.atualizado_em;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
     });
@@ -183,23 +195,29 @@
 
   /* ---------- Números de OS únicos (com reserva para quando cair a internet) ---------- */
   async function pedirNumero(prefixo) { return await rest('POST', 'rpc/proxima_os', { p_prefixo: prefixo }); }
+  /* auditoria 20/12/2026: a reserva é relida do aparelho antes de usar ou completar, para duas abas/janelas do app no mesmo
+     aparelho não usarem o mesmo número nem apagarem a reserva uma da outra (cada aba tinha a sua cópia na memória). */
+  function relerReserva() { var r = ler(K_RESERVA, null); if (r && typeof r === 'object') { for (var p in S.reserva) if (!r[p]) r[p] = []; S.reserva = r; } return S.reserva; }
+  var completando = false;
   async function completarReservas() {
-    for (var p in S.reserva) { while (S.reserva[p].length < RESERVA_MIN) { S.reserva[p].push(await pedirNumero(p)); gravar(K_RESERVA, S.reserva); } }
+    if (completando) return; completando = true;
+    try {
+      for (var p in relerReserva()) { while (relerReserva()[p].length < RESERVA_MIN) { var n = await pedirNumero(p); relerReserva()[p].push(n); gravar(K_RESERVA, S.reserva); } }
+    } finally { completando = false; }
   }
-  function reservar(prefixos) { prefixos.forEach(function (p) { S.reserva[p] = S.reserva[p] || []; }); gravar(K_RESERVA, S.reserva); if (S.sessao) completarReservas().catch(function () {}); }
+  function reservar(prefixos) { relerReserva(); prefixos.forEach(function (p) { S.reserva[p] = S.reserva[p] || []; }); gravar(K_RESERVA, S.reserva); if (S.sessao) completarReservas().catch(function () {}); }
   // Versão imediata (sem esperar a internet): usa um número já reservado no banco; null se não houver.
   function proximaOSReservada(prefixo) {
-    var l = S.reserva[prefixo] || (S.reserva[prefixo] = []);
+    relerReserva(); var l = S.reserva[prefixo] || (S.reserva[prefixo] = []);
     var n = l.length ? l.shift() : null; gravar(K_RESERVA, S.reserva);
     if (S.sessao) completarReservas().catch(function () {});
     return n;
   }
   async function proximaOS(prefixo) {
-    S.reserva[prefixo] = S.reserva[prefixo] || [];
+    relerReserva(); S.reserva[prefixo] = S.reserva[prefixo] || [];
     var n;
-    if (S.reserva[prefixo].length) n = S.reserva[prefixo].shift();
-    else n = await pedirNumero(prefixo); // sem reserva e sem internet: lança erro (o app avisa)
-    gravar(K_RESERVA, S.reserva);
+    if (S.reserva[prefixo].length) { n = S.reserva[prefixo].shift(); gravar(K_RESERVA, S.reserva); }
+    else n = await pedirNumero(prefixo); /* sem reserva e sem internet: lança erro (o app avisa) */
     completarReservas().catch(function () {});
     return n;
   }
