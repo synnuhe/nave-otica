@@ -182,17 +182,24 @@ function gate(html){var g=$('gate');if(!g){g=document.createElement('div');g.id=
 function telaLogin(msg){gate('<p>Entre com o login da loja (o mesmo do app). Só na primeira vez neste aparelho.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username"><input id="gS" type="password" placeholder="Senha" autocomplete="current-password"><div class="err" id="gErr">'+(msg||'')+'</div><button class="on" id="gOk" style="width:100%">Entrar</button>');
   $('gOk').onclick=async function(){try{await window.NaveNuvem.entrar($('gE').value.trim(),$('gS').value);comecar();}catch(e){$('gErr').textContent='E-mail ou senha não conferem.';}};}
 var PINH=null;
-async function telaPin(){try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');PINH={};(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}
-  catch(e){if(/401|login/.test(String(e&&e.message))){telaLogin();return;}gate('<p>Sem conexão com o banco. Confira a internet e recarregue.</p>');return;}
+/* Fase 2 (21/12/2026): PIN conferido no servidor (sessão); com o banco antigo, como antes */
+var servidorPin=function(){var N=window.NaveNuvem;return !!(N&&N.modoServidor&&N.modoServidor());};
+async function confPin(q,p){var N=window.NaveNuvem,r=N&&N.entrarPin?await N.entrarPin(p,q):{indisponivel:true};if(r.ok)return {ok:true};
+  if(!r.indisponivel)return {ok:false,msg:r.erro==='bloqueado'?'Muitas tentativas erradas. Aguarde 15 minutos.':'PIN incorreto.'};
+  if(servidorPin())return {ok:false,msg:'Sem conexão para conferir o PIN. Tente de novo.'};
+  var h=PINH&&PINH[q];return h&&sha256(h[0]+':'+p)===h[1]?{ok:true}:{ok:false,msg:'PIN incorreto.'};}
+async function telaPin(){PINH={};if(!servidorPin())try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}
+  catch(e){var m=String(e&&e.message);if(/ 403 |permission denied|42501/.test(m)){}else if(/401|login/.test(m)){telaLogin();return;}else{gate('<p>Sem conexão com o banco. Confira a internet e recarregue.</p>');return;}}
   var quem='pai',pin='';
   var des=function(err){gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="'+(quem==='pai'?'on':'')+'">Synnuhê</button><button id="gMae" class="'+(quem==='mae'?'on':'')+'">Rubia</button></div><div class="dots">'+'●'.repeat(pin.length)+'○'.repeat(4-pin.length)+'</div><div class="err">'+(err||'')+'</div><div class="kp">'+[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(function(k){return k===''?'<span></span>':'<button data-k="'+k+'">'+k+'</button>';}).join('')+'</div>');
     $('gPai').onclick=function(){quem='pai';pin='';des();};$('gMae').onclick=function(){quem='mae';pin='';des();};
     document.querySelectorAll('#gate [data-k]').forEach(function(b){b.onclick=function(){tec(b.dataset.k);};});};
-  var tec=function(k){if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;if(pin.length===4){var h=PINH[quem];if(h&&sha256(h[0]+':'+pin)===h[1]){try{sessionStorage.setItem('ges-quem',quem);}catch(_){}abrir(quem);return;}pin='';des('PIN incorreto.');return;}des();};
+  var conf=false;var tec=function(k){if(conf)return;if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;if(pin.length===4){var p=pin,q=quem;conf=true;des('Conferindo…');
+    confPin(q,p).then(function(r){conf=false;if(r.ok){try{sessionStorage.setItem('ges-quem',q);}catch(_){}abrir(q);return;}pin='';des(r.msg);});return;}des();};
   des();}
 function abrir(q){var g=$('gate');if(g)g.remove();var p=GERS[q]||GERS.pai;$('quemIni').textContent=p[2];$('quemNome').textContent=p[1];$('app').hidden=false;carrega();
   setInterval(function(){if(document.visibilityState!=='hidden'&&ehAtual())carrega();},5*60e3);}
-function comecar(){if(!window.NaveNuvem||!window.NaveNuvem.status().logado){telaLogin();return;}var q=null;try{q=sessionStorage.getItem('ges-quem');}catch(_){}if(q&&GERS[q])abrir(q);else telaPin();}
+function comecar(){if(!window.NaveNuvem||!window.NaveNuvem.status().logado){telaLogin();return;}var q=null;try{q=sessionStorage.getItem('ges-quem');}catch(_){}if(q&&GERS[q]&&!(servidorPin()&&!window.NaveNuvem.sessaoPin()))abrir(q);else telaPin();}
 window.__painel={P:P,desenha:desenha,abrir:abrir};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',comecar);else comecar();
 })();

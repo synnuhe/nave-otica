@@ -68,7 +68,7 @@
   var REAIS = { 'Mes.dc.html': 'Dados reais · histórico SS Ótica', 'Main.dc.html': 'Ao vivo · NAVE', 'Sede.dc.html': 'Dados reais' };
   window.__gesGlobais = function (tela) { var q = G.quem || GERS.pai; return { __badge: REAIS[tela] || 'Dados de exemplo (tela em construção)', __ini: q[2], __nome: q[1] }; };
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.trim() === 'Sair') { e.preventDefault(); sairGer(); } }, true);
-  function sairGer() { if (!confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) return; try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.replace(location.pathname); }
+  function sairGer() { if (!confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) return; saiPin(); try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.replace(location.pathname); }
 
   /* ---------- entrada: login da loja (se precisar) + PIN da gerência ---------- */
   function sha256(m){var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
@@ -92,9 +92,22 @@
     document.getElementById('gOk').onclick = async function () { try { await window.NaveNuvem.entrar(document.getElementById('gE').value.trim(), document.getElementById('gS').value); comecar(); } catch (e) { document.getElementById('gErr').textContent = 'E-mail ou senha não conferem.'; } };
   }
   var PINH = null;
+  /* Fase 2 (21/12/2026): o PIN é conferido no servidor (pin_entrar → sessão). Com o banco antigo, segue o jeito de antes (PINH). */
+  var servidorPin = function () { var N = window.NaveNuvem; return !!(N && N.modoServidor && N.modoServidor()); };
+  async function confPin(q, p) {
+    var N = window.NaveNuvem, r = N && N.entrarPin ? await N.entrarPin(p, q) : { indisponivel: true };
+    if (r.ok) return { ok: true };
+    if (!r.indisponivel) return { ok: false, msg: ({ bloqueado: 'Muitas tentativas erradas. Aguarde 15 minutos.', sem_acesso: 'Este aparelho saiu do login da loja.' })[r.erro] || 'PIN incorreto.' };
+    if (servidorPin()) return { ok: false, msg: 'Sem conexão para conferir o PIN. Tente de novo.' };
+    var h = PINH && PINH[q]; return h && sha256(h[0] + ':' + p) === h[1] ? { ok: true } : { ok: false, msg: 'PIN incorreto.' };
+  }
+  function saiPin() { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); } catch (_) {} }
   async function telaPin() {
-    try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae,' + Object.keys(EQG).join(',') + ')'); PINH = {}; (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
-    catch (e) { if (/401|login/.test(String(e && e.message))) { telaLogin(); return; } gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; }
+    PINH = {};
+    if (!servidorPin()) try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae,' + Object.keys(EQG).join(',') + ')'); (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
+    catch (e) { var m = String(e && e.message); if (/ 403 |permission denied|42501/.test(m)) { /* banco novo: o resumo dos PINs não sai mais do servidor */ }
+      else if (/401|login/.test(m)) { telaLogin(); return; } else { gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; } }
+    var temPin = function (q) { return servidorPin() || !Object.keys(PINH).length || !!PINH[q]; };
     var quem = 'pai', pin = '';
     var desenha = function (err) {
       gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rubia</button></div>' +
@@ -102,12 +115,18 @@
         '<div class="dots">' + '●'.repeat(pin.length) + '○'.repeat(4 - pin.length) + '</div><div class="err">' + (err || '') + '</div><div class="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (k) { return k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>');
       document.getElementById('gPai').onclick = function () { quem = 'pai'; pin = ''; desenha(); };
       document.getElementById('gMae').onclick = function () { quem = 'mae'; pin = ''; desenha(); };
-      [].forEach.call(document.querySelectorAll('#gesGate [data-eq]'), function (b) { b.onclick = function () { quem = b.dataset.eq; pin = ''; desenha(PINH[quem] ? '' : EQG[quem][1] + ' ainda não tem PIN.'); }; });
+      [].forEach.call(document.querySelectorAll('#gesGate [data-eq]'), function (b) { b.onclick = function () { quem = b.dataset.eq; pin = ''; desenha(temPin(quem) ? '' : EQG[quem][1] + ' ainda não tem PIN.'); }; });
       [].forEach.call(document.querySelectorAll('#gesGate [data-k]'), function (b) { b.onclick = function () { tecla(b.dataset.k); }; });
       var cxG = document.querySelector('#gesGate .cx'), sc = document.createElement('a'); sc.href = '#'; sc.textContent = 'Computador de outra pessoa? Sair da conta da loja'; sc.style.cssText = 'display:block;text-align:center;margin-top:14px;font-size:13px;color:#8A95AB;text-decoration:underline';
-      sc.onclick = function (e) { e.preventDefault(); try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
+      sc.onclick = function (e) { e.preventDefault(); saiPin(); try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
     };
-    var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { entra(quem); try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} guardaChave(quem, pin); abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
+    var conferindo = false;
+    var tecla = function (k) { if (conferindo) return; if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+      if (pin.length === 4) { var p = pin, q = quem; conferindo = true; desenha('Conferindo…');
+        confPin(q, p).then(function (r) { conferindo = false;
+          if (r.ok) { entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {} guardaChave(q, p); abrir(); return; }
+          pin = ''; desenha(r.msg); }); return; }
+      desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
     desenha();
   }
@@ -142,7 +161,8 @@
     if (/error_description=/.test(hs)) { try { history.replaceState(null, '', location.pathname); } catch (_) {} telaLogin('O link expirou ou já foi usado. Peça outro em "Esqueci a senha".'); return; }
     if (!window.NaveNuvem || !window.NaveNuvem.status().logado) { telaLogin(); return; }
     var q = null; try { q = sessionStorage.getItem('ges-quem'); } catch (_) {}
-    if (q && (GERS[q] || EQG[q])) { entra(q); abrir(); } else telaPin();
+    /* banco novo sem sessão válida (expirou ou outra aba): pede o PIN de novo em vez de abrir telas que o servidor vai negar */
+    if (q && (GERS[q] || EQG[q]) && !(servidorPin() && !window.NaveNuvem.sessaoPin())) { entra(q); abrir(); } else telaPin();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', comecar); else comecar();
 })();

@@ -119,11 +119,11 @@
       '<div class="sec">CONTA</div><a href="#" data-gsb="atu"><i>🔄</i>Atualizar</a><a href="#" data-gsb="sair" style="color:#D93A4A"><i>🚪</i>Sair</a>';
   }
   /* Sair de verdade: apaga o login da loja e o PIN deste aparelho e volta para a tela de entrada */
-  function sairTudo() { try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (e) {} try { window.NaveNuvem.sair(); } catch (e) {} location.replace(location.pathname); }
+  function sairTudo() { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); } catch (e) {} try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (e) {} try { window.NaveNuvem.sair(); } catch (e) {} location.replace(location.pathname); }
   window.GESsair = sairTudo;
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-gsb]'); if (!a) return; e.preventDefault(); e.stopPropagation();
     if (a.dataset.gsb === 'atu') { location.replace(location.pathname + '?v=' + Date.now() + location.hash); return; }   /* 19/12/2026: endereço novo a cada toque, para não usar página guardada */
-    if (eqMode()) { try { sessionStorage.removeItem('ges-quem'); } catch (x) {} location.replace(location.pathname); return; }
+    if (eqMode()) { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); sessionStorage.removeItem('ges-quem'); } catch (x) {} location.replace(location.pathname); return; }
     if (confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) sairTudo(); }, true);
   setInterval(lateral, 300); window.addEventListener('hashchange', function () { var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; });
   if (!AREAS.some(function (a) { return a[0] === 'ia'; })) {}
@@ -132,7 +132,10 @@
   var kitfx = function () { var m = /^#\/(\w+)/.exec(location.hash || ''); if (m && KITFX[m[1]]) { history.replaceState(null, '', '#/Sede'); if (window.__naveRender) try { window.__naveRender(); } catch (e) {} setTimeout(function () { abre(KITFX[m[1]]); }, 30); } };
   window.addEventListener('hashchange', kitfx); setTimeout(kitfx, 300);
   /* a gestão abre no Início (como o Painel do SS); Visualizações (cérebro, prédio, mapa) ficam no fim do menu */
-  setTimeout(function () { var h = location.hash || ''; if (!F.tela && (!h || h === '#' || h === '#/' || h === '#/Sede') && !sessionStorage.getItem('ges-vis')) abre('inicio'); }, 350);
+  /* auditoria 21/12/2026: o Início (vendas do dia, financeiro) abria 350 ms depois de carregar a página, ANTES do PIN — os dados
+     da gerência eram buscados e desenhados atrás da tela do PIN. Agora só abre depois que a pessoa entrou (e não no modo Equipe). */
+  setTimeout(function abreInicio() { if (document.getElementById('gesGate') || !sessionStorage.getItem('ges-quem')) { setTimeout(abreInicio, 400); return; }
+    var h = location.hash || ''; if (!window.GES_EQUIPE && !F.tela && (!h || h === '#' || h === '#/' || h === '#/Sede') && !sessionStorage.getItem('ges-vis')) abre('inicio'); }, 350);
   window.addEventListener('hashchange', function () { if (/^#\/Sede/.test(location.hash)) try { sessionStorage.setItem('ges-vis', '1'); } catch (e) {} });
   window.GESFX = { abre: abre, fecha: fecha, pessoa: pessoa };
   document.addEventListener('click', function (e) {
@@ -1218,7 +1221,7 @@
      a prévia da nota (o que vai sair e o que falta corrigir) e as notas já emitidas. A emissão fica desligada até a Focus e a contadora liberarem. */
   function nfeChama(corpo) {
     return Promise.all([window.NaveNuvem.token(), window.NaveNuvem.chaveApi()]).then(function (a) {
-      return fetch(a[1].url + '/functions/v1/nfe', { method: 'POST', headers: { Authorization: 'Bearer ' + a[0], apikey: a[1].chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+      return fetch(a[1].url + '/functions/v1/nfe', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + a[0], apikey: a[1].chave, 'Content-Type': 'application/json' }, window.NaveNuvem.cabecalhos ? window.NaveNuvem.cabecalhos() : {}), body: JSON.stringify(corpo) })
         .then(function (r) { return r.json().catch(function () { return { erro: 'resposta' }; }).then(function (j) { j._http = r.status; return j; }); });
     });
   }

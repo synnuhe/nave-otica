@@ -175,7 +175,7 @@
       if (a === 'resumir') {
         var k = (S.quem || 'todas') + '|' + S.dia; S.resumo[k] = { carregando: true }; desenha();
         var tk = await window.NaveNuvem.token(), c = window.NaveNuvem.chaveApi();
-        var r = await fetch(c.url + '/functions/v1/ia-gestao', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, apikey: c.chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'resumo', dia: S.dia, quem: S.quem, pede: quemPede() }) });
+        var r = await fetch(c.url + '/functions/v1/ia-gestao', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + tk, apikey: c.chave, 'Content-Type': 'application/json' }, window.NaveNuvem.cabecalhos ? window.NaveNuvem.cabecalhos() : {}), body: JSON.stringify({ acao: 'resumo', dia: S.dia, quem: S.quem, pede: quemPede() }) });
         var j = await r.json().catch(function () { return {}; });
         S.resumo[k] = r.ok ? j : { erro: j.erro === 'so_gerencia' ? 'Só a gerência pode ver o resumo.' : 'Não consegui resumir agora. Tente de novo em instantes.' }; return desenha();
       }
