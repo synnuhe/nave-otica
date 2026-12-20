@@ -1790,7 +1790,9 @@ function novaVenda(e){
    S.seq[e[0]]=nr?Math.max(nr,S.seq[e[0]]||0):(S.seq[e[0]]||0)+1;S.os='OS'+e[3]+String(nr||S.seq[e[0]]).padStart(4,'0');
    /* auditoria 20/12/2026: sem número reservado no banco (sem internet), a sequência do aparelho podia repetir um número que o banco já deu a outro aparelho,
       e a OS nova sobrescrevia a outra venda no banco. O número provisório ganha a marca do aparelho, que nunca coincide com um número do banco. */
-   if(!nr&&window.NaveNuvem&&NaveNuvem.status)S.os+='-'+String(NaveNuvem.status().aparelho||'').slice(-3).toUpperCase();}
+   /* 21/12/2026: o sufixo começa com P ("provisório"): "-A<número>" no fim é a marca de assistência que a leitura do QR remove,
+      e um aparelho terminado em "a12" fazia "OSJU0043-A12" virar "OSJU0043" (outra OS) na leitura da ficha. */
+   if(!nr&&window.NaveNuvem&&NaveNuvem.status)S.os+='-P'+String(NaveNuvem.status().aparelho||'').slice(-3).toUpperCase();}
   // venda limpa
   S.solRef=null;S.solRefTxt=null;S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.ssCli=null;S.ssNao=null;S.atacCli=null;S.atacForm=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
