@@ -94,7 +94,6 @@ declare t text;
 begin
   if not public.tem_acesso() then return null; end if;
   if not public._ger_pin_ok(p_por, p_pin) then return null; end if;
-  delete from public.ges_chaves where expira < now();
   t := encode(gen_random_bytes(24), 'hex');
   insert into public.ges_chaves (hash, por, expira) values (encode(digest(t, 'sha256'), 'hex'), p_por, now() + interval '120 days');
   return t;
@@ -113,3 +112,8 @@ revoke execute on function public._litz_ok(text, text) from public, anon, authen
 revoke execute on function public.ges_chave_criar(text, text) from public, anon;
 grant execute on function public.ges_chave_criar(text, text) to authenticated;
 -- as funções da Litz Cam e ges_relatorio_loja passam a usar _litz_ok (PIN ou chave do aparelho)
+do $$ declare f text; d text; begin
+  foreach f in array array['public.ges_litzcam_mes(text,text,date)','public.ges_litzcam_pdf(text,text,bigint)','public.ges_litzcam_salvar(text,text,text,date,text,text)','public.ges_litzcam_excluir(text,text,bigint)','public.ges_relatorio_loja(text,text,date)'] loop
+    d := replace(pg_get_functiondef(f::regprocedure), 'public._ger_pin_ok(p_por, p_pin)', 'public._litz_ok(p_por, p_pin)');
+    execute d;
+  end loop; end $$;
