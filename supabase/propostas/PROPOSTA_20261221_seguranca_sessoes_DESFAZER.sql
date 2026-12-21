@@ -46,6 +46,16 @@ begin
   update public.pessoas_pin set sal = novo_sal, hash = encode(digest(novo_sal || ':' || p_novo, 'sha256'), 'hex'), atualizado_em = now() where id = p_id;
   insert into public.eventos(acao, quem, detalhes) values ('pin_trocado', p_id, '{}'::jsonb); return 'ok';
 end $$;
+drop trigger if exists pessoas_pin_perfil_tg on public.pessoas_pin; drop function if exists public.tg_pessoas_pin_perfil();
+do $ss$ declare t text; begin
+  foreach t in array array['ss_vendas','ss_vendas_itens','ss_vendas_pagamentos','ss_notas_compra','ss_notas_compra_itens','ss_produtos','ss_os','ss_receitas','ss_clientes','ss_bruto','ss_arquivos','ss_importacoes'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('drop policy if exists %I on public.%I', t || '_ler', t);
+    execute format('create policy %I on public.%I for select to authenticated using ((select public.tem_acesso()))', t || '_ler', t);
+  end loop; end $ss$;
+drop policy if exists ler on public.eventos; create policy ler on public.eventos for select to authenticated using ((select public.tem_acesso()));
+drop policy if exists mudar on public.ia_perguntas_chefe; create policy mudar on public.ia_perguntas_chefe for update to authenticated using ((select public.tem_acesso())) with check ((select public.tem_acesso()));
+drop function if exists public.pin_conferir(text, text);
 drop function if exists public.pin_entrar(text, text, text); drop function if exists public.pin_sair(); drop function if exists public.pins_cadastrados();
 -- políticas como eram
 drop policy if exists ler on public.nave_config; create policy ler on public.nave_config for select to public using ((select public.tem_acesso()));

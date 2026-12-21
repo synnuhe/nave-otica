@@ -18,6 +18,11 @@ revoke all on public.nave_perfis from anon, authenticated;
 insert into public.nave_perfis(quem, perfil)
   select id, case when id in ('pai','mae') then 'gerencia' else 'funcionaria' end from public.pessoas_pin
   on conflict (quem) do nothing;
+-- pessoa que ganhar PIN depois entra como funcionária (gerência só por decisão explícita, direto na tabela nave_perfis)
+create or replace function public.tg_pessoas_pin_perfil() returns trigger language plpgsql security definer set search_path = '' as $$
+begin insert into public.nave_perfis(quem, perfil) values (new.id, 'funcionaria') on conflict (quem) do nothing; return new; end $$;
+drop trigger if exists pessoas_pin_perfil_tg on public.pessoas_pin;
+create trigger pessoas_pin_perfil_tg after insert on public.pessoas_pin for each row execute function public.tg_pessoas_pin_perfil();
 
 -- ---------------------------------------------------------------- 2. Sessões individuais e tentativas de PIN
 create table if not exists public.nave_sessoes (
@@ -29,6 +34,7 @@ alter table public.nave_sessoes enable row level security; revoke all on public.
 
 create table if not exists public.pin_tentativas (
   id bigint generated always as identity primary key, quem text, aparelho text, ok boolean not null, em timestamptz not null default now());
+alter table public.pin_tentativas add column if not exists tipo text not null default 'pin';   -- 'pin' (conferência) ou 'troca' (trocar_pin)
 create index if not exists pin_tentativas_em on public.pin_tentativas(em);
 alter table public.pin_tentativas enable row level security; revoke all on public.pin_tentativas from anon, authenticated;
 
@@ -50,11 +56,16 @@ create or replace function public.eh_gerencia() returns boolean language sql sta
 revoke all on function public.sessao_quem() from public, anon; grant execute on function public.sessao_quem() to authenticated;
 revoke all on function public.eh_gerencia() from public, anon; grant execute on function public.eh_gerencia() to authenticated;
 
--- limite de tentativas: 5 erros em 15 min por pessoa ou por aparelho, ou 40 erros na loja toda → bloqueia por 15 min
+-- limite de tentativas: 5 erros em 15 min por pessoa ou por aparelho, ou 40 erros na loja toda → bloqueia por 15 min.
+-- Revisão independente (21/12/2026): mais limites por dia — 100 erros na loja em 24 h bloqueiam tudo, e 10 erros em 24 h no PIN de
+-- uma pessoa da gerência bloqueiam aquele PIN (o "Entrar com PIN" sem nome e o id do aparelho vêm do aparelho e podem ser trocados).
 create or replace function public._pin_bloqueado(p_quem text, p_aparelho text) returns boolean language sql stable security definer set search_path = '' as $$
   select (p_quem is not null and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '15 minutes') >= 5)
       or (p_aparelho is not null and (select count(*) from public.pin_tentativas where not ok and aparelho = p_aparelho and em > now() - interval '15 minutes') >= 5)
-      or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '15 minutes') >= 40) $$;
+      or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '15 minutes') >= 40)
+      or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '24 hours') >= 100)
+      or (p_quem is not null and exists (select 1 from public.nave_perfis where quem = p_quem and perfil = 'gerencia')
+          and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '24 hours') >= 10) $$;
 create or replace function public._pin_confere(p_quem text, p_pin text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.pessoas_pin r join public.nave_perfis p on p.quem = r.id
     where r.id = p_quem and p.ativo and coalesce(p_pin, '') ~ '^[0-9]{4}$'
@@ -69,7 +80,7 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare v_quem text; v_perfil text; n int; tok text; ap text := left(coalesce(p_aparelho, public._cabecalho('x-nave-aparelho')), 60); exp timestamptz;
 begin
   if not public.tem_acesso() then return jsonb_build_object('erro', 'sem_acesso'); end if;
-  if public._pin_bloqueado(p_quem, ap) then return jsonb_build_object('erro', 'bloqueado', 'minutos', 15); end if;
+  if public._pin_bloqueado(p_quem, ap) then return jsonb_build_object('erro', 'bloqueado'); end if;
   if p_quem is not null then
     if public._pin_confere(p_quem, p_pin) then v_quem := p_quem; end if;
   else
@@ -83,7 +94,8 @@ begin
   end if;
   select perfil into v_perfil from public.nave_perfis where quem = v_quem;
   insert into public.pin_tentativas(quem, aparelho, ok) values (v_quem, ap, true);
-  if ap is not null then update public.nave_sessoes set revogada_em = now() where aparelho = ap and revogada_em is null; end if; /* uma pessoa por aparelho */
+  /* (revisão 21/12/2026) não derruba mais sessões "do mesmo aparelho": o id do aparelho vem do aparelho e podia ser usado para derrubar o de outra pessoa.
+     O app chama pin_sair ao trocar de pessoa. */
   tok := encode(extensions.gen_random_bytes(32), 'hex');
   exp := now() + case when v_perfil = 'gerencia' then interval '12 hours' else interval '7 days' end;
   insert into public.nave_sessoes(token_hash, quem, perfil, aparelho, expira_em) values (encode(extensions.digest(tok, 'sha256'), 'hex'), v_quem, v_perfil, ap, exp);
@@ -92,6 +104,21 @@ begin
   return jsonb_build_object('ok', true, 'token', tok, 'quem', v_quem, 'perfil', v_perfil, 'expira_em', exp);
 end $$;
 revoke all on function public.pin_entrar(text, text, text) from public, anon; grant execute on function public.pin_entrar(text, text, text) to authenticated;
+
+-- conferir o PIN de uma pessoa SEM criar sessão (confirmação de uma colega no aparelho de outra: troca de almoço, passar venda…)
+create or replace function public.pin_conferir(p_pin text, p_quem text) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare ap text := left(public._cabecalho('x-nave-aparelho'), 60); v_perfil text;
+begin
+  if not public.tem_acesso() then return jsonb_build_object('erro', 'sem_acesso'); end if;
+  if p_quem is null then return jsonb_build_object('erro', 'quem'); end if;
+  if public._pin_bloqueado(p_quem, ap) then return jsonb_build_object('erro', 'bloqueado'); end if;
+  if not public._pin_confere(p_quem, p_pin) then
+    insert into public.pin_tentativas(quem, aparelho, ok) values (p_quem, ap, false); perform pg_sleep(0.3); return jsonb_build_object('erro', 'pin'); end if;
+  insert into public.pin_tentativas(quem, aparelho, ok) values (p_quem, ap, true);
+  select perfil into v_perfil from public.nave_perfis where quem = p_quem;
+  return jsonb_build_object('ok', true, 'quem', p_quem, 'perfil', v_perfil);
+end $$;
+revoke all on function public.pin_conferir(text, text) from public, anon; grant execute on function public.pin_conferir(text, text) to authenticated;
 
 create or replace function public.pin_sair() returns boolean language sql volatile security definer set search_path = '' as $$
   update public.nave_sessoes set revogada_em = now()
@@ -131,18 +158,24 @@ begin
   select * into r from public.pessoas_pin where id = p_id;
   if not found then return 'quem'; end if;
   if public._pin_bloqueado(p_id, ap) then return 'bloqueado'; end if;
+  /* revisão 21/12/2026: com o PIN atual certo, trocar_pin servia de "oráculo" (dizia "repetido" quando o palpite era o PIN de outra pessoa,
+     sem limite). Agora: no máximo 3 trocas tentadas por pessoa e 10 na loja por dia, e "repetido" conta como tentativa errada. */
+  if (select count(*) from public.pin_tentativas where tipo = 'troca' and quem = p_id and em > now() - interval '24 hours') >= 3
+     or (select count(*) from public.pin_tentativas where tipo = 'troca' and em > now() - interval '24 hours') >= 10 then return 'limite'; end if;
   if encode(digest(r.sal || ':' || coalesce(p_antigo,''), 'sha256'), 'hex') <> r.hash then
     insert into public.pin_tentativas(quem, aparelho, ok) values (p_id, ap, false);
     perform pg_sleep(0.6);
     insert into public.eventos(acao, quem, detalhes) values ('pin_troca_negada', p_id, '{}'::jsonb);
     return 'antigo_errado';
   end if;
+  insert into public.pin_tentativas(quem, aparelho, ok, tipo) values (p_id, ap, true, 'troca');
   if p_novo !~ '^[0-9]{4}$' or p_novo ~ '^(.)\1{3}$' or p_novo in ('1234','2345','3456','4567','5678','6789','0123','9876','8765','7654','6543','5432','4321','3210') then
     return 'fraco';
   end if;
   if p_novo = p_antigo then return 'igual'; end if;
   for o in select * from public.pessoas_pin where id <> p_id loop
-    if encode(digest(o.sal || ':' || p_novo, 'sha256'), 'hex') = o.hash then return 'repetido'; end if;
+    if encode(digest(o.sal || ':' || p_novo, 'sha256'), 'hex') = o.hash then
+      insert into public.pin_tentativas(quem, aparelho, ok) values (p_id, ap, false); return 'repetido'; end if;
   end loop;
   novo_sal := encode(gen_random_bytes(8), 'hex');
   update public.pessoas_pin set sal = novo_sal, hash = encode(digest(novo_sal || ':' || p_novo, 'sha256'), 'hex'), atualizado_em = now() where id = p_id;
@@ -232,6 +265,25 @@ drop policy if exists ia_pareceres_ler on public.ia_pareceres;
 create policy ia_pareceres_ler on public.ia_pareceres for select to authenticated using ((select public.tem_acesso()));
 drop policy if exists ia_pareceres_gravar on public.ia_pareceres;
 create policy ia_pareceres_gravar on public.ia_pareceres for insert to authenticated with check ((select public.eh_gerencia()));
+
+-- revisão independente (21/12/2026): as funções ges_* ficaram fechadas, mas os mesmos dados saíam direto das tabelas.
+-- Histórico do SS Ótica (vendas, pagamentos, notas de compra, custo, OS, receitas): só gerência pela API. O app e a Gestão leem
+-- esses dados pelas funções ss_*/ges_* (conferido no código: nenhum GET direto nessas tabelas), que continuam funcionando.
+do $ss$
+declare t text;
+begin
+  foreach t in array array['ss_vendas','ss_vendas_itens','ss_vendas_pagamentos','ss_notas_compra','ss_notas_compra_itens','ss_produtos','ss_os','ss_receitas','ss_clientes','ss_bruto','ss_arquivos','ss_importacoes'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('drop policy if exists %I on public.%I', t || '_ler', t);
+    execute format('create policy %I on public.%I for select to authenticated using ((select public.eh_gerencia()))', t || '_ler', t);
+  end loop;
+end $ss$;
+-- registro de eventos: tem valores da gerência (patrimônio, caixa, comissões); só a gerência lê. Gravar continua igual.
+drop policy if exists ler on public.eventos;
+create policy ler on public.eventos for select to authenticated using ((select public.eh_gerencia()));
+-- resposta do chefe: só a gerência responde (o app e a Gestão respondem com PATCH, sempre na área da gerência)
+drop policy if exists mudar on public.ia_perguntas_chefe;
+create policy mudar on public.ia_perguntas_chefe for update to authenticated using ((select public.eh_gerencia())) with check ((select public.eh_gerencia()));
 
 -- ---------------------------------------------------------------- 7. SEG-04: escala (revisada)
 drop policy if exists escala_folga_acesso on public.escala_folga;
