@@ -18,8 +18,11 @@ drop function if exists public.tg_registros_versao(); drop function if exists pu
 drop policy if exists ler_sem_segredo on public.pessoas_pin;
 create policy ler on public.pessoas_pin for select to public using ((select public.tem_acesso()));
 -- permissões exatas de 20/12/2026 (homologação 21/12: o desfazer anterior devolvia só SELECT)
-grant select, references, trigger, maintain on public.pessoas_pin to authenticated;
-grant references, trigger, maintain on public.pessoas_pin to anon;
+grant select, references, trigger on public.pessoas_pin to authenticated;
+grant references, trigger on public.pessoas_pin to anon;
+do $m$ begin  /* MAINTAIN existe só a partir do Postgres 17 (produção e branch); a réplica local de teste é 16 */
+  if current_setting('server_version_num')::int >= 170000 then
+    execute 'grant maintain on public.pessoas_pin to authenticated, anon'; end if; end $m$;
 -- conferências de PIN como eram
 create or replace function public._ger_pin_ok(p_por text, p_pin text) returns boolean language plpgsql security definer set search_path to 'public', 'extensions' as $$
 declare r record;
