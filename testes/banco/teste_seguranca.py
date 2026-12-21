@@ -146,6 +146,29 @@ def depois():
     r, e = api("select public.ges_fin('2026-12')", usuario=ESTRANHO, cab=S(tg, 'ap-ger')); ok(e is not None, 'conta fora da loja com token roubado da gerência → negado (precisa do login da loja também)')
     r, e = api("select public.pin_entrar(%s)", (PINS['pai'],), usuario=None, papel='anon'); ok(e is not None, 'sem login nenhum (anon) → negado')
 
+def varredura():
+    print('\n== Varredura: TODA função administrativa chamada direto pela API por uma funcionária (sessão + PIN dela)')
+    j = entra(PINS['juliana'], None, 'ap-v'); tj = j['token']
+    funcs = adm("""select p.proname, pg_get_function_identity_arguments(p.oid), coalesce(p.proargnames, '{}'), p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                   where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('authenticated', p.oid, 'execute')
+                     and (p.prosrc like '%%so_gerencia%%' or p.prosrc like '%%_ger_pin_ok(%%' or p.prosrc like '%%_litz_ok(%%') order by 1""")
+    tabelas = ['nave_config', 'fin_gastos', 'despesas', 'patrimonio', 'escala_folga', 'escala_almoco', 'escala_trocas', 'caixa', 'caixa_saidas', 'ges_chaves', 'litzcam', 'atac_clientes', 'triagem_cnpj', 'ia_perguntas_chefe', 'ia_conhecimento']
+    conta = lambda: {t: adm('select md5(coalesce(string_agg(x::text, \'|\' order by x::text), \'\')) from public.%s x' % t)[0][0] for t in tabelas}
+    antes = conta(); negadas = 0
+    for nome, ident, nomes, src in funcs:
+        args = []
+        for a in nomes:
+            if a == 'p_por': args.append("p_por => 'juliana'")
+            elif a == 'p_pin': args.append("p_pin => '%s'" % PINS['juliana'])
+            else: args.append('%s => null' % a)
+        r, e = api('select public.%s(%s)' % (nome, ', '.join(args)), cab=S(tj, 'ap-v'))
+        txt = str(e if e else r[0][0])
+        aceito = e is None and (r[0][0] in ('ok', True) or (isinstance(r[0][0], dict) and r[0][0].get('r') in ('fechado', 'aguardando')) or (isinstance(r[0][0], str) and len(r[0][0]) > 30))
+        if not aceito: negadas += 1
+        else: print('   ACEITA:', nome, txt[:120])
+    ok(antes == conta(), 'nenhuma tabela administrativa mudou depois de %d chamadas da funcionária' % len(funcs))
+    ok(negadas == len(funcs), 'todas as %d funções da gerência negaram a funcionária (%d negadas)' % (len(funcs), negadas))
+
 def concorrencia():
     print('\n== Concorrência das OS (versão)')
     api("insert into public.registros(os,dados,atualizado_por,versao_base) values ('OSTE0100','{\"v\":\"A\"}','juliana',0)")
@@ -192,5 +215,5 @@ if __name__ == '__main__':
     if '--antes' not in sys.argv:
         aplica(MIG); aplica(MIG)  # duas vezes: a migração pode ser rodada de novo sem quebrar
         print('migração aplicada 2× (idempotente)')
-        depois(); concorrencia(); desfazer()
+        depois(); varredura(); concorrencia(); desfazer()
     print('\n%d verificações, %d falha(s)' % (len(resultados), falhas)); sys.exit(1 if falhas else 0)
