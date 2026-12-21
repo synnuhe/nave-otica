@@ -1700,9 +1700,10 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
   }
   async function sairPin() {
-    var tinha = sessaoValida();
-    if (tinha) { try { await rest('POST', 'rpc/pin_sair', {}); } catch (e) {} }
-    S.pinSess = null; gravarPin(); avisar();
+    /* revisão final: apaga a sessão do aparelho ANTES de avisar o servidor — com rede lenta, os pedidos seguintes não levam mais o token */
+    if (!sessaoValida()) { S.pinSess = null; gravarPin(); avisar(); return; }
+    var tk = S.pinSess.token; S.pinSess = null; gravarPin(); avisar();
+    try { await rest('POST', 'rpc/pin_sair', {}, { 'x-nave-sessao': tk, 'x-nave-aparelho': aparelho }); } catch (e) {}
   }
   function sessaoPin() { return sessaoValida() ? { quem: S.pinSess.quem, perfil: S.pinSess.perfil, expira_em: S.pinSess.expira_em } : null; }
 
