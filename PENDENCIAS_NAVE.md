@@ -33,31 +33,47 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ## A. ANTES DA CONSOLIDAÇÃO (homologação em andamento)
 
-### BD-001 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Em andamento · 21/12/2026
+### BD-001 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Concluído e validado · 21/12/2026
 - **O quê:** homologar a migração de segurança (sessões por PIN no servidor) numa branch temporária do Supabase: aplicar, desfazer, reaplicar.
 - **Impacto:** é o que permite consolidar as correções das Fases 1–3. **Depende de:** aprovação de cada escrita na branch.
 - **Como:** `testes/homolog/` (impressão digital da estrutura, bateria no banco). **Quem:** Claude, com aprovação do Synnuhê.
 - **Evidência até agora [HB]:** bateria inicial 9/9; após migração 34/34; desfazer corrigido deixa a estrutura idêntica à produção (0 faltando, 0 diferente em 1.009 itens);
-  OS e histórico preservados. **Falta:** reaplicação + 34 verificações de novo.
+  OS e histórico preservados; reaplicação 34/34 e estrutura idêntica à da 1ª aplicação (0 diferenças em 1.114 itens).
+  Ciclo aplicar → desfazer → reaplicar comprovado na branch `homolog-auditoria`.
 
 ### BD-002 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Concluído e validado · 21/12/2026
 - **O quê:** o arquivo de desfazer não restaurava exatamente 3 funções (troca de PIN, salvar meta, salvar preço de atacado) nem as permissões da tabela de PINs.
 - **Como foi resolvido:** o desfazer passou a ter o texto exato das funções de 20/12/2026 e as permissões exatas.
 - **Evidência:** [I] aplicar+desfazer deixa todas as funções idênticas à réplica; [HB] estrutura idêntica à produção após o desfazer corrigido. Commit na branch `audit/correcao-integral`.
 
-### BD-003 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Pendente · 21/12/2026
+### BD-003 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Concluído e validado · 21/12/2026
 - **O quê:** publicar as Edge Functions corrigidas **só na branch** e testar pela API: login por PIN, cabeçalhos `x-nave-sessao`/`x-nave-aparelho`, CORS, HTTP 409 real recebido pelo app.
 - **Depende de:** BD-001. **Como:** cópia de teste (`testes/homolog/monta_homolog.py`, com faixa "HOMOLOGAÇÃO") apontando para a branch.
 - **Regra:** nas funções de IA testar só CORS e recusas (não chamar serviço externo); nota fiscal desligada.
+- **Evidência [HA]:** `testes/homolog/teste_http.py` 24/24 (login pelo Auth real, CORS das 5 funções e do PostgREST com `x-nave-*`, cabeçalhos chegando ao banco,
+  403/200 da gerência, custo visível, **HTTP 409 real (PT409)** com a OS preservada e o histórico). `testes/homolog/teste_navegador.py` 17/17 (app, Gestão e Painel reais:
+  PIN pela tela, venda gravada com autoria verificada, venda sem internet sincronizada uma vez, fila que sobrevive ao fechar o app, **conflito 409 mostrado no app**,
+  1.200 OS com o mesmo horário baixadas sem duplicar, Gestão gerência/Equipe com custo, Painel). Código publicado na branch idêntico ao do repositório.
+- **Limite:** a branch não herdou a chave da IA (resposta "sem_chave"), então a recusa de falar em nome de outra pessoa no `ia-chat` só tem evidência [L].
 
-### BD-004 · Banco · P2 · ANTES-CONSOLIDAÇÃO · Pendente · 21/12/2026
+### BD-004 · Banco · P2 · ANTES-CONSOLIDAÇÃO · Concluído e validado · 21/12/2026
 - **O quê:** matriz de compatibilidade real (app/Gestão/Painel × banco × funções, antigo/novo) e sequência de implantação validada (hipótese: funções novas → app novo → conferir versões → migração).
-- **Evidência parcial:** [L] matriz de 98 telas app/Gestão idênticas à `main` com o banco atual e com o novo; [HB] sem sessão as conversas da IA ficam invisíveis (por isso as funções novas vão antes da migração).
+- **Evidência:** [L] 98 telas idênticas à `main` (banco atual e novo). [HA] funções antigas + banco novo: CORS das 5 funções **bloqueia** os cabeçalhos do app novo (19/24) →
+  funções novas antes do app novo; funções novas + banco novo 24/24; [HA] **app antigo + banco novo: o PIN não entra e a Gestão antiga trava** → migração só depois de todos os aparelhos atualizados.
+- **Sequência validada:** 1) backup; 2) funções novas (funcionam com o banco atual); 3) app, Gestão e Painel novos; 4) conferir versão nos aparelhos; 5) migração; 6) troca dos PINs.
 
 ### BD-005 · Banco · P2 · ANTES-CONSOLIDAÇÃO · Pendente · 21/12/2026
 - **O quê:** apagar a branch temporária `homolog-auditoria` depois de guardar as evidências. **Quem decide:** Synnuhê (pedir autorização). Custo: ~US$ 0,32/dia; limite aprovado US$ 5.
 
 ---
+
+### VEN-016 · Vendas · P3 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê (achado na homologação [HA]):** quando uma OS do banco não tem o número dentro dos dados, o app tenta regravá-la sem número e o banco recusa (aviso "não salvas" na tela).
+  O app sempre grava o número; só registros criados fora do app (testes, rotinas) teriam esse formato. **Como:** conferir se alguma rotina grava OS sem o campo; não mudar o app sem autorização.
+
+### GES-003 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê (achado na homologação, já existe na `main`):** a lista de OS da Gestão lê as 1.000 mais recentes e outra tela lê as 500 mais recentes.
+  Com mais OS que isso, a Gestão mostra só as mais recentes, sem aviso. **Não é regressão.** Precisa de paginação antes que a loja passe de 500 OS na NAVE.
 
 ## B. DURANTE A IMPLANTAÇÃO
 
@@ -103,6 +119,8 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ### VEN-001 · Vendas · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** controle de versão das OS é cooperativo: o app manda a versão; Gestão e rotinas gravam sem versão. Avaliar estender a todos os caminhos de gravação.
+- **Comprovado [HA]:** enquanto um aparelho novo ainda baixa as OS, uma OS que ele ainda não recebeu é gravada sem conferência de versão (como o app antigo).
+  A edição anterior fica no histórico da OS (`registros_hist`), então nada se perde. Medida: depois da implantação, abrir o app com internet e esperar a sincronização terminar.
 
 ### VEN-002 · Vendas · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** autoria: OS e eventos marcam "verificado/não verificado". Algumas operações ainda usam o nome vindo do aparelho (troféu de meta, horários/atividade, cadastro de cliente de atacado, troca de almoço do dia, log da fila).
@@ -215,7 +233,7 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 ### E.4 Emissão e processamento
 | ID | Item | Responsável | Estado |
 |---|---|---|---|
-| FIS-030 | Série e numeração (produção: série própria da NAVE, diferente da do SS) | NAVE define / Focus numera | Decidido · não testado |
+| FIS-030 | Série e numeração (produção: série própria da NAVE, diferente da do SS; série prevista a confirmar com a contadora — referência no privado) | NAVE define / Focus numera | Aguardando [C] · não alterar a configuração sem autorização |
 | FIS-031 | Geração e validação do XML contra o schema | Focus | Não testado |
 | FIS-032 | Assinatura digital e transmissão | Focus | Não testado |
 | FIS-033 | Protocolo, autorização, rejeição, consulta de situação | Focus + NAVE guarda | Implementado no código · não homologado |
@@ -223,6 +241,7 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 | FIS-035 | DANFE NFC-e, QR Code, impressão e reimpressão | Focus gera · NAVE imprime | Parcial |
 | FIS-036 | Entrega do documento ao consumidor (impresso/link) | NAVE | Não implementado |
 | FIS-037 | Botão "Emitir cupom" na entrega da OS (com CPF na nota) | NAVE | Não implementado |
+| FIS-038 | Obter o XML de uma NFC-e emitida pelo SS Ótica e comparar com a nota montada pela NAVE (tributos, produtos, pagamentos, descontos, estrutura) | Synnuhê / contadora fornecem · Claude compara | Aguardando recurso externo |
 
 ### E.5 Cancelamentos e eventos
 | ID | Item | Estado |
@@ -288,6 +307,8 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 
 ## H. HISTÓRICO (concluídas, com evidência)
 - **BD-002** (21/12/2026) Desfazer da migração restaura exatamente funções e permissões — ver seção A.
+- **BD-001 / BD-003 / BD-004** (21/12/2026) Homologação na branch `homolog-auditoria`: ciclo da migração, testes pela API (24/24) e no navegador (17/17),
+  matriz de compatibilidade e sequência de implantação — ver seção A. Scripts em `testes/homolog/`.
 - **AUD-F1/F2/F3** (20/12/2026) Correções das Fases 1–3 na branch `audit/correcao-integral` (sincronização sem pular registros, número de OS, XSS, PIN no servidor,
   portas da gerência, versão da OS, nota fiscal, impressão assinada) — evidência: `sh testes/rodar-tudo.sh` (todas as suítes) e relatórios no Projeto.
   **Implantação ainda pendente** (BD-001, BD-010, BD-011).
