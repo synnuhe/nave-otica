@@ -68,7 +68,7 @@ create or replace function public._pin_bloqueado(p_quem text, p_aparelho text) r
       or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '24 hours') >= 100)
       or (p_quem is not null and exists (select 1 from public.nave_perfis where quem = p_quem and perfil = 'gerencia')
           and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '24 hours') >= 10)
-      /* fase 3: teto diário para qualquer pessoa (o verificador sem internet guarda só 4 bits do PIN; ver venda.src.html) */
+      /* fase 3: teto diário para qualquer pessoa (o verificador sem internet guarda só 8 bits do PIN; ver venda.src.html) */
       or (p_quem is not null and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '24 hours') >= 20) $$;
 create or replace function public._pin_confere(p_quem text, p_pin text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.pessoas_pin r join public.nave_perfis p on p.quem = r.id

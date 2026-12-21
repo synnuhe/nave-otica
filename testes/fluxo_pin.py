@@ -56,7 +56,10 @@ def novo(nav, banco, offline=False):
 def digita(pg, pin):
     pg.evaluate("abreEntrada()"); pg.click('#enBt')
     for d in pin: pg.click('#enKp button[data-k="%s"]' % d)
-    pg.wait_for_timeout(1200)
+    pg.wait_for_timeout(400)
+    try: pg.wait_for_function("document.getElementById('enMsg').textContent !== 'Conferindo…'", timeout=8000)
+    except Exception: pass
+    pg.wait_for_timeout(300)
 
 with sync_playwright() as p:
     nav = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -68,7 +71,7 @@ with sync_playwright() as p:
     digita(pg, '1470'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'juliana', 'banco novo: PIN da Juliana → servidor diz quem é → entrou')
     ok(pg.evaluate("localStorage.getItem('nave_pinh')") is None and pg.evaluate("Object.keys(PINH).length") == 0, 'banco novo: resumos antigos dos PINs apagados do aparelho')
     off = json.loads(pg.evaluate("localStorage.getItem('nave-pin-off')") or '{}')
-    ok(list(off) == ['juliana'] and len(off['juliana'][1]) == 64, 'só o verificador da própria funcionária fica no aparelho (PBKDF2)')
+    ok(list(off) == ['juliana'] and len(off['juliana'][1]) == 2, 'só o verificador da própria funcionária fica no aparelho, e só 8 bits dele (PBKDF2)')
     pg.evaluate("NaveNuvem.sincronizar()"); pg.wait_for_timeout(800)
     ok(any(x[2].get('x-nave-sessao') == 'tk-juliana' for x in B.pedidos if '/rest/v1/registros' in x[1]), 'pedidos ao banco levam a sessão da Juliana')
     # colega confirma com o PIN dela (ex.: troca de almoço) no aparelho da Juliana: a sessão continua da Juliana
@@ -84,10 +87,24 @@ with sync_playwright() as p:
     ctx.set_offline(True); pg.evaluate("Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true})")
     digita(pg, '1470'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'juliana', 'sem internet: Juliana entra (já tinha entrado on-line neste aparelho)')
     pg.evaluate("sairSess()"); digita(pg, '2580'); ok(pg.evaluate('!S.sess') and 'gerência' in pg.inner_text('#enMsg'), 'sem internet: PIN da gerência NÃO entra (%s)' % pg.inner_text('#enMsg'))
-    digita(pg, '9999'); ok(pg.evaluate('!S.sess'), 'sem internet: PIN desconhecido não entra')
+    # força bruta no aparelho sem internet: 5 erros travam a entrada sem internet (sem achar 0000..; usa PINs cujo verificador não bate)
+    errados = pg.evaluate("""async()=>{const L=[];for(let i=0;i<200&&L.length<6;i++){const p=String(i).padStart(4,'0');let bate=false;for(const q in PINOFF){const h=PINOFF[q];if((await pinDeriva(q,p,h[0])).slice(0,h[1].length)===h[1])bate=true;}if(!bate)L.push(p);}return L;}""")
+    pg.evaluate("sairSess(); localStorage.removeItem('nave-pin-off-erros')")
+    digita(pg, errados[5]); ok(pg.evaluate('!S.sess'), 'sem internet: PIN que não confere não entra (cerca de 1 em 256 por pessoa guardada passaria: só operações comuns)')
+    pg.evaluate("localStorage.removeItem('nave-pin-off-erros')")
+    for p_ in errados[:5] + errados[:3]:   # (se o navegador de teste perder uma digitação, repete até contar 5 erros)
+        if (json.loads(pg.evaluate("localStorage.getItem('nave-pin-off-erros')") or '{}').get('n') or 0) >= 5: break
+        digita(pg, p_)
+    if os.environ.get('DEPURA'): print('   antes:', pg.evaluate("localStorage.getItem('nave-pin-off-erros')"), pg.evaluate('S.sess&&S.sess[0]'), pg.evaluate('pinOffTravado()'), pg.evaluate('Date.now()'))
+    digita(pg, '1470')
+    if os.environ.get('DEPURA'): print('   depois:', pg.evaluate("localStorage.getItem('nave-pin-off-erros')"), pg.evaluate('S.sess&&S.sess[0]'), repr(pg.inner_text('#enMsg')))
+    ok(pg.evaluate('!S.sess') and 'aguarde 15 minutos' in pg.inner_text('#enMsg'), 'sem internet: 5 erros travam a entrada sem internet por 15 min, até com o PIN certo (%s)' % pg.inner_text('#enMsg'))
+    pg.evaluate("localStorage.removeItem('nave-pin-off-erros')")
     ctx.set_offline(False); pg.evaluate("Object.defineProperty(navigator,'onLine',{get:()=>true,configurable:true})")
     digita(pg, '2580'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'pai' and pg.evaluate("NaveNuvem.sessaoPin().perfil") == 'gerencia', 'on-line: Synnuhê entra com sessão de gerência')
     off = json.loads(pg.evaluate("localStorage.getItem('nave-pin-off')") or '{}'); ok('pai' not in off, 'o PIN da gerência nunca fica guardado no aparelho')
+    pg.evaluate("GER_TOQUE = Date.now() - 16*60e3"); pg.wait_for_timeout(31000)
+    ok(pg.evaluate('!S.sess') and pg.evaluate('!NaveNuvem.sessaoPin()'), 'gerência parada 15 min no aparelho da loja → sai sozinha e a sessão cai no servidor')
     pg.screenshot(path=os.path.join(RAIZ, 'testes', 'captura-pin-gerencia.png'))
     ok(not erros, 'app sem pageerror %s' % erros[:3]); ctx.close()
     # ---------------- banco antigo (antes da migração): tudo como antes
