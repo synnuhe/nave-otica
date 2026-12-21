@@ -113,6 +113,7 @@ Log "iniciado (versao $VERSAO) termica='$($cfg.termica)' ficha='$($cfg.ficha)'"
 
 $ultBatida = [datetime]::MinValue; $ultVersao = [datetime]::MinValue
 function Atualiza {
+  if ($env:NAVE_INICIADOR) { return }  # auditoria 21/12/2026: rodando pelo iniciador com assinatura, quem atualiza e ele (com verificacao)
   try {
     $novo = (Invoke-WebRequest -UseBasicParsing -Uri ('https://app.navelitz.com.br/nave-impressoras.ps1?x=' + [guid]::NewGuid())).Content
     if ($novo -is [byte[]]) { $novo = [Text.Encoding]::UTF8.GetString($novo) }
