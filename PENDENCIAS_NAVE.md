@@ -1,0 +1,293 @@
+# PENDÊNCIAS DO NAVE — memória técnica, operacional e fiscal
+
+> **Repositório público.** Este arquivo é o controle **sanitizado**: não tem senha, PIN, token, chave, resumo de credencial,
+> certificado, dado pessoal, informação comercial confidencial nem detalhe explorável de falha. Os detalhes sensíveis ficam
+> no documento privado do Projeto "Nave Litz" no claude.ai: **`claude/nave-pendencias-privadas.md`** (referência abaixo como "privado").
+>
+> **Regra (CLAUDE.md):** ler este arquivo antes de mexer no projeto; atualizar ao terminar cada intervenção relevante.
+> Nunca marcar como concluída sem evidência (commit + teste). Nunca apagar uma pendência concluída: mover para "Histórico".
+
+Criado em 21/12/2026 a partir dos relatórios das Fases 1, 2 e 3 da auditoria, da homologação de 21/12/2026,
+de `claude/pendencias-antes-de-lancar.md` e de `claude/nota-fiscal-passo-a-passo.md` (Projeto "Nave Litz").
+
+## Como ler
+
+**Formato de cada pendência:** `ID` permanente · módulo · prioridade (P1 alta … P3 baixa) · momento · estado · última atualização,
+seguidos de: o quê e por quê · impacto · depende de · como fazer · quem decide/faz · evidência de conclusão.
+
+**Momentos:** `ANTES-CONSOLIDAÇÃO` · `IMPLANTAÇÃO` · `PÓS-IMPLANTAÇÃO` · `ANTES-OPERAÇÃO-COMERCIAL` · `ANTES-ATIVAÇÃO-FISCAL` · `EVOLUTIVA`.
+
+**Estados:** Pendente · Em andamento · Aguardando autorização · Aguardando recurso externo · Bloqueado · Concluído e validado · Adiado por decisão de negócio.
+
+**Siglas de evidência:** [L] testado localmente (navegador sem cabeça, banco simulado) · [I] banco isolado local · [HB] banco da branch de homologação do Supabase (via SQL) ·
+[HA] homologação pela API/navegador · [AF] aparelho físico · [W] Windows · [C] validado pela contabilidade.
+
+## Decisões de negócio já aprovadas (não reabrir sem justificativa técnica)
+Aparelhos compartilhados da loja · funcionária entra só com PIN individual · sem e-mail/senha/MFA para funcionárias · qualquer aparelho ·
+troca rápida de funcionária · sessões simultâneas sem limite · acesso administrativo do Synnuhê preservado · **equipe vê preço de custo** ·
+cálculos de comissão preservados · sincronização offline automática · sem confirmação manual de venda offline · comissão nunca bloqueada por falta de confirmação ·
+1º acesso de uma pessoa num aparelho exige internet · sufixo provisório `-P###` na OS aberta sem internet e sem reserva · PIN da gerência só com internet ·
+gerência sai sozinha após 15 min parada · troca de todos os PINs após a implantação · alternativa C (login reforçado da gerência) só como evolução futura.
+
+---
+
+## A. ANTES DA CONSOLIDAÇÃO (homologação em andamento)
+
+### BD-001 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Em andamento · 21/12/2026
+- **O quê:** homologar a migração de segurança (sessões por PIN no servidor) numa branch temporária do Supabase: aplicar, desfazer, reaplicar.
+- **Impacto:** é o que permite consolidar as correções das Fases 1–3. **Depende de:** aprovação de cada escrita na branch.
+- **Como:** `testes/homolog/` (impressão digital da estrutura, bateria no banco). **Quem:** Claude, com aprovação do Synnuhê.
+- **Evidência até agora [HB]:** bateria inicial 9/9; após migração 34/34; desfazer corrigido deixa a estrutura idêntica à produção (0 faltando, 0 diferente em 1.009 itens);
+  OS e histórico preservados. **Falta:** reaplicação + 34 verificações de novo.
+
+### BD-002 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Concluído e validado · 21/12/2026
+- **O quê:** o arquivo de desfazer não restaurava exatamente 3 funções (troca de PIN, salvar meta, salvar preço de atacado) nem as permissões da tabela de PINs.
+- **Como foi resolvido:** o desfazer passou a ter o texto exato das funções de 20/12/2026 e as permissões exatas.
+- **Evidência:** [I] aplicar+desfazer deixa todas as funções idênticas à réplica; [HB] estrutura idêntica à produção após o desfazer corrigido. Commit na branch `audit/correcao-integral`.
+
+### BD-003 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Pendente · 21/12/2026
+- **O quê:** publicar as Edge Functions corrigidas **só na branch** e testar pela API: login por PIN, cabeçalhos `x-nave-sessao`/`x-nave-aparelho`, CORS, HTTP 409 real recebido pelo app.
+- **Depende de:** BD-001. **Como:** cópia de teste (`testes/homolog/monta_homolog.py`, com faixa "HOMOLOGAÇÃO") apontando para a branch.
+- **Regra:** nas funções de IA testar só CORS e recusas (não chamar serviço externo); nota fiscal desligada.
+
+### BD-004 · Banco · P2 · ANTES-CONSOLIDAÇÃO · Pendente · 21/12/2026
+- **O quê:** matriz de compatibilidade real (app/Gestão/Painel × banco × funções, antigo/novo) e sequência de implantação validada (hipótese: funções novas → app novo → conferir versões → migração).
+- **Evidência parcial:** [L] matriz de 98 telas app/Gestão idênticas à `main` com o banco atual e com o novo; [HB] sem sessão as conversas da IA ficam invisíveis (por isso as funções novas vão antes da migração).
+
+### BD-005 · Banco · P2 · ANTES-CONSOLIDAÇÃO · Pendente · 21/12/2026
+- **O quê:** apagar a branch temporária `homolog-auditoria` depois de guardar as evidências. **Quem decide:** Synnuhê (pedir autorização). Custo: ~US$ 0,32/dia; limite aprovado US$ 5.
+
+---
+
+## B. DURANTE A IMPLANTAÇÃO
+
+### SEG-001 · Segurança · P1 · IMPLANTAÇÃO · Aguardando autorização · 21/12/2026
+- **O quê:** trocar **todos** os PINs logo depois da migração (gerência primeiro). Os PINs atuais devem ser considerados expostos (detalhe: privado).
+- **Impacto:** sem isso, a migração não fecha o problema. **Quem faz:** cada pessoa, pelo app; Synnuhê coordena.
+
+### SEG-002 · Segurança · P1 · IMPLANTAÇÃO · Aguardando autorização · 21/12/2026
+- **O quê:** trocar a senha da conta compartilhada da loja e ligar a proteção contra senhas vazadas (painel do Supabase › Authentication).
+- **Quem faz:** Synnuhê (o Claude não digita senha).
+
+### BD-010 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** backup antes da consolidação: backup do Supabase Pro + cópia própria da estrutura e dos dados (fora do repositório público), lista das Edge Functions publicadas e configuração de autenticação.
+- **Detalhes e onde guardar:** privado. **Nunca** restaurar backup sobre a produção como teste.
+
+### BD-011 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** ordem de implantação validada (BD-004) e conferência objetiva das versões nos aparelhos antes da migração (o app antigo deixa de entrar com PIN depois dela).
+
+### CAM-001 · Litz Cam · P2 · IMPLANTAÇÃO · Aguardando autorização · 21/12/2026
+- **O quê:** trocar a chave real de envio dos relatórios da Litz Cam de forma coordenada com o PC que envia os PDFs.
+- **Como:** gerar a chave nova → atualizar o PC → trocar no banco → validar um envio → descartar a antiga. Sem interromper o recebimento.
+- **Motivo:** o valor atual também aparece no histórico de migrações (detalhe: privado). **Não alterar a chave real sem autorização.**
+
+### CAM-002 · Litz Cam · P2 · IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** validar a comunicação depois da troca (relatório diário chega na Gestão › Relatórios › Litz Cam) e manter o Telegram funcionando.
+
+---
+
+## C. DEPOIS DA IMPLANTAÇÃO
+
+### SEG-010 · Segurança · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** revogar sessões, pessoas e aparelhos e desbloquear PIN. Hoje é por comando no banco (sem tela).
+- **Medida temporária:** comandos documentados no privado, executados só com autorização. **Evolução:** tela na Gestão (SEG-030).
+
+### SEG-011 · Segurança · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** acompanhar por 1 semana tentativas de PIN, conflitos de OS (409), sessões e avisos de cabeçalho bloqueado.
+
+### SEG-012 · Segurança · P3 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** risco aceito: alguém pode travar o PIN de uma colega errando de propósito (até 24 h). Mitigação: desbloqueio administrativo (SEG-010).
+
+### SEG-013 · Segurança · P3 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** identificação sem internet usa um verificador curto (só para funcionária, só em aparelho onde ela já entrou on-line; nada da gerência). Risco aceito; detalhes no privado.
+
+### VEN-001 · Vendas · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** controle de versão das OS é cooperativo: o app manda a versão; Gestão e rotinas gravam sem versão. Avaliar estender a todos os caminhos de gravação.
+
+### VEN-002 · Vendas · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** autoria: OS e eventos marcam "verificado/não verificado". Algumas operações ainda usam o nome vindo do aparelho (troféu de meta, horários/atividade, cadastro de cliente de atacado, troca de almoço do dia, log da fila).
+- **Regra:** sem bloquear comissão nem exigir confirmação manual (decisão aprovada). **Evolução:** mostrar "não verificado" nas telas da gerência (VEN-030).
+
+### VEN-003 · Vendas · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** integridade das comissões: comparar o cálculo da NAVE com o do SS no 1º mês. A conferência é **da gerência na Gestão**, não do Claude (não criar dependência externa).
+
+### IMP-001 · Impressão · P1 · PÓS-IMPLANTAÇÃO · Aguardando autorização · 21/12/2026
+- **O quê:** ligar a atualização **assinada** do programa de impressão do PC da loja. Enquanto não ligar, o atualizador antigo continua sem assinatura: **risco não resolvido**.
+- **Como:** gerar o par de chaves real no computador do Synnuhê (a chave privada nunca vai ao PC da loja nem ao repositório), assinar a versão atual, instalar o iniciador e remover a tarefa antiga **só depois** de validar o novo.
+- **Medida temporária:** manter o mecanismo atual; ninguém instala nada no PC da loja além do oficial; usuário do Windows sem administrador.
+
+### IMP-002 · Impressão · P1 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** testar o iniciador PowerShell no Windows [W]: adulteração, versão antiga, queda de energia, programa antigo rodando junto, recuperação para a versão anterior. Hoje só a referência em Python foi testada (23/23 [L]).
+
+### IMP-003 · Impressão · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** guardar a chave privada de assinatura (local seguro + cópia de recuperação; detalhes no privado). Remover o mecanismo antigo só após IMP-001 e IMP-002.
+
+### IA-001 · IA · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** com a migração, cada funcionária vê só as próprias conversas e a gerência vê todas ([HB] confirmado). Validar com as funções publicadas e a IA ligada.
+
+### IA-002 · IA · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
+- **O quê:** controle de custo e consumo da IA (créditos da API e da voz). Trocar a chave da API da IA antes do vencimento (data no privado).
+
+---
+
+## D. ANTES DA OPERAÇÃO COMERCIAL
+
+### VEN-010 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** testes em aparelhos físicos [AF] (iPhone, iPad, Android): venda completa, modo avião, volta da internet, troca de funcionária, dois aparelhos na mesma OS.
+
+### VEN-011 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** importar de novo clientes, receitas e vendas do SS Ótica (cópia de 10/12/2026) e manter a atualização diária até desligar o SS.
+
+### VEN-012 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** ao zerar os testes antes de lançar, zerar também caixa e retiradas junto com as vendas (senão o 1º caixa sai errado). "Zerar a base" = só dados de teste; exige confirmação explícita do Synnuhê.
+
+### VEN-013 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** primeiro fechamento de caixa com a Rúbia junto (troco inicial digitado só nessa vez).
+
+### VEN-014 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Aguardando autorização · 21/12/2026
+- **O quê:** percentuais de comissão do varejo e do atacado por funcionária; comissão sobre as vendas feitas na NAVE (hoje usa as do SS). **Quem decide:** Synnuhê/Rúbia.
+
+### VEN-015 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** fotos das OS fora do registro (Storage do Supabase); hoje cada OS com foto pesa ~170 KB e um aparelho novo baixa tudo.
+
+### COM-001 · Informações comerciais · P2 · ANTES-OPERAÇÃO-COMERCIAL · Aguardando autorização · 21/12/2026
+- **O quê:** a tabela de preços de lentes e a de atacado estão no repositório público. Avaliação separada (decisão do Synnuhê).
+
+### COM-002 · Informações comerciais · P3 · — · Adiado por decisão de negócio · 21/12/2026
+- **O quê:** a equipe vê o preço de custo (decisão comercial de 20/12/2026). **Não restringir.**
+
+### SS-001 · Integrações · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** SS Ótica renova em 28/12/2026 e roda em paralelo por 1–2 meses; desligar só depois de ~30 dias de nota pela NAVE sem diferença.
+
+### GES-001 · Gestão · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** telas do SS pedidas pela Rúbia (OS com filtros, produtos vendidos e sem giro, estoque, contas a receber/cartão); descontos de atacado combinados de boca; aviso na tela quando a chefia responde.
+
+### GES-002 · Gestão · P3 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **O quê:** justificativa obrigatória para cortesia de armação e desistência (hoje pela conversa com a IA). Regra de negócio: precisa de aprovação.
+
+---
+
+## E. IMPLEMENTAÇÃO, HOMOLOGAÇÃO E OPERAÇÃO FISCAL
+
+> **Seção permanente.** Nenhuma pendência fiscal sai daqui sem evidência. Antes de qualquer pedido de **operação comercial** ou **ativação fiscal**,
+> listar ao Synnuhê tudo o que estiver aberto nesta seção. Não emitir documento real, não usar credencial de produção em teste,
+> não ativar a emissão sem autorização expressa. Esta lista é controle, **não** autorização para desenvolver tudo agora.
+> Não inventar classificação tributária: usar documentação oficial vigente e marcar o que depende da contabilidade ([C]).
+
+**Estado geral (21/12/2026):** emissão **desligada** (`nave_config.fiscal.ativo = false`). Existe o motor de NFC-e no servidor (função `nfe`: prévia,
+emitir, consultar, cancelar até 24 h com PIN da gerência; tabela `notas_fiscais`, uma nota por OS). Montador testado [L]. **Nada homologado na Focus/SEFAZ.**
+
+**Quem faz o quê:** NAVE monta os dados da nota a partir da OS, guarda o pedido e a resposta, controla "uma nota por OS", consulta antes de reenviar
+e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certificado A1, transmite à SEFAZ, recebe protocolo, guarda o XML e gera DANFE/QR Code.
+**Contabilidade (contadora da Litz):** regras tributárias, credenciamento, CSC. **Synnuhê:** contratar a Focus, enviar o certificado à Focus, autorizar.
+
+### E.1 Documentos fiscais
+| ID | Item | Estado | Observação |
+|---|---|---|---|
+| FIS-001 | NFC-e modelo 65 (varejo) | Parcialmente implementado · testado [L] | Falta homologação na Focus |
+| FIS-002 | NF-e modelo 55 (atacado, devolução, remessa a conserto/laboratório) | Não implementado | Depende de FIS-020 e [C] |
+| FIS-003 | NFS-e, se aplicável | Não avaliado | Contabilidade diz se há serviço tributável |
+| FIS-004 | Documento certo para cada operação da Litz | Parcial | Regras do questionário 2 da contadora; itens em aberto em FIS-050 |
+| FIS-005 | Venda de produto × prestação de serviço | Não avaliado | [C] |
+
+### E.2 Integração fiscal
+| ID | Item | Estado | Observação |
+|---|---|---|---|
+| FIS-010 | Contratar a Focus NFe (plano Retail) | Aguardando recurso externo | Synnuhê |
+| FIS-011 | Ambientes separados (homologação × produção) e tokens separados no cofre do Supabase | Implementado no código · não testado | Tokens: só o Synnuhê cadastra |
+| FIS-012 | Certificado A1 enviado direto à Focus | Aguardando recurso externo | Vencimento e renovação: privado |
+| FIS-013 | Controle de vencimento do certificado + procedimento de renovação | Não implementado | Lembrete antes do vencimento |
+| FIS-014 | CSC de homologação e de produção (Autorização de Uso modelo 65 no PR, sem derrubar o do SS) | Aguardando recurso externo | Contadora |
+| FIS-015 | Requisitos do PR e credenciamento do emitente | Aguardando recurso externo | Contadora |
+
+### E.3 Configuração tributária (nada presumido; tudo com [C])
+| ID | Item | Estado |
+|---|---|---|
+| FIS-020 | Regime tributário (Simples Nacional) e CSOSN por operação | Parcial (regras da contadora no `nave_config`) · falta [C] final |
+| FIS-021 | CFOP por operação (5.102 balcão; 6.108 envio a outro estado; 5.915/5.916 conserto; 5.901 laboratório a confirmar; 1.202 devolução) | Parcial · itens em aberto |
+| FIS-022 | NCM por produto (revisão de cadastros: 104 itens da planilha) | Em andamento |
+| FIS-023 | CST / CEST quando aplicável | Não avaliado |
+| FIS-024 | ICMS, ICMS-ST, DIFAL, FCP (DIFAL não devido no Simples, texto definido pela contadora) | Parcial |
+| FIS-025 | IPI, PIS, COFINS (aplicabilidade no Simples) | Não avaliado · [C] |
+| FIS-026 | IBS/CBS (reforma tributária, a partir de 2027) e redução de 60% para óculos/lentes/armações (depende do Anexo IV da LC 214) | Aguardando recurso externo · [C] |
+| FIS-027 | Notas técnicas vigentes e tributos aproximados (IBPT ligado no cadastro da Focus) | Pendente |
+
+### E.4 Emissão e processamento
+| ID | Item | Responsável | Estado |
+|---|---|---|---|
+| FIS-030 | Série e numeração (produção: série própria da NAVE, diferente da do SS) | NAVE define / Focus numera | Decidido · não testado |
+| FIS-031 | Geração e validação do XML contra o schema | Focus | Não testado |
+| FIS-032 | Assinatura digital e transmissão | Focus | Não testado |
+| FIS-033 | Protocolo, autorização, rejeição, consulta de situação | Focus + NAVE guarda | Implementado no código · não homologado |
+| FIS-034 | Armazenamento do XML autorizado e envio mensal à contadora | NAVE + Focus | Não implementado |
+| FIS-035 | DANFE NFC-e, QR Code, impressão e reimpressão | Focus gera · NAVE imprime | Parcial |
+| FIS-036 | Entrega do documento ao consumidor (impresso/link) | NAVE | Não implementado |
+| FIS-037 | Botão "Emitir cupom" na entrega da OS (com CPF na nota) | NAVE | Não implementado |
+
+### E.5 Cancelamentos e eventos
+| ID | Item | Estado |
+|---|---|---|
+| FIS-040 | Cancelamento até 24 h (PIN da gerência) | Implementado no código · não homologado |
+| FIS-041 | Fora do prazo: regularização (NPF 147/2022 e NPF DRE 38/2022), CFOP exato em aberto | Aguardando [C] |
+| FIS-042 | Inutilização de numeração | Não implementado |
+| FIS-043 | Carta de correção (só NF-e) | Não implementado |
+| FIS-044 | Contingência (sem internet/SEFAZ fora) | Não implementado |
+| FIS-045 | Devoluções, trocas, garantias, entradas e saídas, referência ao documento anterior | Não implementado · regras parciais da contadora |
+| FIS-046 | Tratamento de rejeitadas e pendentes (fila "em andamento") | Implementado no código · não homologado |
+
+### E.6 Integridade e recuperação fiscal
+| ID | Item | Estado |
+|---|---|---|
+| FIS-050 | Uma nota por OS e referência idempotente por OS (reemissão ganha sufixo após cancelamento) | Implementado · [L] |
+| FIS-051 | **Resultado desconhecido nunca é reenviado sem consultar a Focus antes** | Implementado (correção da Fase 1) · [L] · falta homologar |
+| FIS-052 | Timeout, resposta duplicada ou atrasada, falha do banco depois da autorização | Parcial · testar em homologação |
+| FIS-053 | Conciliação diária NAVE × Focus × caixa | Não implementado |
+| FIS-054 | Quem emitiu/cancelou identificado pela sessão do servidor | Implementado na branch · [L] · depende da migração |
+| FIS-055 | Preservação do histórico fiscal (sem apagar notas) | Implementado (tabela + eventos) · não homologado |
+
+### E.7 Regras da Litz que precisam de validação fiscal (não mudar regra comercial para caber no fiscal)
+| ID | Operação | Estado |
+|---|---|---|
+| FIS-060 | Armações, lentes oftálmicas, óculos completos, solares, acessórios | Pendente [C] (NCM e tributação por grupo) |
+| FIS-061 | Varejo × atacado (cliente com CNPJ pode ser varejo) | Pendente |
+| FIS-062 | Promoção em dobro: 2º par de valor igual ou menor, bonificado, desconto integral, voucher para retirada futura | **Pendente [C] — risco de incompatibilidade; apresentar opções ao Synnuhê** |
+| FIS-063 | OS com pares A e B; armação própria do cliente | Pendente [C] |
+| FIS-064 | Produtos de fabricantes diferentes; descontos por item e globais (rateio) | Montador faz o rateio [L]; validar [C] |
+| FIS-065 | Pagamento parcial, entrada e saldo na entrega (nota sai na entrega, valor total) | Decisão da contadora; falta a "exceção de 2027" |
+| FIS-066 | PIX (código 17 na loja, 20 na venda online), dinheiro, cartão, combinados, parcelamento, troco | Montador [L]; maquininha não integrada; validar [C] |
+| FIS-067 | Cancelamento de venda, devolução, garantia, troca de lente/armação | Pendente [C] |
+| FIS-068 | Laboratórios e fornecedores (remessa/retorno) | Pendente [C] |
+
+### E.8 Integração com os outros módulos
+| ID | Item | Estado |
+|---|---|---|
+| FIS-070 | Emissão/rejeição/cancelamento/devolução não podem duplicar financeiro nem mexer estoque indevidamente | Não verificado — exigir testes antes da ativação |
+| FIS-071 | Estoque, caixa, financeiro, contas a receber, pagamentos, OS, clientes, produtos, atacado, garantias, auditoria, relatórios | Não verificado |
+
+### E.9 Critérios para ativar a emissão fiscal (todos obrigatórios)
+FIS-010, 011, 012, 014, 015 resolvidos · 5 notas de teste autorizadas em homologação e conferidas pela contadora · FIS-051/052 testados em homologação ·
+FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **Até lá: fiscal desligado e isolado.**
+
+---
+
+## F. EVOLUÇÕES FUTURAS (não fazer sem autorização)
+- **SEG-030** Tela de revogação de sessões/pessoas/aparelhos e desbloqueio de PIN na Gestão.
+- **SEG-031** Login reforçado da gerência (alternativa C: conta pessoal + 2º fator) — direção futura aprovada, não autorizada.
+- **SEG-032** Cadastro criptográfico de aparelhos (impede copiar token + id de aparelho) — exige autorização específica.
+- **VEN-030** Selo "autor não verificado" nas telas de comissão/OS da gerência.
+- **BD-030** Testes automáticos de valores (soma da nota = total da venda) antes de cada publicação.
+- **WA-001** WhatsApp real ligado à NAVE (fila de atendimento, número sem cadastro).
+
+## G. REGRAS PERMANENTES DO BANCO (não violar)
+- **BD-020** Migração **nunca** grava PIN, senha, chave, token ou resumo de credencial. Esses valores entram pelo painel ou por função com sessão de gerência.
+- **BD-021** Todo ambiente novo criado a partir do histórico (branch, projeto de teste, restauração para teste) roda primeiro
+  `testes/homolog/neutraliza_credenciais_herdadas.sql` (trava contra o projeto principal). **Nunca** rodar no principal nem numa restauração legítima do banco original.
+- **BD-022** Projetos/branches novos do Supabase nascem com permissões padrão mais fechadas que as do projeto principal: copiar as permissões do principal
+  antes de testar (ver `testes/homolog/`), e conferir com a impressão digital (`testes/homolog/impressao_digital.sql` + `compara_fp.py`).
+- **BD-023** Não reescrever o histórico de migrações do banco principal.
+
+## H. HISTÓRICO (concluídas, com evidência)
+- **BD-002** (21/12/2026) Desfazer da migração restaura exatamente funções e permissões — ver seção A.
+- **AUD-F1/F2/F3** (20/12/2026) Correções das Fases 1–3 na branch `audit/correcao-integral` (sincronização sem pular registros, número de OS, XSS, PIN no servidor,
+  portas da gerência, versão da OS, nota fiscal, impressão assinada) — evidência: `sh testes/rodar-tudo.sh` (todas as suítes) e relatórios no Projeto.
+  **Implantação ainda pendente** (BD-001, BD-010, BD-011).

@@ -1,6 +1,7 @@
 # NAVE Litz — regras obrigatórias para qualquer sessão do Claude
 
-O app (app.navelitz.com.br) e a Gestão (/gestao) estão em uso real na loja. O Synnuhê vai trocar o SS Ótica por este sistema:
+O app (app.navelitz.com.br) e a Gestão (/gestao) estão publicados para desenvolvimento e testes. Em 21/12/2026 ainda não há uso comercial pela equipe.
+O Synnuhê vai trocar o SS Ótica por este sistema:
 **nenhuma versão quebrada pode ser publicada.** Regra dele (16/12/2026), depois de um erro de sintaxe que travou a tela do PIN.
 
 ## Antes de TODO push (sem exceção)
@@ -18,5 +19,23 @@ O app (app.navelitz.com.br) e a Gestão (/gestao) estão em uso real na loja. O 
 - Arquivos da raiz (`index.html`, `sw.js`, `versao.txt`, `gestao/`) são gerados pelo build: não editar à mão.
 - Repositório público: nunca commitar nomes reais de clientes, CPF, telefone, PINs, senhas ou chaves.
 - Nada destrutivo no banco sem confirmação explícita do Synnuhê. "Zerar a base" = só testes (ver documento master).
+
+## Memória técnica permanente: `PENDENCIAS_NAVE.md` (regra do Synnuhê, 21/12/2026)
+- **Antes de mexer no projeto:** ler `PENDENCIAS_NAVE.md` e identificar as pendências ligadas ao pedido. Avisar antes os bloqueadores dessa operação.
+- **Respeitar as decisões de negócio já aprovadas** listadas no topo do arquivo. Não reabrir sem justificativa técnica.
+- **Antes de implantação, migração ou liberação comercial:** consultar o checklist do momento correspondente (seções A a D).
+- **Antes de qualquer alteração ou ativação do módulo fiscal:** consultar a seção E. Quando ele pedir para entrar em operação comercial,
+  listar o que ainda não foi atendido nas seções D e E.
+- **Ao terminar cada intervenção relevante:** atualizar as pendências afetadas e registrar as novas.
+  - Concluída só com evidência (data, commit, teste), movida para o Histórico, nunca apagada.
+- Diferenciar funcionalidade ainda em desenvolvimento de defeito comprovado.
+- Não executar melhorias futuras sem autorização. Não excluir funcionalidade para simplificar correção.
+- **Repositório público:** o arquivo é sanitizado. Detalhe sensível (credenciais, falhas exploráveis, comandos de administração, valores comerciais)
+  vai para o documento privado `claude/nave-pendencias-privadas.md` do Projeto "Nave Litz" no claude.ai, nunca para o repositório.
+- **Regras do banco (seção G do arquivo):**
+  - migração não grava credencial;
+  - ambiente novo neutraliza credenciais herdadas (`testes/homolog/neutraliza_credenciais_herdadas.sql`), nunca no projeto principal;
+  - permissões do principal copiadas e conferidas com a impressão digital (`testes/homolog/`);
+  - histórico de migrações do principal não é reescrito.
 
 Documento completo: "NAVE Litz — Documento Master de Replicação" (projeto Nave Litz) e a pasta NAVE-Recuperacao no PC dele.
