@@ -10,7 +10,7 @@ select string_agg(ddl, E'\n' order by ord, nome) ddl from (
  union all select 4, t.relname, pg_get_indexdef(i.indexrelid)||';' from t join pg_index i on i.indrelid=t.oid where not exists(select 1 from pg_constraint co where co.conindid=i.indexrelid)
  union all select 5, t.relname, 'alter table public.'||quote_ident(t.relname)||' enable row level security;' from t join pg_class c on c.oid=t.oid where c.relrowsecurity
  union all select 6, p.tablename, 'create policy '||quote_ident(p.policyname)||' on public.'||quote_ident(p.tablename)||' as '||p.permissive||' for '||p.cmd||' to '||array_to_string(p.roles,',')||coalesce(' using ('||p.qual||')','')||coalesce(' with check ('||p.with_check||')','')||';' from pg_policies p where p.schemaname='public'
- union all select 7, c.relname, 'create view public.'||quote_ident(c.relname)||' as '||pg_get_viewdef(c.oid)||'' from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='v'
+ union all select 7, c.relname, 'create view public.'||quote_ident(c.relname)||coalesce(' with ('||array_to_string(c.reloptions,',')||')','')||' as '||pg_get_viewdef(c.oid)||'' from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='v'
 ) x;
 -- 2) funcoes.sql — funções, gatilhos e permissões (somente leitura)
 select string_agg(x, E'\n' order by o, k) ddl from (

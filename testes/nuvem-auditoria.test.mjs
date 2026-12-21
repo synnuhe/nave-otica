@@ -19,6 +19,7 @@ function banco() {
       if (!B.v2) return resp({ code: 'PGRST202', message: 'Could not find the function' }, 404);
       const b = JSON.parse(op.body); return b.p_pin === '1470' ? resp({ ok: true, token: 'tk-' + (b.p_aparelho || ''), quem: 'juliana', perfil: 'funcionaria', expira_em: new Date(Date.now() + 864e5).toISOString() }) : resp({ erro: 'pin' });
     }
+    if (caminho === 'rpc/pin_conferir') { if (!B.v2) return resp({ code: 'PGRST202', message: 'Could not find the function' }, 404); const b = JSON.parse(op.body); return resp(b.p_pin === '8520' && b.p_quem === 'glaucia' ? { ok: true, quem: 'glaucia', perfil: 'funcionaria' } : { erro: 'pin' }); }
     if (caminho === 'rpc/sessao_quem') return resp(h['x-nave-sessao'] ? 'juliana' : null);
     if (caminho === 'rpc/pin_sair') return resp(true);
     if (caminho === 'registros' && op.method === 'POST') {
@@ -126,5 +127,31 @@ function abreAba(ls, B, recebidos) {
   const A = abreAba(ls, B, []); await espera(20);
   const r = await A.entrarPin('1470'); await A.sincronizar();
   ok(r.ok && A._S.semCab === true && A.status().online, 'T7 cabeçalho bloqueado → desligado, app continua online'); }
+
+/* T8 — revisão: confirmar o PIN de uma colega não troca a sessão do aparelho */
+{ const ls = armazenamento(), B = banco(); B.v2 = true;
+  const A = abreAba(ls, B, []); await espera(20); await A.entrarPin('1470');
+  const r = await A.conferirPin('8520', 'glaucia');
+  ok(r.ok && A.sessaoPin().quem === 'juliana', 'T8 colega confirmou (ok) e a sessão continua da Juliana'); }
+
+/* T9 — revisão: migração desfeita (banco volta ao antigo) → o aparelho volta ao modo antigo sozinho */
+{ const ls = armazenamento(), B = banco(); B.v2 = true;
+  const A = abreAba(ls, B, []); await espera(20); await A.entrarPin('1470');
+  ok(A.modoServidor() && A.sessaoPin(), 'T9 antes: modo servidor com sessão');
+  B.v2 = false; const r = await A.entrarPin('1470');
+  ok(r.indisponivel && !A.modoServidor() && !A.sessaoPin() && !ls.getItem('nave-servidor-v2') && !Object.keys(A.cabecalhos()).length,
+     'T9 depois do DESFAZER: modo servidor desligado, sem sessão e sem cabeçalhos (gerência volta a entrar pelo jeito antigo)'); }
+
+/* T10 — revisão: resposta de busca atrasada com versão velha não rebaixa a versão nem reaplica dados velhos */
+{ const ls = armazenamento(), B = banco(), rec = []; B.v2 = true;
+  B.registros.push({ os: 'OSTE0700', dados: { v: 1 }, versao: 1, versao_base: null, atualizado_em: '2026-12-20T11:00:00.000Z' });
+  const A = abreAba(ls, B, rec); await espera(20); await A.sincronizar(); await A.sincronizar();
+  A.salvarOS('OSTE0700', { v: 2 }, 'juliana'); await espera(30);
+  ok(A._S.versoes['OSTE0700'] === 2, 'T10 depois de gravar, o aparelho sabe que está na v2');
+  const row = B.registros[0], salvo = { ...row }; row.versao = 1; row.dados = { v: 1 }; row.atualizado_em = '2026-12-20T13:00:00.000Z'; rec.length = 0;
+  await A.sincronizar(); Object.assign(row, salvo);
+  ok(A._S.versoes['OSTE0700'] === 2 && !rec.length, 'T10 linha velha (v1) que chega atrasada é ignorada');
+  A.salvarOS('OSTE0700', { v: 3 }, 'juliana'); await espera(30);
+  ok(!A.recusados().length && B.registros[0].versao === 3, 'T10 próxima gravação passa sem falso conflito (v3)'); }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTODOS OS TESTES OK'); process.exit(falhas ? 1 : 0);

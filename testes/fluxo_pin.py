@@ -9,7 +9,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(http.s
 srv.RequestHandlerClass.log_message = lambda *a: None
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = 'http://localhost:%d/' % srv.server_address[1]; falhas = 0
-PINS = {'1470': ('juliana', 'funcionaria'), '2580': ('pai', 'gerencia')}
+PINS = {'1470': ('juliana', 'funcionaria'), '2580': ('pai', 'gerencia'), '8520': ('glaucia', 'funcionaria')}
 def ok(c, m):
     global falhas
     print(('ok   ' if c else 'FALHOU: ') + m); falhas += 0 if c else 1
@@ -31,6 +31,10 @@ class Banco:
             p = PINS.get(b.get('p_pin'))
             if not p or (b.get('p_quem') and b['p_quem'] != p[0]): return resp({'erro': 'pin'})
             return resp({'ok': True, 'token': 'tk-' + p[0], 'quem': p[0], 'perfil': p[1], 'expira_em': '2099-01-01T00:00:00Z'})
+        if cam == '/rest/v1/rpc/pin_conferir':
+            if not s.v2: return resp({'code': 'PGRST202', 'message': 'Could not find the function'}, 404)
+            b = json.loads(req.post_data or '{}'); p = PINS.get(b.get('p_pin'))
+            return resp({'ok': True, 'quem': p[0], 'perfil': p[1]} if p and p[0] == b.get('p_quem') else {'erro': 'pin'})
         if cam == '/rest/v1/rpc/sessao_quem': return resp(h.get('x-nave-sessao', '').replace('tk-', '') or None)
         if cam == '/rest/v1/rpc/pin_sair': return resp(True)
         if cam == '/rest/v1/pessoas_pin':
@@ -67,9 +71,15 @@ with sync_playwright() as p:
     ok(list(off) == ['juliana'] and len(off['juliana'][1]) == 64, 'só o verificador da própria funcionária fica no aparelho (PBKDF2)')
     pg.evaluate("NaveNuvem.sincronizar()"); pg.wait_for_timeout(800)
     ok(any(x[2].get('x-nave-sessao') == 'tk-juliana' for x in B.pedidos if '/rest/v1/registros' in x[1]), 'pedidos ao banco levam a sessão da Juliana')
+    # colega confirma com o PIN dela (ex.: troca de almoço) no aparelho da Juliana: a sessão continua da Juliana
+    pg.evaluate("window.__conf=null; pedirPin(pessoa('glaucia'),'Confirmar','Digite seu PIN',p=>{window.__conf=p[0];})")
+    for d in '8520': pg.click('#shKp button[data-k="%s"]' % d)
+    pg.wait_for_timeout(1000)
+    ok(pg.evaluate('window.__conf') == 'glaucia' and pg.evaluate('NaveNuvem.sessaoPin().quem') == 'juliana' and any('/rpc/pin_conferir' in x[1] for x in B.pedidos),
+       'colega confirma com o PIN dela e a sessão do aparelho continua da Juliana')
     pg.evaluate("sairSess()"); pg.wait_for_timeout(300)
     ok(pg.evaluate("!NaveNuvem.sessaoPin()") and any('/rpc/pin_sair' in x[1] for x in B.pedidos), 'Sair: avisa o servidor e apaga a sessão')
-    B.bloqueia = True; digita(pg, '1470'); ok('15 minutos' in pg.inner_text('#enMsg'), 'bloqueio do servidor aparece para a funcionária (%s)' % pg.inner_text('#enMsg')); B.bloqueia = False
+    B.bloqueia = True; digita(pg, '1470'); ok('bloqueado' in pg.inner_text('#enMsg'), 'bloqueio do servidor aparece para a funcionária (%s)' % pg.inner_text('#enMsg')); B.bloqueia = False
     # sem internet
     ctx.set_offline(True); pg.evaluate("Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true})")
     digita(pg, '1470'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'juliana', 'sem internet: Juliana entra (já tinha entrado on-line neste aparelho)')

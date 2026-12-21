@@ -40,6 +40,15 @@ def api(sql, params=(), usuario=LOJA, cab=None, papel='authenticated', conn=None
 def adm(sql, params=()):
     c = conexao(); cur = c.cursor(); cur.execute(sql, params or None); r = cur.fetchall() if cur.description else None; c.commit(); c.close(); return r
 
+def limpa():
+    """permite rodar de novo na mesma réplica: desfaz a proposta (se aplicada) e apaga o que os testes criaram"""
+    if adm("select count(*) from pg_proc where proname='pin_entrar'")[0][0]: aplica(DESF)
+    for sql in ("truncate public.pin_tentativas, public.nave_sessoes" , "delete from public.registros where os like 'OSTE%%'", "delete from public.registros_hist where os like 'OSTE%%'",
+                "delete from public.escala_trocas", "delete from public.escala_folga", "delete from public.escala_almoco", "delete from public.eventos",
+                "delete from public.ia_conversas where texto like '%%(teste)%%'", "delete from public.patrimonio", "delete from public.ia_perguntas_chefe", "delete from public.pessoas_pin where id='novata'"):
+        try: adm(sql)
+        except Exception: pass
+
 def dados_ficticios():
     adm("insert into auth.users(id,email) values (%s,'loja@teste.invalid'),(%s,'outro@teste.invalid') on conflict do nothing", (LOJA, ESTRANHO))
     adm("insert into public.acesso_loja(user_id,nome) values (%s,'Loja (teste)') on conflict do nothing", (LOJA,))
@@ -146,6 +155,51 @@ def depois():
     r, e = api("select public.ges_fin('2026-12')", usuario=ESTRANHO, cab=S(tg, 'ap-ger')); ok(e is not None, 'conta fora da loja com token roubado da gerência → negado (precisa do login da loja também)')
     r, e = api("select public.pin_entrar(%s)", (PINS['pai'],), usuario=None, papel='anon'); ok(e is not None, 'sem login nenhum (anon) → negado')
 
+def revisao():
+    print('\n== Achados da revisão independente (corrigidos)')
+    jj = entra(PINS['juliana'], None, 'ap-r'); tj = jj['token']
+    # 1. trocar_pin como oráculo: palpites seguidos com o PIN atual certo
+    atual = PINS['juliana']; achou = []; resp = []
+    for palpite in ['%04d' % i for i in range(1000, 1060)]:
+        r, e = api("select public.trocar_pin('juliana', %s, %s)", (atual, palpite), cab=S(tj, 'ap-r'))
+        v = r[0][0] if r else str(e); resp.append(v)
+        if v == 'ok': atual = palpite
+        if v == 'repetido': achou.append(palpite)
+    PINS['juliana'] = atual
+    ok(resp.count('limite') + resp.count('bloqueado') >= 55, 'trocar_pin: depois de 3 trocas no dia, o resto é recusado (%s)' % {k: resp.count(k) for k in set(resp)})
+    # 2. tabelas do SS e eventos
+    jj = entra(PINS['juliana'], None, 'ap-r2'); tj = jj['token']; tg = entra(PINS['pai'], 'pai', 'ap-g2')['token']
+    adm("insert into public.ss_notas_compra(chave, emissao, valor, dados) values ('teste-'||md5(random()::text), '2026-12-01', 123, '{}')")
+    for t in ('ss_vendas', 'ss_notas_compra', 'ss_vendas_pagamentos', 'ss_produtos', 'ss_clientes'):
+        r, e = api('select count(*) from public.%s' % t, cab=S(tj, 'ap-r2')); r2, e2 = api('select count(*) from public.%s' % t, cab=S(tg, 'ap-g2'))
+        ok(r == [(0,)] and e2 is None, '%s: funcionária não lê direto pela API (vê %s); gerência lê' % (t, r and r[0][0]))
+    r, e = api("select public.salvar_patrimonio('{\"item\":\"Cofre (teste)\",\"valor\":98765}'::jsonb, 'pai', '')", cab=S(tg, 'ap-g2'))
+    r, e = api("select count(*) from public.eventos where detalhes::text like '%%98765%%'", cab=S(tj, 'ap-r2')); ok(r == [(0,)], 'eventos: funcionária não vê o valor do patrimônio no registro (%s)' % (r or e))
+    r, e = api("select count(*) from public.eventos", cab=S(tg, 'ap-g2')); ok(r and r[0][0] > 0, 'eventos: gerência vê o registro completo')
+    adm("insert into public.ia_perguntas_chefe(quem, pergunta) values ('juliana', 'Posso dar 30%% de desconto? (teste)')")
+    r, e = api("update public.ia_perguntas_chefe set resposta='Sim, autorizado', respondido_por='pai' returning 1", cab=S(tj, 'ap-r2'))
+    ok(r == [] or e is not None, 'funcionária não forja a resposta do chefe (%s)' % (r or e))
+    r, e = api("update public.ia_perguntas_chefe set resposta='Não (teste)' returning 1", cab=S(tg, 'ap-g2')); ok(r, 'gerência responde a pergunta')
+    # 5. confirmação de colega não troca a sessão do aparelho
+    r, e = api("select public.pin_conferir(%s, 'glaucia')", (PINS['glaucia'],), cab=S(tj, 'ap-r2'))
+    ok(r and r[0][0].get('ok'), 'pin_conferir confere o PIN da colega'); r, e = api('select public.sessao_quem()', cab=S(tj, 'ap-r2')); ok(r == [('juliana',)], 'depois de a colega confirmar, a sessão do aparelho continua da Juliana')
+    r, e = api("insert into public.escala_trocas(tipo,quem,com,data_de,status,motivo) values ('almoco','juliana','glaucia','2026-12-30','feita','troca de almoço no dia')", cab=S(tj, 'ap-r2'))
+    ok(e is None, 'troca de almoço confirmada pela colega grava normalmente')
+    r, e = api("select public.pin_conferir('0000', 'glaucia')", cab=S(tj, 'ap-r2')); ok(r and r[0][0].get('erro') == 'pin', 'pin_conferir recusa PIN errado')
+    # sessões de outro aparelho não caem com id de aparelho falsificado
+    ta = entra(PINS['pai'], 'pai', 'ap-vitima')['token']; entra(PINS['glaucia'], 'glaucia', 'ap-vitima')
+    r, e = api('select public.sessao_quem()', cab=S(ta, 'ap-vitima')); ok(r == [('pai',)], 'entrar com o id de aparelho de outra pessoa não derruba a sessão dela')
+    # pessoa nova
+    adm("insert into public.pessoas_pin(id, sal, hash) values ('novata', '00ab', encode(extensions.digest('00ab:4826', 'sha256'), 'hex'))")
+    j = entra('4826', 'novata', 'ap-n'); ok(j.get('ok') and j['perfil'] == 'funcionaria', 'pessoa que ganha PIN depois da migração entra como funcionária (%s)' % j)
+    # limite diário da gerência
+    for lote in range(2):   # 5 erros, passa a janela de 15 min (simulado), mais 5 erros
+        for i in range(5): api("select public.pin_conferir(%s, 'pai')", ('77%d%d' % (lote, i),), cab={'x-nave-aparelho': 'ap-d%d%d' % (lote, i)})
+        adm("update public.pin_tentativas set em = em - interval '1 hour' where quem = 'pai' and not ok")
+    j = entra(PINS['pai'], 'pai', 'ap-outro'); ok(j.get('erro') == 'bloqueado', 'PIN da gerência: 10 erros no dia (em vários aparelhos e horários) → bloqueado (%s)' % j)
+    adm("update public.pin_tentativas set em = em - interval '25 hours' where quem = 'pai'")
+    j = entra(PINS['pai'], 'pai', 'ap-outro'); ok(j.get('ok'), 'no dia seguinte o PIN da gerência volta a funcionar')
+
 def varredura():
     print('\n== Varredura: TODA função administrativa chamada direto pela API por uma funcionária (sessão + PIN dela)')
     j = entra(PINS['juliana'], None, 'ap-v'); tj = j['token']
@@ -205,15 +259,15 @@ def concorrencia():
 def desfazer():
     print('\n== DESFAZER')
     aplica(DESF)
-    r, e = api('select id, sal, hash from public.pessoas_pin'); ok(r and len(r) == len(PINS), 'DESFAZER: leitura antiga de pessoas_pin volta (app antigo funciona)')
+    r, e = api('select id, sal, hash from public.pessoas_pin'); ok(r and len(r) >= len(PINS), 'DESFAZER: leitura antiga de pessoas_pin volta (app antigo funciona)')
     r, e = api("select public.ges_fin('2026-12')"); ok(e is None, 'DESFAZER: ges_fin volta a responder com o login da loja')
     r = adm("select count(*) from pg_proc where proname like '\\_sg\\_%'"); ok(r[0][0] == 0, 'DESFAZER: nenhuma função _sg_ sobra')
     aplica(MIG); r, e = api('select id, sal from public.pessoas_pin'); ok(e is not None, 'reaplicar a migração depois de desfazer funciona')
 
 if __name__ == '__main__':
-    dados_ficticios(); antes()
+    limpa(); dados_ficticios(); antes()
     if '--antes' not in sys.argv:
         aplica(MIG); aplica(MIG)  # duas vezes: a migração pode ser rodada de novo sem quebrar
         print('migração aplicada 2× (idempotente)')
-        depois(); varredura(); concorrencia(); desfazer()
+        depois(); revisao(); varredura(); concorrencia(); desfazer()
     print('\n%d verificações, %d falha(s)' % (len(resultados), falhas)); sys.exit(1 if falhas else 0)
