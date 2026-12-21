@@ -17,7 +17,9 @@ drop function if exists public.tg_registros_versao(); drop function if exists pu
 -- pessoas_pin como era
 drop policy if exists ler_sem_segredo on public.pessoas_pin;
 create policy ler on public.pessoas_pin for select to public using ((select public.tem_acesso()));
-grant select on public.pessoas_pin to authenticated;
+-- permissões exatas de 20/12/2026 (homologação 21/12: o desfazer anterior devolvia só SELECT)
+grant select, references, trigger, maintain on public.pessoas_pin to authenticated;
+grant references, trigger, maintain on public.pessoas_pin to anon;
 -- conferências de PIN como eram
 create or replace function public._ger_pin_ok(p_por text, p_pin text) returns boolean language plpgsql security definer set search_path to 'public', 'extensions' as $$
 declare r record;
@@ -30,22 +32,88 @@ create or replace function public._pessoa_pin_ok(p_por text, p_pin text) returns
 declare r record; begin select * into r from public.pessoas_pin where id=p_por;
   if not found or encode(digest(r.sal||':'||coalesce(p_pin,''),'sha256'),'hex')<>r.hash then perform pg_sleep(0.6); return false; end if; return true; end $$;
 revoke all on function public._ger_pin_ok(text,text) from public, anon, authenticated; revoke all on function public._pessoa_pin_ok(text,text) from public, anon, authenticated;
-create or replace function public.trocar_pin(p_id text, p_antigo text, p_novo text) returns text language plpgsql security definer set search_path to 'public', 'extensions' as $$
+-- trocar_pin, salvar_meta e salvar_preco_atacado: texto EXATO do banco de 20/12/2026 (homologação 21/12: o desfazer anterior
+-- recolocava uma versão mais antiga de trocar_pin e deixava as outras duas com a conferência nova).
+CREATE OR REPLACE FUNCTION public.salvar_meta(p_mes text, p_valor numeric, p_por text, p_pin text, p_quem text DEFAULT NULL::text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare r record; v jsonb; m jsonb;
+begin
+  if not public.tem_acesso() then return 'sem_acesso'; end if;
+  if p_por not in ('pai','mae') then return 'so_gerencia'; end if;
+  select * into r from public.pessoas_pin where id = p_por;
+  if not found or encode(digest(r.sal || ':' || coalesce(p_pin,''), 'sha256'), 'hex') <> r.hash then perform pg_sleep(0.6); return 'pin'; end if;
+  if p_mes !~ '^\d{4}-\d{2}$' or p_valor is null or p_valor < 0 or p_valor > 10000000 then return 'invalido'; end if;
+  if p_quem is not null and p_quem not in ('juliana','glaucia','sandi','nicole','gabriele','equipe') then return 'quem'; end if;
+  select coalesce(valor,'{}'::jsonb) into v from public.nave_config where chave = 'metas';
+  v := coalesce(v,'{}'::jsonb);
+  m := coalesce(v->p_mes, '{}'::jsonb) || jsonb_build_object(coalesce(p_quem,'padrao'), p_valor, 'por', p_por, 'em', now());
+  insert into public.nave_config(chave, valor) values ('metas', jsonb_set(v, array[p_mes], m))
+    on conflict (chave) do update set valor = excluded.valor;
+  return 'ok';
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.salvar_preco_atacado(p_cnpj text, p_nome text, p_precos jsonb, p_por text, p_pin text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare r record; v jsonb; c text := regexp_replace(coalesce(p_cnpj,''), '\D', '', 'g'); k text; limpo jsonb := '{}'::jsonb;
+begin
+  if not public.tem_acesso() then return 'sem_acesso'; end if;
+  if p_por not in ('pai','mae') then return 'so_gerencia'; end if;
+  select * into r from public.pessoas_pin where id = p_por;
+  if not found or encode(digest(r.sal || ':' || coalesce(p_pin,''), 'sha256'), 'hex') <> r.hash then perform pg_sleep(0.6); return 'pin'; end if;
+  if length(c) <> 14 then return 'cnpj'; end if;
+  for k in select jsonb_object_keys(coalesce(p_precos,'{}'::jsonb)) loop
+    if k in ('azul','amarela','vermelha','verde','prata','laranja','preta','marrom','rosa') and jsonb_typeof(p_precos->k) = 'number'
+       and (p_precos->>k)::numeric > 0 and (p_precos->>k)::numeric < 10000 then
+      limpo := limpo || jsonb_build_object(k, (p_precos->>k)::numeric);
+    end if;
+  end loop;
+  select coalesce(valor,'{}'::jsonb) into v from public.nave_config where chave = 'atacado_precos';
+  v := coalesce(v,'{}'::jsonb);
+  if limpo = '{}'::jsonb then v := v - c;
+  else v := v || jsonb_build_object(c, jsonb_build_object('nome', left(coalesce(p_nome,''),120), 'precos', limpo, 'por', p_por, 'em', now()));
+  end if;
+  insert into public.nave_config(chave, valor) values ('atacado_precos', v) on conflict (chave) do update set valor = excluded.valor;
+  return 'ok';
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.trocar_pin(p_id text, p_antigo text, p_novo text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
 declare r record; o record; novo_sal text;
+  eid bigint := (extract(epoch from clock_timestamp()) * 1000000)::bigint * 10 + floor(random() * 10)::bigint;
 begin
   if not public.tem_acesso() then return 'sem_acesso'; end if;
   select * into r from public.pessoas_pin where id = p_id;
   if not found then return 'quem'; end if;
   if encode(digest(r.sal || ':' || coalesce(p_antigo,''), 'sha256'), 'hex') <> r.hash then
-    perform pg_sleep(0.6); insert into public.eventos(acao, quem, detalhes) values ('pin_troca_negada', p_id, '{}'::jsonb); return 'antigo_errado'; end if;
-  if p_novo !~ '^[0-9]{4}$' or p_novo ~ '^(.)\1{3}$' or p_novo in ('1234','2345','3456','4567','5678','6789','0123','9876','8765','7654','6543','5432','4321','3210') then return 'fraco'; end if;
+    perform pg_sleep(0.6);
+    insert into public.eventos(acao, quem, detalhes) values ('pin_troca_negada', p_id, '{}'::jsonb);
+    return 'antigo_errado';
+  end if;
+  if p_novo !~ '^[0-9]{4}$' or p_novo ~ '^(.)\1{3}$' or p_novo in ('1234','2345','3456','4567','5678','6789','0123','9876','8765','7654','6543','5432','4321','3210') then
+    return 'fraco';
+  end if;
   if p_novo = p_antigo then return 'igual'; end if;
   for o in select * from public.pessoas_pin where id <> p_id loop
-    if encode(digest(o.sal || ':' || p_novo, 'sha256'), 'hex') = o.hash then return 'repetido'; end if; end loop;
+    if encode(digest(o.sal || ':' || p_novo, 'sha256'), 'hex') = o.hash then return 'repetido'; end if;
+  end loop;
   novo_sal := encode(gen_random_bytes(8), 'hex');
   update public.pessoas_pin set sal = novo_sal, hash = encode(digest(novo_sal || ':' || p_novo, 'sha256'), 'hex'), atualizado_em = now() where id = p_id;
-  insert into public.eventos(acao, quem, detalhes) values ('pin_trocado', p_id, '{}'::jsonb); return 'ok';
-end $$;
+  insert into public.eventos(acao, quem, detalhes) values ('pin_trocado', p_id, '{}'::jsonb);
+  return 'ok';
+end $function$
+;
 drop trigger if exists pessoas_pin_perfil_tg on public.pessoas_pin; drop function if exists public.tg_pessoas_pin_perfil();
 do $ss$ declare t text; begin
   foreach t in array array['ss_vendas','ss_vendas_itens','ss_vendas_pagamentos','ss_notas_compra','ss_notas_compra_itens','ss_produtos','ss_os','ss_receitas','ss_clientes','ss_bruto','ss_arquivos','ss_importacoes'] loop
