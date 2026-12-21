@@ -97,7 +97,7 @@
   async function confPin(q, p) {
     var N = window.NaveNuvem, r = N && N.entrarPin ? await N.entrarPin(p, q) : { indisponivel: true };
     if (r.ok) return { ok: true };
-    if (!r.indisponivel) return { ok: false, msg: ({ bloqueado: 'Muitas tentativas erradas. Aguarde 15 minutos.', sem_acesso: 'Este aparelho saiu do login da loja.' })[r.erro] || 'PIN incorreto.' };
+    if (!r.indisponivel) return { ok: false, msg: ({ bloqueado: 'Muitas tentativas erradas: o PIN ficou bloqueado por um tempo.', sem_acesso: 'Este aparelho saiu do login da loja.' })[r.erro] || 'PIN incorreto.' };
     if (servidorPin()) return { ok: false, msg: 'Sem conexão para conferir o PIN. Tente de novo.' };
     var h = PINH && PINH[q]; return h && sha256(h[0] + ':' + p) === h[1] ? { ok: true } : { ok: false, msg: 'PIN incorreto.' };
   }

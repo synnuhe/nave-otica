@@ -1368,7 +1368,7 @@ const ehGer=id=>!!(id&&GER[id]);
    Sem internet: entra só funcionária que já entrou on-line neste aparelho (verificador PBKDF2 local, só dela);
    a gerência precisa de internet. Com o banco ainda antigo, tudo funciona como antes (PINH). */
 let PINOFF={};try{PINOFF=JSON.parse(localStorage.getItem('nave-pin-off')||'{}')||{};}catch(_){PINOFF={};}
-const PIN_MSG={pin:'PIN incorreto. Tente de novo.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos ou chame a gerência.',repetido:'Este PIN está repetido. Fale com a gerência.',sem_acesso:'Este aparelho saiu do login da loja. Chame a gerência.'};
+const PIN_MSG={pin:'PIN incorreto. Tente de novo.',bloqueado:'Muitas tentativas erradas: este PIN ficou bloqueado por um tempo. Chame a gerência.',repetido:'Este PIN está repetido. Fale com a gerência.',sem_acesso:'Este aparelho saiu do login da loja. Chame a gerência.'};
 const hex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('');
 async function pinDeriva(quem,pin,sal){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveBits']);
   return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(sal+':'+quem),iterations:100000},k,256)));}
@@ -1376,8 +1376,9 @@ async function pinGuardaOff(quem,pin){try{if(ehGer(quem))delete PINOFF[quem];els
   localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF));}catch(_){}}
 async function pinOff(quem,pin){const h=PINOFF[quem];if(!h||ehGer(quem))return false;try{return (await pinDeriva(quem,pin,h[0]))===h[1];}catch(_){return false;}}
 function pinSaiServidor(){PINH={};try{localStorage.removeItem('nave_pinh');}catch(_){}} /* modo servidor: os resumos antigos de TODOS os PINs saem deste aparelho */
-async function pinConfere(e,pin){ /* PIN de uma pessoa já escolhida → {ok,msg} */
-  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=await NaveNuvem.entrarPin(pin,e[0]);
+async function pinConfere(e,pin,sessao){ /* PIN de uma pessoa já escolhida → {ok,msg}. sessao=true: a pessoa passa a usar o aparelho (sessão dela);
+   senão só confere (confirmação de uma colega: a sessão de quem está no aparelho continua — revisão de 21/12/2026) */
+  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=sessao||!NaveNuvem.conferirPin?await NaveNuvem.entrarPin(pin,e[0]):await NaveNuvem.conferirPin(pin,e[0]);
     if(r.ok){pinSaiServidor();await pinGuardaOff(e[0],pin);return {ok:true};}
     if(!r.indisponivel)return {ok:false,msg:PIN_MSG[r.erro]||PIN_MSG.pin};}
   if(servidorPin())return (await pinOff(e[0],pin))?{ok:true,off:true}:{ok:false,msg:ehGer(e[0])?'Sem internet: o PIN da gerência só é conferido on-line.':'PIN incorreto (ou sem internet e ainda não entrou on-line neste aparelho).'};
@@ -1649,7 +1650,7 @@ $('kp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<
 $('kp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;$('dots').className='dots';
   if(k==='⌫'){S.pin=S.pin.slice(0,-1);dots();return}
   if(S.pin.length>=4)return;S.pin+=k;dots();
-  if(S.pin.length===4) setTimeout(async()=>{const e=pessoa(S.pinDe);const pc=await pinConfere(e,S.pin);
+  if(S.pin.length===4) setTimeout(async()=>{const e=pessoa(S.pinDe);const pc=await pinConfere(e,S.pin,true);
     if(pc.ok){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
       if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
         folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
@@ -1720,7 +1721,7 @@ function trocarMeuPin(){const e=S.sess;if(!e)return;
               $('shKp').hidden=true;$('shDots').hidden=true;$('shTit').textContent='Salvando…';$('shMsg').textContent='Um instante.';
               NaveNuvem.api('POST','rpc/trocar_pin',{p_id:e[0],p_antigo:atual,p_novo:novo}).then(async r=>{
                 const M={bloqueado:PIN_MSG.bloqueado,antigo_errado:'O PIN atual não confere.',fraco:'Esse PIN é fácil demais. Escolha outro.',igual:'O novo tem que ser diferente do atual.',repetido:'Esse PIN já é de outra pessoa da equipe. Escolha outro.'};
-                if(r==='ok'){await carregaPins();if(servidorPin()){await pinGuardaOff(e[0],novo);await pinConfere(e,novo);} /* sessão nova: a antiga caiu com a troca */try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
+                if(r==='ok'){await carregaPins();if(servidorPin()){await pinGuardaOff(e[0],novo);await pinConfere(e,novo,true);} /* sessão nova: a antiga caiu com a troca */try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
                   $('shTit').textContent='PIN trocado ✓';$('shMsg').textContent='Pronto! A partir de agora, use o PIN novo em todos os aparelhos.';$('shCancel').textContent='OK';
                   $('shCancel').onclick=()=>{$('shCancel').textContent='Cancelar';$('shCancel').onclick=fechaSheet;fechaSheet();};}
                 else if(r==='antigo_errado')passo1(M[r]);else passo2(M[r]||'Não consegui trocar agora. Tente de novo.');

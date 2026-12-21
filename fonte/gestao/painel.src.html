@@ -185,7 +185,7 @@ var PINH=null;
 /* Fase 2 (21/12/2026): PIN conferido no servidor (sessão); com o banco antigo, como antes */
 var servidorPin=function(){var N=window.NaveNuvem;return !!(N&&N.modoServidor&&N.modoServidor());};
 async function confPin(q,p){var N=window.NaveNuvem,r=N&&N.entrarPin?await N.entrarPin(p,q):{indisponivel:true};if(r.ok)return {ok:true};
-  if(!r.indisponivel)return {ok:false,msg:r.erro==='bloqueado'?'Muitas tentativas erradas. Aguarde 15 minutos.':'PIN incorreto.'};
+  if(!r.indisponivel)return {ok:false,msg:r.erro==='bloqueado'?'Muitas tentativas erradas: o PIN ficou bloqueado por um tempo.':'PIN incorreto.'};
   if(servidorPin())return {ok:false,msg:'Sem conexão para conferir o PIN. Tente de novo.'};
   var h=PINH&&PINH[q];return h&&sha256(h[0]+':'+p)===h[1]?{ok:true}:{ok:false,msg:'PIN incorreto.'};}
 async function telaPin(){PINH={};if(!servidorPin())try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}
