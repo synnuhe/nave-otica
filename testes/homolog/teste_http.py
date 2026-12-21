@@ -97,6 +97,19 @@ else:
     ok(s == 200 and len(b or []) >= 1, f'[{FASE}] banco antigo: app antigo lê a lista de PINs (HTTP {s})')
     s, n, _ = req('POST', '/functions/v1/nfe', {'acao': 'status', 'os': 'OSHM0001', 'quem': 'juliana'}, None, TK)
     ok(s == 200 and isinstance(n, dict) and n.get('ativo') is False, f'[{FASE}] nfe "status" com banco antigo: HTTP {s}')
+    # funções novas com o banco antigo (intervalo entre publicar as funções e aplicar a migração): sem a função sessao_quem/eh_gerencia
+    # elas seguem como antes (não recusam por falta de sessão). Sem chave de IA na branch → param em "sem_chave", sem chamar serviço externo.
+    for fn, corpo in (('ia-chat', {'quem': 'glaucia', 'mensagens': [{'role': 'user', 'content': 'teste'}]}),
+                      ('ia-gestao', {'dia': '2026-12-21'}), ('ia-voz', {'acao': 'falar', 'texto': 'teste'})):
+        s, c, _ = req('POST', '/functions/v1/' + fn, corpo, {'x-nave-aparelho': 'ap-http-antigo'}, TK)
+        txt = json.dumps(c, ensure_ascii=False) if not isinstance(c, str) else c
+        ok(s != 500 and 'so_gerencia' not in txt and 'gerencia_sem_sessao' not in txt and 'sem_sessao' not in txt,
+           f'[{FASE}] {fn} com banco antigo segue como antes (HTTP {s}: {txt[:60]})')
+    s, n, _ = req('POST', '/functions/v1/nfe', {'acao': 'status', 'os': 'OSHM0001', 'quem': 'juliana'}, {'x-nave-aparelho': 'ap-http-antigo'}, TK)
+    ok(s == 200 and isinstance(n, dict) and n.get('ativo') is False, f'[{FASE}] nfe com cabeçalho de aparelho e banco antigo: HTTP {s}')
+    s, b, _ = req('POST', '/rest/v1/registros?on_conflict=os', {'os': 'OSHI0001', 'dados': {'os': 'OSHI0001', 'total': 10}, 'atualizado_por': 'juliana'},
+                  {'Prefer': 'resolution=merge-duplicates,return=minimal'}, TK)
+    ok(s in (200, 201, 204), f'[{FASE}] gravação de OS como o app novo faz no banco antigo (sem versao_base): HTTP {s}')
 print(f'\n[{FASE}] {sum(1 for c, _ in res if c)}/{len(res)} ok')
 json.dump(res, open(f'/home/claude/homolog/http_{FASE}.json', 'w'), ensure_ascii=False)
 sys.exit(0 if all(c for c, _ in res) else 1)

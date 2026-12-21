@@ -1464,6 +1464,13 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
     S.enviando = true;
     try {
+      /* VEN-001 (21/12/2026): antes de mandar OS, o aparelho que ainda não sabe se o banco confere versão pergunta (consulta vazia, limit=0).
+         Sem isso, a 1ª gravação depois da migração (ex.: OS editada sem internet) ia sem conferir a versão. Banco antigo: 400, segue como antes. */
+      if (!S.temVersao && S.fila.some(function (x) { return x.t === 'os'; })) {
+        try { await rest('GET', 'registros?select=os,versao_base&limit=0');
+          S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; if (S.sinc.registros) S.versoes.__antigo = true; gravarVersoes(); setTimeout(sincronizar, 0);
+        } catch (e) { if (e instanceof TypeError) throw e; }
+      }
       while (S.fila.length) {
         var it = S.fila[0];
         if (it.t === 'os') {

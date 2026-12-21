@@ -61,6 +61,8 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 - **Evidência:** [L] 98 telas idênticas à `main` (banco atual e novo). [HA] funções antigas + banco novo: CORS das 5 funções **bloqueia** os cabeçalhos do app novo (19/24) →
   funções novas antes do app novo; funções novas + banco novo 24/24; [HA] **app antigo + banco novo: o PIN não entra e a Gestão antiga trava** → migração só depois de todos os aparelhos atualizados.
 - **Sequência validada:** 1) backup; 2) funções novas (funcionam com o banco atual); 3) app, Gestão e Painel novos; 4) conferir versão nos aparelhos; 5) migração; 6) troca dos PINs.
+- **Intervalo comprovado pela internet [HA] (21/12/2026):** branch com estrutura idêntica à produção (1.009/1.009 itens) → funções novas + banco antigo 15/15 (API, inclusive IA e nota);
+  app/Gestão/Painel novos + banco antigo 15/15 (navegador); migração reaplicada: 34/34, estrutura idêntica (1.114/1.114), API 24/24, navegador 17/17, transição 10/10.
 
 ### BD-005 · Banco · P2 · ANTES-CONSOLIDAÇÃO · Pendente · 21/12/2026
 - **O quê:** apagar a branch temporária `homolog-auditoria` depois de guardar as evidências. **Quem decide:** Synnuhê (pedir autorização). Custo: ~US$ 0,32/dia; limite aprovado US$ 5.
@@ -77,11 +79,16 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
   praticamente nula com a migração feita com a loja fechada. Aparelho novo **não** tem o problema (tudo que ele tem veio do banco, com a versão).
 - **Correção mínima (`fonte/src/nave-nuvem.js`):** nesse aparelho, a OS de versão desconhecida espera na fila até a releitura terminar e então vai com a versão
   (se outro aparelho mudou, vira o aviso de conflito com "Tentar de novo"); a releitura recomeça se o app foi fechado no meio. Offline e sincronização preservados.
-- **Evidência:** testes T11, T12 e T14 em `testes/nuvem-auditoria.test.mjs`; navegador na branch de homologação 17/17 [HA] depois da correção (21/12/2026).
+- **Evidência:** testes T11, T12, T14 e T15 em `testes/nuvem-auditoria.test.mjs` (T11 e T15 falham sem a correção); navegador na branch de homologação 17/17 [HA].
+- **Transição real comprovada [HA] (21/12/2026, `testes/homolog/teste_intervalo.py`):** aparelhos abertos com o banco antigo; migração aplicada; aparelho que estava
+  sem internet edita a cópia velha de uma OS na qual outro aparelho lançou o saldo depois da migração → o saldo foi preservado, a edição virou conflito, histórico com 3 versões.
+- **Complemento (21/12/2026):** antes da 1ª gravação de OS, o aparelho que ainda não sabe se o banco confere versão faz uma consulta vazia (`limit=0`); no banco antigo ela
+  é recusada e tudo segue como antes.
 - **Continua aberto (evolução, sem autorização):** a Gestão e rotinas do banco gravam OS sem versão (controle cooperativo).
 
 ### VEN-016 · Vendas · P3 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
 - **O quê (achado na homologação [HA]):** quando uma OS do banco não tem o número dentro dos dados, o app tenta regravá-la sem número e o banco recusa (aviso "não salvas" na tela).
+  Reproduzido de novo em 21/12/2026 com registros de teste da branch (o app envia a OS com número vazio). **Banco principal: 0 casos** (conferido só com leitura).
   O app sempre grava o número; só registros criados fora do app (testes, rotinas) teriam esse formato. **Como:** conferir se alguma rotina grava OS sem o campo; não mudar o app sem autorização.
 
 ### GES-003 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
@@ -105,8 +112,9 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ### BD-010 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** backup antes da consolidação: backup do Supabase Pro + cópia própria da estrutura e dos dados (fora do repositório público), lista das Edge Functions publicadas e configuração de autenticação.
-- **Estado (21/12/2026):** roteiros prontos (cópia só leitura + validação por restauração local com comparação de contagens; validação testada [L] com a réplica).
-  **Cópia real ainda NÃO gerada** — depende do Synnuhê rodar no PC dele. Storage vazio (nada fora do Postgres); Vault vazio.
+- **Estado (21/12/2026):** roteiros v2 entregues (ZIP privado, fora do repositório): cópia só leitura com estado COMPLETA/PARCIAL/FALHOU; validação num banco local novo de nome único,
+  só com códigos de saída e contagens (nunca pelo texto das mensagens), sem apagar nada e sem conectar no Supabase. Fluxo testado [L] com a réplica, inclusive 3 testes negativos.
+  **Cópia real ainda NÃO gerada** — depende do Synnuhê rodar no PC dele. Storage vazio; Vault vazio.
 - **Detalhes e onde guardar:** privado. **Nunca** restaurar backup sobre a produção como teste.
 
 ### BD-011 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
@@ -211,6 +219,10 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 > não ativar a emissão sem autorização expressa. Esta lista é controle, **não** autorização para desenvolver tudo agora.
 > Não inventar classificação tributária: usar documentação oficial vigente e marcar o que depende da contabilidade ([C]).
 
+**Coordenação (21/12/2026):** a configuração da Focus é conduzida em outra conversa do Projeto (documento privado `claude/nave-fiscal-coordenacao-homologacao.md`).
+SS Ótica continua o emissor fiscal; série prevista para a NAVE: 3 (a confirmar); o código só emite NFC-e (NF-e 55 é implementação futura);
+prazo de cancelamento da NFC-e no PR a validar com a contadora (o código usa 24 h). **Trabalho fiscal novo parte da `main` consolidada** (ou de `audit/correcao-integral` antes disso), nunca da `main` antiga.
+
 **Estado geral (21/12/2026):** emissão **desligada** (`nave_config.fiscal.ativo = false`). Existe o motor de NFC-e no servidor (função `nfe`: prévia,
 emitir, consultar, cancelar até 24 h com PIN da gerência; tabela `notas_fiscais`, uma nota por OS). Montador testado [L]. **Nada homologado na Focus/SEFAZ.**
 
@@ -230,13 +242,14 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 ### E.2 Integração fiscal
 | ID | Item | Estado | Observação |
 |---|---|---|---|
-| FIS-010 | Contratar a Focus NFe (plano Retail) | Aguardando recurso externo | Synnuhê |
+| FIS-010 | Conta na Focus NFe e empresa emitente cadastradas (21/12/2026); contratar o plano Retail antes do fim do teste grátis | Parcial · configuração de painel, não testada pela NAVE | Synnuhê |
 | FIS-011 | Ambientes separados (homologação × produção) e tokens separados no cofre do Supabase | Implementado no código · não testado | Tokens: só o Synnuhê cadastra |
-| FIS-012 | Certificado A1 enviado direto à Focus | Aguardando recurso externo | Vencimento e renovação: privado |
+| FIS-012 | Certificado A1 enviado direto à Focus | Concluído no painel (21/12/2026) · não testado pela NAVE | Vencimento e renovação: privado |
 | FIS-013 | Controle de vencimento do certificado + procedimento de renovação | Não implementado | Lembrete antes do vencimento |
-| FIS-014 | CSC de homologação e de produção (Autorização de Uso modelo 65 no PR, sem derrubar o do SS) | Aguardando recurso externo | Contadora |
+| FIS-014 | CSC de homologação e de produção (sem derrubar o do SS) | CSCs e identificadores recebidos da contadora e cadastrados na Focus pelo Synnuhê (21/12/2026) · confirmar que coexistem com o do SS | Valores nunca no repositório |
 | FIS-015 | Requisitos do PR e credenciamento do emitente | Aguardando recurso externo | Contadora |
-| FIS-016 | Vincular o sistema emissor (NAVE/Focus) no UPD da Receita Estadual do PR, sem desligar o SS Ótica antes da troca | Aguardando recurso externo | Contadora / Synnuhê |
+| FIS-016 | Autorização de Uso de Sistema (UPD/Receita PR) para os modelos 65 e 55, sem encerrar a do SS Ótica | Solicitada (21/12/2026) · aguardando o reconhecimento pelo fornecedor (chamado na Focus em andamento) | Synnuhê / Focus |
+| FIS-017 | Tokens da API da Focus: gerar novos antes do primeiro uso e guardar só no cofre do ambiente onde a função roda | Pendente | Synnuhê |
 
 ### E.3 Configuração tributária (nada presumido; tudo com [C])
 | ID | Item | Estado |

@@ -30,6 +30,8 @@ function banco() {
       const row = B.registros.find(r => r.os === b.os); return resp(/return=representation/.test(h.Prefer || '') ? [{ versao: row.versao }] : null, 201);
     }
     if (caminho === 'rpc/proxima_os') { const p = JSON.parse(op.body).p_prefixo; B.cont[p] = (B.cont[p] || 0) + 1; await espera(1); return resp(B.cont[p]); }
+    if (caminho === 'registros' && (op.method || 'GET') === 'GET' && u.searchParams.get('limit') === '0') { (B.sondas = (B.sondas || 0) + 1);
+      return B.v2 ? resp([]) : resp({ code: '42703', message: 'column registros.versao_base does not exist' }, 400); }
     if (caminho === 'registros' && (op.method || 'GET') === 'GET') {
       const gt = u.searchParams.get('atualizado_em'), or = u.searchParams.get('or'); let filtro = () => true;
       if (gt) { const d = gt.replace('gt.', ''); filtro = r => r.atualizado_em > d; }
@@ -189,6 +191,20 @@ function abreAba(ls, B, recebidos, versao) {
   const A = abreAba(ls, B, []); await espera(20); await A.sincronizar();
   A.salvarOS('OSTE0950', { total: 480.5 }, 'juliana'); await espera(30);
   ok(B.registros.some(r => r.os === 'OSTE0950'), 'T14 venda nova de aparelho novo vai na hora, sem esperar baixar todas as OS'); }
+
+/* T15 — VEN-001: aparelho que estava sem internet durante a migração edita uma OS com a cópia velha; na volta, a 1ª gravação
+   confere a versão (consulta vazia antes) e vira conflito em vez de sobrescrever a edição feita em outro aparelho depois da migração */
+{ const ls = armazenamento(), B = banco(), rec = [];
+  B.registros.push({ os: 'OSTE0990', dados: { pagamentos: ['entrada 100'] }, versao: 1, atualizado_em: '2026-12-20T10:00:00.000Z' });
+  const A = abreAba(ls, B, rec); await espera(20); await A.sincronizar(); await A.sincronizar();
+  ok(!A._S.temVersao && A._S.versoes['OSTE0990'] === 1, 'T15 antes da migração: banco antigo, aparelho já conhece a OS (v1)');
+  B.v2 = true; B.registros.forEach(r => { r.versao_base = null; });                           /* migração aplicada */
+  Object.assign(B.registros[0], { dados: { pagamentos: ['entrada 100', 'saldo 200'] }, versao: 2, atualizado_em: '2026-12-21T10:00:00.000Z' }); /* outro aparelho */
+  A.salvarOS('OSTE0990', { pagamentos: ['entrada 100', 'troca'] }, 'juliana'); await espera(200); await A.sincronizar(); await espera(200);
+  ok(B.registros[0].dados.pagamentos.includes('saldo 200'), 'T15 1ª gravação depois da migração não sobrescreveu a OS (saldo preservado)');
+  ok(A.recusados().some(x => x.conflito && x.item && x.item.k === 'OSTE0990'), 'T15 virou aviso de conflito ("Tentar de novo")');
+  const C = abreAba(armazenamento(), banco(), []); await espera(20); C.salvarOS('OSTE0991', { v: 1 }, 'juliana'); await espera(50);
+  ok(!C._S.temVersao && !C.recusados().length, 'T15 banco antigo: a consulta recusada não atrapalha a gravação (segue como antes)'); }
 
 /* T13 — consolidação: cada abertura do app registra a versão carregada (para conferir os aparelhos antes da migração) */
 { const ls = armazenamento(), B = banco();
