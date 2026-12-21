@@ -132,6 +132,33 @@ def main():
     adm("truncate public.pin_tentativas")
     for i in range(45): api("select public.pin_entrar(%s)", ('8%03d' % i,), cab={'x-nave-aparelho': 'ap-q%d' % i})
     r, e = api("select public.pin_entrar(%s)", (P['pai'],), cab={'x-nave-aparelho': 'ap-q'}); ok(r[0][0].get('erro') == 'bloqueado', '"Entrar com PIN" sem nome: 40 erros na loja → bloqueia todos por 15 min')
+
+    print('\n== 4. Revisão final (achados confirmados pelo revisor)')
+    T.limpa(); T.dados_ficticios(); aplica(MIG); adm("truncate public.pin_tentativas, public.nave_sessoes")
+    adm("insert into public.ia_perfil(quem, memoria) values ('pai','[\"chefe\"]'),('glaucia','[\"g\"]') on conflict (quem) do update set memoria=excluded.memoria")
+    r, e = api("update public.ia_perfil set memoria='[\"injetado\"]' returning quem")   # sem cabeçalho de sessão, sem filtro
+    v = adm("select count(*) from public.ia_perfil where memoria::text like '%%injetado%%'")[0][0]
+    ok(v == 0, 'sem sessão: PATCH sem filtro em ia_perfil não reescreve a memória de ninguém (%d alteradas)' % v)
+    for tab, sql in (('ia_conversas', "insert into public.ia_conversas(quem,papel,texto) values ('pai','user','forjado (teste)')"),
+                     ('ia_perguntas_chefe', "insert into public.ia_perguntas_chefe(quem,pergunta) values ('pai','forjada (teste)')"),
+                     ('ia_lembretes', "insert into public.ia_lembretes(quem,texto,quando) values ('mae','forjado (teste)',now())")):
+        r, e = api(sql); ok(e is not None, '%s: sem sessão, ninguém grava em nome da gerência' % tab)
+    r, e = api("insert into public.escala_trocas(tipo,quem,com,data_de) values ('folga','glaucia','juliana','2026-12-31')"); ok(e is not None, 'escala_trocas: sem sessão, pedido de troca é recusado')
+    adm("insert into public.ia_lembretes(quem,texto,quando) values ('glaucia','lembrete (teste)',now())")
+    r, e = api("update public.ia_lembretes set texto='alterado' returning 1"); ok(r == [] or e is not None, 'ia_lembretes: sem sessão, não altera lembrete de ninguém')
+    # trava da loja inteira não atinge quem entra com nome nem as funções com PIN
+    for i in range(45): api("select public.pin_entrar(%s, null, %s)", ('8%03d' % i, 'ap-q%02d' % i))
+    r, e = api("select public.pin_entrar(%s, null, 'ap-qq')", (P['juliana'],)); ok(r[0][0].get('erro') == 'bloqueado', 'entrada SEM nome: 15 erros da loja bloqueiam a entrada sem nome')
+    r, e = api("select public.pin_entrar(%s, 'pai', 'ap-pai')", (P['pai'],)); ok(r[0][0].get('ok'), 'mesmo assim, a gerência entra com o NOME (Gestão/Painel) e o PIN certo')
+    r, e = api("select public.salvar_meta('2026-12', 1, 'mae', %s, 'equipe')", (P['mae'],)); ok(r and r[0][0] == 'ok', 'e as funções com PIN da gerência continuam funcionando (%s)' % (r and r[0][0]))
+    r, e = api("select public.pin_entrar(%s, 'juliana')", (P['juliana'],)); ok(r[0][0].get('erro') == 'aparelho', 'sessão sem id de aparelho é recusada (%s)' % r[0][0])
+    tj = entra(P['juliana'], 'juliana', 'ap-mm')['token']; tg = entra(P['pai'], 'pai', 'ap-mg')['token']
+    for quem, cab, esperado, msg in (('glaucia', S(tj, 'ap-mm'), 'nega', 'funcionária vê as vendas da COLEGA'), ('juliana', S(tj, 'ap-mm'), 'ok', 'funcionária vê as PRÓPRIAS metas'),
+                                     ('equipe', S(tj, 'ap-mm'), 'ok', 'funcionária vê a meta da EQUIPE'), ('glaucia', S(tg, 'ap-mg'), 'ok', 'gerência vê as metas de qualquer uma'),
+                                     ('glaucia', {}, 'nega', 'sem sessão, ninguém vê as metas de uma colega')):
+        r, e = api("select public.minhas_metas(%s, '2026-12')", (quem,), cab=cab); v = r and r[0][0]
+        neg = isinstance(v, dict) and v.get('erro') == 'so_a_propria'
+        ok(neg if esperado == 'nega' else (e is None and not neg), 'minhas_metas: %s → %s' % (msg, 'negado' if esperado == 'nega' else 'permitido'))
     print('\n%d verificações, %d falha(s)' % (len(T.resultados), T.falhas)); sys.exit(1 if T.falhas else 0)
 
 if __name__ == '__main__':
