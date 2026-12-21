@@ -59,6 +59,9 @@ drop function if exists public.pin_conferir(text, text);
 drop function if exists public.pin_entrar(text, text, text); drop function if exists public.pin_sair(); drop function if exists public.pins_cadastrados();
 -- políticas como eram
 drop policy if exists ler on public.nave_config; create policy ler on public.nave_config for select to public using ((select public.tem_acesso()));
+drop policy if exists gravar on public.ia_conversas; create policy gravar on public.ia_conversas for insert to authenticated with check ((select public.tem_acesso()));
+drop policy if exists gravar on public.ia_perguntas_chefe; create policy gravar on public.ia_perguntas_chefe for insert to authenticated with check ((select public.tem_acesso()));
+drop policy if exists gravar on public.ia_lembretes; create policy gravar on public.ia_lembretes for insert to authenticated with check ((select public.tem_acesso()));
 drop policy if exists ler on public.ia_conversas; create policy ler on public.ia_conversas for select to authenticated using ((select public.tem_acesso()));
 drop policy if exists ler on public.ia_perfil; create policy ler on public.ia_perfil for select to authenticated using ((select public.tem_acesso()));
 drop policy if exists mudar on public.ia_conhecimento; create policy mudar on public.ia_conhecimento for update to authenticated using ((select public.tem_acesso())) with check ((select public.tem_acesso()));

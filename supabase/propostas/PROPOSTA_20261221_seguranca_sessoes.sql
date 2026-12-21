@@ -48,7 +48,9 @@ create or replace function public._sessao() returns table(quem text, perfil text
   select s.quem, s.perfil from public.nave_sessoes s join public.nave_perfis p on p.quem = s.quem
    where s.token_hash = encode(extensions.digest(coalesce(public._cabecalho('x-nave-sessao'), ''), 'sha256'), 'hex')
      and public._cabecalho('x-nave-sessao') is not null and s.revogada_em is null and s.expira_em > now()
-     and p.ativo and p.perfil = s.perfil $$;
+     and p.ativo and p.perfil = s.perfil
+     /* fase 3: a sessão só vale com o mesmo id de aparelho em que foi criada (token copiado para outro aparelho não vale sozinho) */
+     and (s.aparelho is null or s.aparelho = public._cabecalho('x-nave-aparelho')) $$;
 revoke all on function public._sessao() from public, anon, authenticated;
 create or replace function public.sessao_quem() returns text language sql stable security definer set search_path = '' as $$ select quem from public._sessao() $$;
 create or replace function public.eh_gerencia() returns boolean language sql stable security definer set search_path = '' as $$
@@ -65,7 +67,9 @@ create or replace function public._pin_bloqueado(p_quem text, p_aparelho text) r
       or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '15 minutes') >= 40)
       or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '24 hours') >= 100)
       or (p_quem is not null and exists (select 1 from public.nave_perfis where quem = p_quem and perfil = 'gerencia')
-          and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '24 hours') >= 10) $$;
+          and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '24 hours') >= 10)
+      /* fase 3: teto diário para qualquer pessoa (o verificador sem internet guarda só 4 bits do PIN; ver venda.src.html) */
+      or (p_quem is not null and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '24 hours') >= 20) $$;
 create or replace function public._pin_confere(p_quem text, p_pin text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.pessoas_pin r join public.nave_perfis p on p.quem = r.id
     where r.id = p_quem and p.ativo and coalesce(p_pin, '') ~ '^[0-9]{4}$'
@@ -123,6 +127,7 @@ revoke all on function public.pin_conferir(text, text) from public, anon; grant 
 create or replace function public.pin_sair() returns boolean language sql volatile security definer set search_path = '' as $$
   update public.nave_sessoes set revogada_em = now()
    where token_hash = encode(extensions.digest(coalesce(public._cabecalho('x-nave-sessao'), ''), 'sha256'), 'hex') and revogada_em is null
+     and (aparelho is null or aparelho = public._cabecalho('x-nave-aparelho'))   /* fase 3: só o aparelho dono da sessão a encerra */
   returning true $$;
 revoke all on function public.pin_sair() from public, anon; grant execute on function public.pin_sair() to authenticated;
 
@@ -285,6 +290,18 @@ create policy ler on public.eventos for select to authenticated using ((select p
 drop policy if exists mudar on public.ia_perguntas_chefe;
 create policy mudar on public.ia_perguntas_chefe for update to authenticated using ((select public.eh_gerencia())) with check ((select public.eh_gerencia()));
 
+-- fase 3: com sessão, cada pessoa só grava em nome dela nas tabelas da IA (a gerência pode gravar para a equipe).
+-- Sem sessão (entrou sem internet) continua gravando, para não perder conversa; fica sem verificação.
+drop policy if exists gravar on public.ia_conversas;
+create policy gravar on public.ia_conversas for insert to authenticated with check ((select public.tem_acesso())
+  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+drop policy if exists gravar on public.ia_perguntas_chefe;
+create policy gravar on public.ia_perguntas_chefe for insert to authenticated with check ((select public.tem_acesso())
+  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+drop policy if exists gravar on public.ia_lembretes;
+create policy gravar on public.ia_lembretes for insert to authenticated with check ((select public.tem_acesso())
+  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+
 -- ---------------------------------------------------------------- 7. SEG-04: escala (revisada)
 drop policy if exists escala_folga_acesso on public.escala_folga;
 drop policy if exists escala_folga_ler on public.escala_folga;
@@ -353,6 +370,11 @@ begin
 end $$;
 drop trigger if exists registros_a_versao_tg on public.registros;   -- nome começa com "a" para rodar antes do registros_hist_tg
 create trigger registros_a_versao_tg before insert or update on public.registros for each row execute function public.tg_registros_versao();
+
+-- fase 3: funções de gatilho não precisam ser chamáveis pela API
+revoke all on function public.tg_eventos_quem() from public, anon, authenticated;
+revoke all on function public.tg_registros_versao() from public, anon, authenticated;
+revoke all on function public.tg_pessoas_pin_perfil() from public, anon, authenticated;
 
 commit;
 -- Fora do SQL (painel do Supabase): Authentication › Sign In / Providers › Email › ligar "Prevent use of leaked passwords".

@@ -31,5 +31,6 @@ for l in acl:
     m=re.match(r'-- acl (\S+\(.*?\)) (.*)$',l); out+=grants('public.'+m.group(1),'function',m.group(2))
 for l in tacl:
     m=re.match(r'-- tacl (\S+) (.*)$',l); out+=grants('public.'+m.group(1),'table',m.group(2))
+out.append('grant usage, select on all sequences in schema public to anon, authenticated, service_role;')  # padrão do Supabase
 open('replica.sql','w').write('\n'.join(out)+'\n')
 print(len(pre),len(fk),len(vw),len(funcs),len(trig),len(pol),len(acl),len(tacl))
