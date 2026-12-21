@@ -291,6 +291,8 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
       if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; } }
+      /* revisão 21/12/2026: versão só avança — uma resposta de busca atrasada não pode trazer de volta uma versão velha */
+      if (tabela === 'registros' && l.versao != null && S.versoes[l[chaveCol]] != null && l.versao < S.versoes[l[chaveCol]]) { S.sinc[tabela] = l.atualizado_em; return; }
       if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
@@ -421,15 +423,19 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
 
   /* ---------- PIN conferido no servidor (Fase 2) ---------- */
   function marcaV2() { if (!S.v2) { S.v2 = true; try { localStorage.setItem(K_V2, '1'); } catch (e) {} } }
+  /* revisão 21/12/2026: se a migração for desfeita, o banco volta a ser o antigo: o aparelho tem de voltar ao modo de antes
+     (senão a gerência ficaria sem conseguir entrar). Sinal: a função pin_entrar/pin_conferir sumiu. */
+  function desmarcaV2() { S.v2 = false; S.semCab = false; S.pinSess = null; gravarPin(); try { localStorage.removeItem(K_V2); } catch (e) {} avisar(); }
+  function erroPin(e) {
+    if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
+    if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) { if (S.v2) desmarcaV2(); return { indisponivel: true, motivo: 'servidor_antigo' }; }
+    return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
+  }
   /* devolve {ok,quem,perfil} | {erro:'pin'|'bloqueado'|'repetido'|'sem_acesso'} | {indisponivel:true,motivo} (sem rede ou banco antigo: o app usa o modo antigo/offline) */
   async function entrarPin(pin, quem) {
     var r;
     try { r = await rest('POST', 'rpc/pin_entrar', { p_pin: String(pin || ''), p_quem: quem || null, p_aparelho: aparelho }); }
-    catch (e) {
-      if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
-      if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) return { indisponivel: true, motivo: 'servidor_antigo' };
-      return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
-    }
+    catch (e) { return erroPin(e); }
     if (r && r.ok && r.token) {
       marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
       await testaCabecalho(); avisar();
@@ -438,10 +444,21 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
     if (r && r.erro) marcaV2();
     return r || { erro: 'vazio' };
   }
+  /* revisão 21/12/2026: confirmar o PIN de uma colega SEM trocar a sessão do aparelho (antes a sessão passava a ser da colega) */
+  async function conferirPin(pin, quem) {
+    var r;
+    try { r = await rest('POST', 'rpc/pin_conferir', { p_pin: String(pin || ''), p_quem: quem }); }
+    catch (e) { return erroPin(e); }
+    if (r && r.erro) marcaV2();
+    return r || { erro: 'vazio' };
+  }
   /* se a rede bloquear os cabeçalhos novos (CORS), o app não pode parecer "sem internet": desliga os cabeçalhos e registra */
   async function testaCabecalho() {
-    try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
-    catch (e) { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+    for (var i = 0; i < 2; i++) {
+      try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
+      catch (e0) { if (!(e0 instanceof TypeError) || i) { var e = e0; break; } await new Promise(function (ok) { setTimeout(ok, 800); }); }
+    }
+    { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
   }
   async function sairPin() {
     var tinha = sessaoValida();
@@ -463,7 +480,7 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
     sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
-    entrarPin: entrarPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
+    entrarPin: entrarPin, conferirPin: conferirPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();
 </script>
 <script>
@@ -579,7 +596,7 @@ var PINH=null;
 /* Fase 2 (21/12/2026): PIN conferido no servidor (sessão); com o banco antigo, como antes */
 var servidorPin=function(){var N=window.NaveNuvem;return !!(N&&N.modoServidor&&N.modoServidor());};
 async function confPin(q,p){var N=window.NaveNuvem,r=N&&N.entrarPin?await N.entrarPin(p,q):{indisponivel:true};if(r.ok)return {ok:true};
-  if(!r.indisponivel)return {ok:false,msg:r.erro==='bloqueado'?'Muitas tentativas erradas. Aguarde 15 minutos.':'PIN incorreto.'};
+  if(!r.indisponivel)return {ok:false,msg:r.erro==='bloqueado'?'Muitas tentativas erradas: o PIN ficou bloqueado por um tempo.':'PIN incorreto.'};
   if(servidorPin())return {ok:false,msg:'Sem conexão para conferir o PIN. Tente de novo.'};
   var h=PINH&&PINH[q];return h&&sha256(h[0]+':'+p)===h[1]?{ok:true}:{ok:false,msg:'PIN incorreto.'};}
 async function telaPin(){PINH={};if(!servidorPin())try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}

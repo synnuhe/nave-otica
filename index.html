@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-20 21:00';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-20 21:15';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1538,6 +1538,8 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
       if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; } }
+      /* revisão 21/12/2026: versão só avança — uma resposta de busca atrasada não pode trazer de volta uma versão velha */
+      if (tabela === 'registros' && l.versao != null && S.versoes[l[chaveCol]] != null && l.versao < S.versoes[l[chaveCol]]) { S.sinc[tabela] = l.atualizado_em; return; }
       if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
@@ -1668,15 +1670,19 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 
   /* ---------- PIN conferido no servidor (Fase 2) ---------- */
   function marcaV2() { if (!S.v2) { S.v2 = true; try { localStorage.setItem(K_V2, '1'); } catch (e) {} } }
+  /* revisão 21/12/2026: se a migração for desfeita, o banco volta a ser o antigo: o aparelho tem de voltar ao modo de antes
+     (senão a gerência ficaria sem conseguir entrar). Sinal: a função pin_entrar/pin_conferir sumiu. */
+  function desmarcaV2() { S.v2 = false; S.semCab = false; S.pinSess = null; gravarPin(); try { localStorage.removeItem(K_V2); } catch (e) {} avisar(); }
+  function erroPin(e) {
+    if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
+    if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) { if (S.v2) desmarcaV2(); return { indisponivel: true, motivo: 'servidor_antigo' }; }
+    return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
+  }
   /* devolve {ok,quem,perfil} | {erro:'pin'|'bloqueado'|'repetido'|'sem_acesso'} | {indisponivel:true,motivo} (sem rede ou banco antigo: o app usa o modo antigo/offline) */
   async function entrarPin(pin, quem) {
     var r;
     try { r = await rest('POST', 'rpc/pin_entrar', { p_pin: String(pin || ''), p_quem: quem || null, p_aparelho: aparelho }); }
-    catch (e) {
-      if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
-      if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) return { indisponivel: true, motivo: 'servidor_antigo' };
-      return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
-    }
+    catch (e) { return erroPin(e); }
     if (r && r.ok && r.token) {
       marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
       await testaCabecalho(); avisar();
@@ -1685,10 +1691,21 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     if (r && r.erro) marcaV2();
     return r || { erro: 'vazio' };
   }
+  /* revisão 21/12/2026: confirmar o PIN de uma colega SEM trocar a sessão do aparelho (antes a sessão passava a ser da colega) */
+  async function conferirPin(pin, quem) {
+    var r;
+    try { r = await rest('POST', 'rpc/pin_conferir', { p_pin: String(pin || ''), p_quem: quem }); }
+    catch (e) { return erroPin(e); }
+    if (r && r.erro) marcaV2();
+    return r || { erro: 'vazio' };
+  }
   /* se a rede bloquear os cabeçalhos novos (CORS), o app não pode parecer "sem internet": desliga os cabeçalhos e registra */
   async function testaCabecalho() {
-    try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
-    catch (e) { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+    for (var i = 0; i < 2; i++) {
+      try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
+      catch (e0) { if (!(e0 instanceof TypeError) || i) { var e = e0; break; } await new Promise(function (ok) { setTimeout(ok, 800); }); }
+    }
+    { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
   }
   async function sairPin() {
     var tinha = sessaoValida();
@@ -1710,7 +1727,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
     sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
-    entrarPin: entrarPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
+    entrarPin: entrarPin, conferirPin: conferirPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();
 
 </script>
@@ -1765,7 +1782,7 @@ const ehGer=id=>!!(id&&GER[id]);
    Sem internet: entra só funcionária que já entrou on-line neste aparelho (verificador PBKDF2 local, só dela);
    a gerência precisa de internet. Com o banco ainda antigo, tudo funciona como antes (PINH). */
 let PINOFF={};try{PINOFF=JSON.parse(localStorage.getItem('nave-pin-off')||'{}')||{};}catch(_){PINOFF={};}
-const PIN_MSG={pin:'PIN incorreto. Tente de novo.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos ou chame a gerência.',repetido:'Este PIN está repetido. Fale com a gerência.',sem_acesso:'Este aparelho saiu do login da loja. Chame a gerência.'};
+const PIN_MSG={pin:'PIN incorreto. Tente de novo.',bloqueado:'Muitas tentativas erradas: este PIN ficou bloqueado por um tempo. Chame a gerência.',repetido:'Este PIN está repetido. Fale com a gerência.',sem_acesso:'Este aparelho saiu do login da loja. Chame a gerência.'};
 const hex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('');
 async function pinDeriva(quem,pin,sal){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveBits']);
   return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(sal+':'+quem),iterations:100000},k,256)));}
@@ -1773,8 +1790,9 @@ async function pinGuardaOff(quem,pin){try{if(ehGer(quem))delete PINOFF[quem];els
   localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF));}catch(_){}}
 async function pinOff(quem,pin){const h=PINOFF[quem];if(!h||ehGer(quem))return false;try{return (await pinDeriva(quem,pin,h[0]))===h[1];}catch(_){return false;}}
 function pinSaiServidor(){PINH={};try{localStorage.removeItem('nave_pinh');}catch(_){}} /* modo servidor: os resumos antigos de TODOS os PINs saem deste aparelho */
-async function pinConfere(e,pin){ /* PIN de uma pessoa já escolhida → {ok,msg} */
-  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=await NaveNuvem.entrarPin(pin,e[0]);
+async function pinConfere(e,pin,sessao){ /* PIN de uma pessoa já escolhida → {ok,msg}. sessao=true: a pessoa passa a usar o aparelho (sessão dela);
+   senão só confere (confirmação de uma colega: a sessão de quem está no aparelho continua — revisão de 21/12/2026) */
+  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=sessao||!NaveNuvem.conferirPin?await NaveNuvem.entrarPin(pin,e[0]):await NaveNuvem.conferirPin(pin,e[0]);
     if(r.ok){pinSaiServidor();await pinGuardaOff(e[0],pin);return {ok:true};}
     if(!r.indisponivel)return {ok:false,msg:PIN_MSG[r.erro]||PIN_MSG.pin};}
   if(servidorPin())return (await pinOff(e[0],pin))?{ok:true,off:true}:{ok:false,msg:ehGer(e[0])?'Sem internet: o PIN da gerência só é conferido on-line.':'PIN incorreto (ou sem internet e ainda não entrou on-line neste aparelho).'};
@@ -2046,7 +2064,7 @@ $('kp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<
 $('kp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;$('dots').className='dots';
   if(k==='⌫'){S.pin=S.pin.slice(0,-1);dots();return}
   if(S.pin.length>=4)return;S.pin+=k;dots();
-  if(S.pin.length===4) setTimeout(async()=>{const e=pessoa(S.pinDe);const pc=await pinConfere(e,S.pin);
+  if(S.pin.length===4) setTimeout(async()=>{const e=pessoa(S.pinDe);const pc=await pinConfere(e,S.pin,true);
     if(pc.ok){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
       if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
         folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
@@ -2117,7 +2135,7 @@ function trocarMeuPin(){const e=S.sess;if(!e)return;
               $('shKp').hidden=true;$('shDots').hidden=true;$('shTit').textContent='Salvando…';$('shMsg').textContent='Um instante.';
               NaveNuvem.api('POST','rpc/trocar_pin',{p_id:e[0],p_antigo:atual,p_novo:novo}).then(async r=>{
                 const M={bloqueado:PIN_MSG.bloqueado,antigo_errado:'O PIN atual não confere.',fraco:'Esse PIN é fácil demais. Escolha outro.',igual:'O novo tem que ser diferente do atual.',repetido:'Esse PIN já é de outra pessoa da equipe. Escolha outro.'};
-                if(r==='ok'){await carregaPins();if(servidorPin()){await pinGuardaOff(e[0],novo);await pinConfere(e,novo);} /* sessão nova: a antiga caiu com a troca */try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
+                if(r==='ok'){await carregaPins();if(servidorPin()){await pinGuardaOff(e[0],novo);await pinConfere(e,novo,true);} /* sessão nova: a antiga caiu com a troca */try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
                   $('shTit').textContent='PIN trocado ✓';$('shMsg').textContent='Pronto! A partir de agora, use o PIN novo em todos os aparelhos.';$('shCancel').textContent='OK';
                   $('shCancel').onclick=()=>{$('shCancel').textContent='Cancelar';$('shCancel').onclick=fechaSheet;fechaSheet();};}
                 else if(r==='antigo_errado')passo1(M[r]);else passo2(M[r]||'Não consegui trocar agora. Tente de novo.');
