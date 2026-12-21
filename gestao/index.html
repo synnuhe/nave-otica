@@ -246,6 +246,8 @@
   S.pinSess = lerPin(); S.v2 = localStorage.getItem(K_V2) === '1'; S.semCab = false;
   S.versoes = ler(K_VERSOES, null); S.versoesProntas = !!(S.versoes && S.versoes.__prontas); if (!S.versoes) S.versoes = {};
   S.temVersao = !!S.versoes.__temVersao;
+  /* VEN-001 (21/12/2026): app fechado no meio da releitura → recomeça a releitura (antes ficava pela metade para sempre) */
+  S.reler = S.temVersao && !S.versoesProntas;
   function gravarVersoes() { gravar(K_VERSOES, S.versoes); }
   function sessaoValida() { return !!(S.pinSess && S.pinSess.token && Date.parse(S.pinSess.expira_em) > Date.now()); }
   function cabecalhos() {
@@ -287,7 +289,11 @@
     }
     if (Array.isArray(rec)) { var vistos = {}; S.recusados.concat(rec).forEach(function (x) { var c = x && x.item ? x.item.t + '|' + x.item.k + '|' + x.item.em : JSON.stringify(x); vistos[c] = x; });
       S.recusados = Object.keys(vistos).map(function (c) { return vistos[c]; }); }
-  }).catch(function () {}).then(function () { S.filaPronta = true; S.novos = []; gravarFila(); gravarRecusados(); avisar(); enviar(); });
+  }).catch(function () {}).then(function () { S.filaPronta = true; S.novos = []; gravarFila(); gravarRecusados(); avisar();
+    /* consolidação 21/12/2026: cada abertura registra a versão (build) carregada neste aparelho — é assim que se confere, no banco,
+       que todos os aparelhos já rodam a versão nova antes da migração (não basta não ver chamadas antigas) */
+    try { if (typeof window !== 'undefined' && window.NAVE_VERSAO) evento('app_versao', null, { versao: String(window.NAVE_VERSAO), onde: NA_GESTAO ? 'gestao' : 'app' }, null); } catch (e) {}
+    enviar(); });
 
   function avisar() { var st = status(); S.ouvintes.forEach(function (f) { try { f(st); } catch (e) {} }); }
   function status() { return { pronto: !!S.pronto, online: S.online, pendentes: S.fila.length, ultimaSinc: S.sinc.registros, logado: !!S.sessao, aparelho: aparelho,
@@ -349,6 +355,10 @@
       while (S.fila.length) {
         var it = S.fila[0];
         if (it.t === 'os') {
+          /* VEN-001 (21/12/2026): aparelho que já tinha OS guardadas antes da migração (__antigo): enquanto relê o banco, uma OS de
+             versão ainda desconhecida espera na fila (sem internet ela já esperaria). Antes ia sem conferir a versão e podia sobrescrever
+             em silêncio a edição de outro aparelho. Aparelho novo não espera: tudo o que ele tem veio do banco, com a versão. */
+          if (S.temVersao && !S.versoesProntas && S.versoes.__antigo && S.versoes[it.k] == null && !it.forcar) break;
           /* versão da OS que este aparelho viu (0 = OS nova). O banco recusa (409) se outro aparelho mudou a OS antes: nada é sobrescrito em silêncio.
              it.forcar = a funcionária viu o aviso de conflito e mandou gravar por cima da versão atual (o histórico guarda as duas). */
           var corpo = { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, vb = versaoBase(it);
@@ -417,7 +427,7 @@
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
-      if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; } }
+      if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; if (S.sinc[tabela]) S.versoes.__antigo = true; } }
       /* revisão 21/12/2026: versão só avança — uma resposta de busca atrasada não pode trazer de volta uma versão velha */
       if (tabela === 'registros' && l.versao != null && S.versoes[l[chaveCol]] != null && l.versao < S.versoes[l[chaveCol]]) { S.sinc[tabela] = l.atualizado_em; return; }
       if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
@@ -432,7 +442,7 @@
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
     if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
     try { await enviar(); var n = await puxar('registros', 'os');
-      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); await enviar(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();

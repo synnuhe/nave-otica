@@ -39,15 +39,15 @@ function banco() {
       return resp(B.registros.filter(filtro).sort((a, b) => a.atualizado_em < b.atualizado_em ? -1 : a.atualizado_em > b.atualizado_em ? 1 : a.os < b.os ? -1 : 1).slice(0, 500));
     }
     if (caminho === 'estado' && (op.method || 'GET') === 'GET') return resp([]);
-    if (caminho === 'eventos') return resp(null, 201);
+    if (caminho === 'eventos') { (B.eventos = B.eventos || []).push(JSON.parse(op.body)); return resp(null, 201); }
     return resp(null);
   };
   return B;
 }
-function abreAba(ls, B, recebidos) {
+function abreAba(ls, B, recebidos, versao) {
   const ctx = { localStorage: ls, TypeError, sessionStorage: armazenamento(), navigator: { onLine: true }, console, setTimeout, clearTimeout, setInterval: () => 0, Promise, JSON, Date, Math, URL, encodeURIComponent,
     fetch: B.fetch, addEventListener() {}, document: { body: null, addEventListener() {}, getElementById: () => null, visibilityState: 'visible' }, location: { protocol: 'https:', hostname: 'x' } };
-  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx);
+  ctx.window = ctx; if (versao) ctx.NAVE_VERSAO = versao; vm.createContext(ctx); vm.runInContext(SRC, ctx);
   const N = ctx.NaveNuvem; N._S.sessao = { access: 't', refresh: 'r', expira: Date.now() + 3600e3 }; N._S.aoMudar = (t, k, d, l) => recebidos && recebidos.push(k + '@' + l.atualizado_em);
   return N;
 }
@@ -153,5 +153,49 @@ function abreAba(ls, B, recebidos) {
   ok(A._S.versoes['OSTE0700'] === 2 && !rec.length, 'T10 linha velha (v1) que chega atrasada é ignorada');
   A.salvarOS('OSTE0700', { v: 3 }, 'juliana'); await espera(30);
   ok(!A.recusados().length && B.registros[0].versao === 3, 'T10 próxima gravação passa sem falso conflito (v3)'); }
+
+/* T11 — VEN-001: aparelho que já tinha OS guardadas (app antigo) relê o banco depois da migração. Durante a releitura, outro
+   aparelho lança o saldo numa OS antiga e este aparelho edita a cópia velha dela: NÃO pode sobrescrever em silêncio — tem de
+   virar aviso de conflito, e a fila não pode ficar presa. Dados fictícios. */
+{ const ls = armazenamento(), B = banco(), rec = []; B.v2 = true;
+  for (let i = 0; i < 620; i++) B.registros.push({ os: 'OSTF' + String(i).padStart(4, '0'), dados: { v: 1 }, versao: 1, versao_base: null, atualizado_em: new Date(Date.parse('2026-12-01T00:00:00Z') + i * 1000).toISOString() });
+  B.registros.push({ os: 'OSTE0800', dados: { pagamentos: ['entrada 100'] }, versao: 1, versao_base: null, atualizado_em: '2026-11-30T10:00:00.000Z' });
+  B.registros.push({ os: 'OSTE0801', dados: { v: 1 }, versao: 1, versao_base: null, atualizado_em: '2026-12-20T11:00:00.000Z' });
+  ls.setItem('nave-nuvem-sinc', JSON.stringify({ registros: '2026-12-20T10:59:00.000Z', estado: null })); /* app antigo já sincronizado até ali */
+  const A = abreAba(ls, B, rec); await espera(20);
+  await A.sincronizar();                       /* 1ª busca: descobre que o banco tem controle de versão → vai reler tudo */
+  Object.assign(B.registros.find(r => r.os === 'OSTE0800'), { dados: { pagamentos: ['entrada 100', 'saldo 200'] }, versao: 2, atualizado_em: '2026-12-20T12:00:00.000Z' }); /* outro aparelho */
+  const pSync = A.sincronizar();               /* releitura começa (página 1 de 2 ainda não trouxe a OSTE0800) */
+  A.salvarOS('OSTE0800', { pagamentos: ['entrada 100', 'troca de lente'] }, 'juliana');   /* cópia velha deste aparelho, sem o saldo */
+  await pSync; await espera(400); await A.sincronizar(); await espera(100);
+  const linha = B.registros.find(r => r.os === 'OSTE0800');
+  ok(linha.dados.pagamentos.includes('saldo 200'), 'T11 OS editada em outro aparelho não foi sobrescrita durante a releitura (saldo preservado)');
+  ok(A.recusados().some(x => x.conflito && x.item && x.item.k === 'OSTE0800'), 'T11 a edição velha virou aviso de conflito ("Tentar de novo")');
+  ok(A._S.versoesProntas && !A._S.fila.some(x => x.t === 'os'), 'T11 releitura terminou e a fila não ficou presa');
+  A.reenviarRecusados(); await espera(100);
+  ok(B.registros.find(r => r.os === 'OSTE0800').dados.pagamentos.includes('troca de lente'), 'T11 "Tentar de novo" grava a edição por cima, de propósito (histórico guarda as duas)'); }
+
+/* T12 — VEN-001: app fechado no meio da releitura → ao abrir de novo, a releitura recomeça (não fica "pela metade" para sempre) */
+{ const ls = armazenamento(), B = banco(); B.v2 = true;
+  ls.setItem('nave-nuvem-versoes', JSON.stringify({ __temVersao: true }));
+  ls.setItem('nave-nuvem-sinc', JSON.stringify({ registros: '2026-12-20T10:00:00.000Z', estado: null }));
+  B.registros.push({ os: 'OSTE0900', dados: { v: 1 }, versao: 1, versao_base: null, atualizado_em: '2026-12-19T11:00:00.000Z' });
+  const A = abreAba(ls, B, []); await espera(20); await A.sincronizar(); await A.sincronizar();
+  ok(A._S.versoesProntas && A._S.versoes['OSTE0900'] === 1, 'T12 releitura retomada: versões prontas e OS antiga conhecida'); }
+
+/* T14 — VEN-001: aparelho novo (sem nada guardado) não espera a releitura para mandar uma venda nova */
+{ const ls = armazenamento(), B = banco(); B.v2 = true;
+  for (let i = 0; i < 700; i++) B.registros.push({ os: 'OSTG' + String(i).padStart(4, '0'), dados: { v: 1 }, versao: 1, versao_base: null, atualizado_em: new Date(Date.parse('2026-12-01T00:00:00Z') + i * 1000).toISOString() });
+  const A = abreAba(ls, B, []); await espera(20); await A.sincronizar();
+  A.salvarOS('OSTE0950', { total: 480.5 }, 'juliana'); await espera(30);
+  ok(B.registros.some(r => r.os === 'OSTE0950'), 'T14 venda nova de aparelho novo vai na hora, sem esperar baixar todas as OS'); }
+
+/* T13 — consolidação: cada abertura do app registra a versão carregada (para conferir os aparelhos antes da migração) */
+{ const ls = armazenamento(), B = banco();
+  const A = abreAba(ls, B, [], '2026-12-21 99:99'); await espera(50); await A.sincronizar(); await espera(30);
+  const e = (B.eventos || []).filter(x => x.acao === 'app_versao');
+  ok(e.length === 1 && e[0].detalhes.versao === '2026-12-21 99:99' && e[0].detalhes.onde === 'app' && e[0].aparelho, 'T13 versão do app registrada uma vez, com o aparelho');
+  const C = abreAba(armazenamento(), banco(), []); await espera(50);
+  ok(!C._S.fila.some(x => x.k === 'app_versao'), 'T13 sem identificador de build, nada é registrado'); }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTODOS OS TESTES OK'); process.exit(falhas ? 1 : 0);

@@ -67,13 +67,31 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ---
 
+### VEN-001 · Vendas · P1 · ANTES-CONSOLIDAÇÃO · Corrigido na branch, aguardando consolidação · 21/12/2026
+- **Defeito comprovado [L] (teste T11 falha sem a correção):** um aparelho que **já tinha OS guardadas** antes da migração relê o banco para aprender as versões.
+  Durante essa releitura (segundos), editar uma OS antiga cuja versão ele ainda não conhece mandava a gravação **sem conferir versão**: se outro aparelho tivesse
+  mudado a mesma OS nesse meio-tempo (ex.: lançado o saldo), a edição velha **substituía a OS inteira em silêncio** (pagamentos, medidas, produtos, cliente).
+  Só afeta a mesma OS (nunca outra venda). A versão anterior fica completa no histórico (`registros_hist`, só leitura para a equipe): recuperável pela gerência.
+  Achado junto: app fechado no meio da releitura deixava a releitura "pela metade" para sempre (T12).
+- **Probabilidade:** baixa (só na 1ª abertura depois da migração, em aparelho que já tinha OS, com a mesma OS mexida em dois aparelhos em segundos);
+  praticamente nula com a migração feita com a loja fechada. Aparelho novo **não** tem o problema (tudo que ele tem veio do banco, com a versão).
+- **Correção mínima (`fonte/src/nave-nuvem.js`):** nesse aparelho, a OS de versão desconhecida espera na fila até a releitura terminar e então vai com a versão
+  (se outro aparelho mudou, vira o aviso de conflito com "Tentar de novo"); a releitura recomeça se o app foi fechado no meio. Offline e sincronização preservados.
+- **Evidência:** testes T11, T12 e T14 em `testes/nuvem-auditoria.test.mjs`; navegador na branch de homologação 17/17 [HA] depois da correção (21/12/2026).
+- **Continua aberto (evolução, sem autorização):** a Gestão e rotinas do banco gravam OS sem versão (controle cooperativo).
+
 ### VEN-016 · Vendas · P3 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
 - **O quê (achado na homologação [HA]):** quando uma OS do banco não tem o número dentro dos dados, o app tenta regravá-la sem número e o banco recusa (aviso "não salvas" na tela).
   O app sempre grava o número; só registros criados fora do app (testes, rotinas) teriam esse formato. **Como:** conferir se alguma rotina grava OS sem o campo; não mudar o app sem autorização.
 
 ### GES-003 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
-- **O quê (achado na homologação, já existe na `main`):** a lista de OS da Gestão lê as 1.000 mais recentes e outra tela lê as 500 mais recentes.
-  Com mais OS que isso, a Gestão mostra só as mais recentes, sem aviso. **Não é regressão.** Precisa de paginação antes que a loja passe de 500 OS na NAVE.
+- **O quê (achado na homologação, já existe na `main`, NÃO é regressão):** algumas telas da Gestão leem só as OS mais recentes (ordem: última alteração), sem aviso.
+- **Afetado (lê direto as OS):**
+  - Início da Gestão (`gestao.src.js`, 500 OS, atualiza a cada 20 s): vendido e recebido hoje, nº de vendas, vendas por consultora, laboratório atrasado (>10 dias),
+    óculos prontos aguardando retirada.
+  - `fluxo.js` (1.000 OS): Fluxo do dia, "Quem mexeu" (eventos das OS), lista de OS e etapas, Início (vendas sem pagamento e pendências fiscais).
+- **Não afetado:** comissões, financeiro, caixa, mês, painel, vendas, clientes, estoque e Litz Cam (cálculo no banco, funções `ges_*`, sem esse limite).
+- **Quando vira problema:** a partir de ~500 OS na NAVE (hoje: 1). **Como:** paginação/consulta no banco, antes da operação comercial; sem reestruturar a Gestão.
 
 ## B. DURANTE A IMPLANTAÇÃO
 
@@ -87,10 +105,15 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ### BD-010 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** backup antes da consolidação: backup do Supabase Pro + cópia própria da estrutura e dos dados (fora do repositório público), lista das Edge Functions publicadas e configuração de autenticação.
+- **Estado (21/12/2026):** roteiros prontos (cópia só leitura + validação por restauração local com comparação de contagens; validação testada [L] com a réplica).
+  **Cópia real ainda NÃO gerada** — depende do Synnuhê rodar no PC dele. Storage vazio (nada fora do Postgres); Vault vazio.
 - **Detalhes e onde guardar:** privado. **Nunca** restaurar backup sobre a produção como teste.
 
 ### BD-011 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** ordem de implantação validada (BD-004) e conferência objetiva das versões nos aparelhos antes da migração (o app antigo deixa de entrar com PIN depois dela).
+- **Método (21/12/2026):** cada abertura do app novo grava o evento `app_versao` com o identificador do build e o aparelho (funciona com o banco atual e com o novo;
+  testado [L] T13 e [HA]). Antes da migração: consulta só de leitura nos eventos → todos os aparelhos em uso aparecem com o build publicado. Sinal complementar:
+  sumirem as leituras de PIN do app antigo nos registros da API. Chamadas a `rpc/pin_entrar` (404 antes da migração) só provam que **algum** aparelho está novo.
 
 ### CAM-001 · Litz Cam · P2 · IMPLANTAÇÃO · Aguardando autorização · 21/12/2026
 - **O quê:** trocar a chave real de envio dos relatórios da Litz Cam de forma coordenada com o PC que envia os PDFs.
@@ -117,11 +140,6 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 ### SEG-013 · Segurança · P3 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** identificação sem internet usa um verificador curto (só para funcionária, só em aparelho onde ela já entrou on-line; nada da gerência). Risco aceito; detalhes no privado.
 
-### VEN-001 · Vendas · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
-- **O quê:** controle de versão das OS é cooperativo: o app manda a versão; Gestão e rotinas gravam sem versão. Avaliar estender a todos os caminhos de gravação.
-- **Comprovado [HA]:** enquanto um aparelho novo ainda baixa as OS, uma OS que ele ainda não recebeu é gravada sem conferência de versão (como o app antigo).
-  A edição anterior fica no histórico da OS (`registros_hist`), então nada se perde. Medida: depois da implantação, abrir o app com internet e esperar a sincronização terminar.
-
 ### VEN-002 · Vendas · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** autoria: OS e eventos marcam "verificado/não verificado". Algumas operações ainda usam o nome vindo do aparelho (troféu de meta, horários/atividade, cadastro de cliente de atacado, troca de almoço do dia, log da fila).
 - **Regra:** sem bloquear comissão nem exigir confirmação manual (decisão aprovada). **Evolução:** mostrar "não verificado" nas telas da gerência (VEN-030).
@@ -143,8 +161,9 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 ### IA-001 · IA · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** com a migração, cada funcionária vê só as próprias conversas e a gerência vê todas ([HB] confirmado). Validar com as funções publicadas e a IA ligada.
 
-### IA-002 · IA · P2 · PÓS-IMPLANTAÇÃO · Pendente · 21/12/2026
-- **O quê:** controle de custo e consumo da IA (créditos da API e da voz). Trocar a chave da API da IA antes do vencimento (data no privado).
+### IA-002 · IA · P1 · PRAZO 01/2027 · Pendente · 21/12/2026
+- **O quê:** controle de custo e consumo da IA (créditos da API e da voz). **Prioritário: trocar a chave da API da IA antes do vencimento (início de janeiro de 2027; data no privado).**
+- **Testes:** autenticação/permissões das funções de IA testadas [HA]; funcionamento real com o serviço externo **ainda não testado** (a branch não tem a chave). IA não está homologada.
 
 ---
 
@@ -217,6 +236,7 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 | FIS-013 | Controle de vencimento do certificado + procedimento de renovação | Não implementado | Lembrete antes do vencimento |
 | FIS-014 | CSC de homologação e de produção (Autorização de Uso modelo 65 no PR, sem derrubar o do SS) | Aguardando recurso externo | Contadora |
 | FIS-015 | Requisitos do PR e credenciamento do emitente | Aguardando recurso externo | Contadora |
+| FIS-016 | Vincular o sistema emissor (NAVE/Focus) no UPD da Receita Estadual do PR, sem desligar o SS Ótica antes da troca | Aguardando recurso externo | Contadora / Synnuhê |
 
 ### E.3 Configuração tributária (nada presumido; tudo com [C])
 | ID | Item | Estado |
@@ -295,7 +315,10 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 - **SEG-032** Cadastro criptográfico de aparelhos (impede copiar token + id de aparelho) — exige autorização específica.
 - **VEN-030** Selo "autor não verificado" nas telas de comissão/OS da gerência.
 - **BD-030** Testes automáticos de valores (soma da nota = total da venda) antes de cada publicação.
-- **WA-001** WhatsApp real ligado à NAVE (fila de atendimento, número sem cadastro).
+- **WA-001** WhatsApp Business (API oficial da Meta) ligado à NAVE — **não iniciado**; falta obter/configurar a API (número comercial, cadastro empresarial, webhooks,
+  modelos de mensagem, consentimento/LGPD, controle de custo). Usos previstos: orçamentos, receitas recebidas, confirmação de pedido, pendências, aviso de óculos prontos,
+  saldos, documentos fiscais, pós-venda, garantias, histórico por cliente, IA. **Regra da Litz:** venda com dois pares não avisa "óculos prontos" enquanto só um estiver pronto.
+  Ausência não é defeito nem bloqueia a consolidação.
 
 ## G. REGRAS PERMANENTES DO BANCO (não violar)
 - **BD-020** Migração **nunca** grava PIN, senha, chave, token ou resumo de credencial. Esses valores entram pelo painel ou por função com sessão de gerência.
@@ -306,6 +329,7 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 - **BD-023** Não reescrever o histórico de migrações do banco principal.
 
 ## H. HISTÓRICO (concluídas, com evidência)
+- **VEN-001** corrigido na branch (21/12/2026, testes T11/T12/T14 + navegador 17/17 [HA]) — vai para o Histórico só depois da consolidação na `main`.
 - **BD-002** (21/12/2026) Desfazer da migração restaura exatamente funções e permissões — ver seção A.
 - **BD-001 / BD-003 / BD-004** (21/12/2026) Homologação na branch `homolog-auditoria`: ciclo da migração, testes pela API (24/24) e no navegador (17/17),
   matriz de compatibilidade e sequência de implantação — ver seção A. Scripts em `testes/homolog/`.
