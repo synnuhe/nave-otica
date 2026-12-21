@@ -28,7 +28,7 @@ def confere_pacote(pub_pem, manifesto_bytes, assinatura_b64, script_bytes, maior
     if not confere_assinatura(pub_pem, manifesto_bytes, assinatura_b64): return False, 'assinatura', None
     try: m = json.loads(manifesto_bytes.decode('utf-8'))
     except Exception: return False, 'manifesto', None
-    if m.get('programa') != PROGRAMA or not isinstance(m.get('versao'), int): return False, 'manifesto', m
+    if m.get('programa') != PROGRAMA or type(m.get('versao')) is not int: return False, 'manifesto', m   # bool não vale (igual ao .ps1)
     if m['versao'] < maior_versao or (m['versao'] == maior_versao and not aceitar_igual): return False, 'versao_antiga', m
     if m['versao'] in ruins: return False, 'versao_ruim', m
     if len(script_bytes) != m.get('tamanho'): return False, 'tamanho', m
@@ -54,16 +54,22 @@ class Pasta:
         e = self.estado()
         ok, mot, m = confere_pacote(self.pub, self.le('atual.json') or b'', (self.le('atual.json.sig') or b'').decode(), self.le('nave-impressoras.ps1') or b'', e['maior_versao'], e['ruins'], aceitar_igual=True)
         if ok: return 'nave-impressoras.ps1'
-        if e.get('pendente'):   # atualização interrompida ou corrompida: volta para a anterior (assinada) — só neste caso aceita versão menor
-            ok2, _, _ = confere_pacote(self.pub, self.le('anterior.json') or b'', (self.le('anterior.json.sig') or b'').decode(), self.le('nave-impressoras.anterior.ps1') or b'', 0, (), aceitar_igual=True)
-            if ok2: self.volta_anterior('arquivo_atual_' + mot); return 'nave-impressoras.ps1'
+        # revisão final: programa atual estragado (atualização interrompida, antivírus, o programa antigo sobrescreveu…): usa a anterior assinada,
+        # mesmo sem atualização pendente — para a loja não ficar sem impressão. Só quem já escreve na pasta local chega aqui.
+        ok2, _, _ = confere_pacote(self.pub, self.le('anterior.json') or b'', (self.le('anterior.json.sig') or b'').decode(), self.le('nave-impressoras.anterior.ps1') or b'', 0, (), aceitar_igual=True)
+        if ok2: self.volta_anterior('arquivo_atual_' + mot); return 'nave-impressoras.ps1'
+        self.reparo = True   # nada válido no disco: a próxima atualização pode reinstalar a mesma versão do site (assinada)
         return None
 
     def atualiza(self, manifesto_bytes, assinatura_b64, script_bytes, interromper_em=None):
         """Baixou do site: confere TUDO antes de mexer em qualquer arquivo; depois troca de forma atômica."""
         e = self.estado()
-        ok, mot, m = confere_pacote(self.pub, manifesto_bytes, assinatura_b64, script_bytes, e['maior_versao'], e['ruins'])
+        try: instalada = json.loads(self.le('atual.json'))['versao'] if confere_assinatura(self.pub, self.le('atual.json') or b'', (self.le('atual.json.sig') or b'').decode()) else 0
+        except Exception: instalada = 0
+        maior = max(e['maior_versao'], instalada)   # revisão final: queda entre gravar o manifesto e o estado não deixa reinstalar a mesma versão (perderia a anterior)
+        ok, mot, m = confere_pacote(self.pub, manifesto_bytes, assinatura_b64, script_bytes, maior, e['ruins'], aceitar_igual=getattr(self, 'reparo', False))
         if not ok: return mot
+        self.reparo = False
         for a, b in (('nave-impressoras.ps1', 'nave-impressoras.anterior.ps1'), ('atual.json', 'anterior.json'), ('atual.json.sig', 'anterior.json.sig')):
             d = self.le(a)
             if d is not None: self.grava_atomico(b, d)

@@ -12,6 +12,9 @@ $PROG = 'nave-impressoras'
 
 function Log($m) { Add-Content (Join-Path $DIR 'iniciador.log') ('{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $m) -Encoding UTF8 }
 function Le($n) { $p = Join-Path $DIR $n; if (Test-Path $p) { return [IO.File]::ReadAllBytes($p) } return $null }
+function LeTexto($n) { $b = Le $n; if ($b) { return [Text.Encoding]::ASCII.GetString($b) } return '' }   # revisao final: arquivo faltando nao derruba o iniciador
+function Baixa($nome) { $w = New-Object Net.WebClient; return $w.DownloadData($SITE + $nome + '?x=' + [guid]::NewGuid()) }   # bytes crus (sem perder BOM/codificacao)
+$script:reparo = $false
 function GravaAtomico($n, [byte[]]$dados) {
   $p = Join-Path $DIR $n; $t = $p + '.tmp'
   [IO.File]::WriteAllBytes($t, $dados)
@@ -33,11 +36,11 @@ function ConferePacote([byte[]]$manifesto, [string]$assinatura, [byte[]]$script,
   if (-not $manifesto -or -not $assinatura -or -not $script) { return @($false, 'faltando', $null) }
   if (-not (ConfereAssinatura $manifesto $assinatura)) { return @($false, 'assinatura', $null) }
   try { $m = [Text.Encoding]::UTF8.GetString($manifesto) | ConvertFrom-Json } catch { return @($false, 'manifesto', $null) }
-  if ($m.programa -ne $PROG -or -not ($m.versao -is [int] -or $m.versao -is [long])) { return @($false, 'manifesto', $m) }
+  if ($m.programa -cne $PROG -or -not ($m.versao -is [int] -or $m.versao -is [long])) { return @($false, 'manifesto', $m) }
   if ($m.versao -lt $maior -or ($m.versao -eq $maior -and -not $aceitarIgual)) { return @($false, 'versao_antiga', $m) }
   if (@($ruins) -contains $m.versao) { return @($false, 'versao_ruim', $m) }
   if ($script.Length -ne $m.tamanho) { return @($false, 'tamanho', $m) }
-  if ((Sha256Hex $script) -ne $m.sha256) { return @($false, 'sha256', $m) }
+  if ((Sha256Hex $script) -cne $m.sha256) { return @($false, 'sha256', $m) }
   return @($true, 'ok', $m)
 }
 function VoltaAnterior($motivo) {
@@ -49,39 +52,43 @@ function VoltaAnterior($motivo) {
 }
 function QualExecutar {
   $e = Estado
-  $r = ConferePacote (Le 'atual.json') ([Text.Encoding]::UTF8.GetString((Le 'atual.json.sig'))) (Le 'nave-impressoras.ps1') $e.maior_versao $e.ruins $true
+  $r = ConferePacote (Le 'atual.json') (LeTexto 'atual.json.sig') (Le 'nave-impressoras.ps1') $e.maior_versao $e.ruins $true
   if ($r[0]) { return $true }
-  if ($e.pendente) {
-    $r2 = ConferePacote (Le 'anterior.json') ([Text.Encoding]::UTF8.GetString((Le 'anterior.json.sig'))) (Le 'nave-impressoras.anterior.ps1') 0 @() $true
-    if ($r2[0]) { VoltaAnterior ('arquivo_atual_' + $r[1]); return $true }
-  }
+  # programa atual estragado (com ou sem atualizacao pendente): usa a anterior assinada, para a loja nao ficar sem impressao
+  $r2 = ConferePacote (Le 'anterior.json') (LeTexto 'anterior.json.sig') (Le 'nave-impressoras.anterior.ps1') 0 @() $true
+  if ($r2[0]) { VoltaAnterior ('arquivo_atual_' + $r[1]); return $true }
+  $script:reparo = $true   # nada valido no disco: a proxima atualizacao pode reinstalar a mesma versao assinada do site
   Log ("NAO EXECUTA: o programa no disco nao confere com a assinatura (" + $r[1] + ")"); return $false
 }
 function Atualiza {
   try {
-    $q = '?x=' + [guid]::NewGuid()
-    $man = (Invoke-WebRequest -UseBasicParsing -Uri ($SITE + 'atual.json' + $q)).Content; if ($man -is [string]) { $man = [Text.Encoding]::UTF8.GetBytes($man) }
-    $sig = (Invoke-WebRequest -UseBasicParsing -Uri ($SITE + 'atual.json.sig' + $q)).Content; if ($sig -is [byte[]]) { $sig = [Text.Encoding]::ASCII.GetString($sig) }
+    $man = Baixa 'atual.json'; $sig = [Text.Encoding]::ASCII.GetString((Baixa 'atual.json.sig'))
     $e = Estado
-    $pre = ConferePacote $man $sig ([byte[]]@(0)) $e.maior_versao $e.ruins $false
+    $instalada = 0; try { if (ConfereAssinatura (Le 'atual.json') (LeTexto 'atual.json.sig')) { $instalada = ([Text.Encoding]::UTF8.GetString((Le 'atual.json')) | ConvertFrom-Json).versao } } catch {}
+    $maior = [Math]::Max([int]$e.maior_versao, [int]$instalada)   # queda entre gravar o manifesto e o estado nao reinstala a mesma versao
+    $pre = ConferePacote $man $sig ([byte[]]@(0)) $maior $e.ruins $script:reparo
     if (-not $pre[0] -and $pre[1] -ne 'tamanho') { if ($pre[1] -ne 'versao_antiga') { Log ('atualizacao recusada: ' + $pre[1]) }; return $false }
-    $scr = (Invoke-WebRequest -UseBasicParsing -Uri ($SITE + 'nave-impressoras.ps1' + $q)).Content; if ($scr -is [string]) { $scr = [Text.Encoding]::UTF8.GetBytes($scr) }
-    $r = ConferePacote $man $sig $scr $e.maior_versao $e.ruins $false
+    $scr = Baixa 'nave-impressoras.ps1'
+    $r = ConferePacote $man $sig $scr $maior $e.ruins $script:reparo
     if (-not $r[0]) { Log ('atualizacao recusada: ' + $r[1]); return $false }
     foreach ($par in @(@('nave-impressoras.ps1', 'nave-impressoras.anterior.ps1'), @('atual.json', 'anterior.json'), @('atual.json.sig', 'anterior.json.sig'))) { $d = Le $par[0]; if ($d) { GravaAtomico $par[1] $d } }
     $e.pendente = $true; $e.falhas = 0; $e | Add-Member -Force nova $r[2].versao; GravaEstado $e          # marca antes de trocar
     GravaAtomico 'nave-impressoras.ps1' $scr
     GravaAtomico 'atual.json.sig' ([Text.Encoding]::ASCII.GetBytes($sig)); GravaAtomico 'atual.json' $man
     $e.maior_versao = $r[2].versao; GravaEstado $e
-    Log ('atualizado para a versao ' + $r[2].versao); return $true
+    $script:reparo = $false; Log ('atualizado para a versao ' + $r[2].versao); return $true
   } catch { Log ('sem atualizacao: ' + $_.Exception.Message); return $false }
 }
 
 New-Item -ItemType Directory -Force -Path $DIR | Out-Null
 $mx = New-Object Threading.Mutex($false, 'Local\NaveImpressorasIniciador'); if (-not $mx.WaitOne(0)) { exit }
 $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+# revisao final: o programa antigo (que se atualiza sozinho) nao pode continuar rodando ao lado: ele sobrescreveria o arquivo conferido
+# e prenderia o Mutex 'Local\NaveImpressoras'. A tarefa antiga do Windows tem de ser removida na instalacao do iniciador (ver LEIA.md).
+try { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*\NaveImpressoras\nave-impressoras.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force } } catch {}
 $ultVersao = [datetime]::MinValue
 while ($true) {
+ try {
   if (-not (QualExecutar)) { Start-Sleep -Seconds 300; if (Atualiza) { continue }; continue }
   $env:NAVE_INICIADOR = '1'   # o programa nao se atualiza sozinho quando roda por aqui
   $inicio = Get-Date; $trocou = $false
@@ -94,5 +101,6 @@ while ($true) {
   }
   $durou = ((Get-Date) - $inicio).TotalSeconds; $e = Estado
   if ($e.pendente -and -not $trocou -and $durou -lt 120) { $e.falhas = [int]$e.falhas + 1; GravaEstado $e; if ($e.falhas -ge 3) { VoltaAnterior 'falhou_3x' } }
+ } catch { try { Log ('erro no iniciador: ' + $_.Exception.Message) } catch {} }   # nada derruba o iniciador
   Start-Sleep -Seconds 5
 }

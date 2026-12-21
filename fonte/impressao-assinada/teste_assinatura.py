@@ -37,4 +37,16 @@ P = pasta_v2(); P.atualiza(m3, g3, s3); ok(P.resultado_execucao(400) == 'confirm
 P = pasta_v2(); P.grava_atomico('atual.json', m3); ok(P.qual_executar() is None, 'manifesto de outra versão com script antigo (sem atualização em andamento): NÃO executa')
 ok(assinar.xml_publica(pub).startswith('<RSAKeyValue><Modulus>'), 'gera a chave pública no formato do .NET para o iniciador .ps1')
 ok(not any(f.endswith('.pem') for f in os.listdir(os.path.dirname(os.path.abspath(__file__)))), 'nenhuma chave guardada na pasta do repositório')
+
+# --- revisão final ---
+P = pasta_v2(); P.atualiza(m3, g3, s3); P.resultado_execucao(400)
+P.grava_atomico('nave-impressoras.ps1', b'# programa antigo sobrescreveu\n' + s2)   # o programa v2 antigo (que se atualiza sozinho) sobrescreveu o arquivo
+ok(P.qual_executar() == 'nave-impressoras.ps1' and P.le('nave-impressoras.ps1') == s2, 'programa estragado SEM atualização pendente: usa a anterior assinada (loja não fica sem impressão)')
+P = pasta_v2(); [os.remove(P.p(n)) for n in ('nave-impressoras.ps1',)]
+ok(P.qual_executar() is None and P.atualiza(m2, g2, s2) == 'ok' and P.qual_executar(), 'nada válido no disco: reinstala a mesma versão assinada do site (reparo)')
+P = pasta_v2(); P.atualiza(m3, g3, s3); e = P.estado(); e['maior_versao'] = 2; P.grava_estado(e)   # caiu entre gravar o manifesto e o estado
+ok(P.atualiza(m3, g3, s3) == 'versao_antiga' and P.le('nave-impressoras.anterior.ps1') == s2, 'queda entre manifesto e estado: não reinstala a v3 e a anterior (v2) continua guardada')
+mb, gb = (lambda m: (m, __import__('base64').b64encode(__import__('cryptography.hazmat.primitives.serialization', fromlist=['x']).load_pem_private_key(priv, None).sign(m, __import__('cryptography.hazmat.primitives.asymmetric.padding', fromlist=['x']).PKCS1v15(), __import__('cryptography.hazmat.primitives.hashes', fromlist=['x']).SHA256())).decode()))(json.dumps({'programa': 'nave-impressoras', 'versao': True, 'sha256': '', 'tamanho': 0}).encode())
+P = pasta_v2(); ok(P.atualiza(mb, gb, b'') == 'manifesto', 'manifesto com versao=true (assinado) é recusado, igual ao .ps1')
+
 print('\nTODOS OS TESTES OK' if not falhas else '\n%d FALHA(S)' % falhas); sys.exit(1 if falhas else 0)
