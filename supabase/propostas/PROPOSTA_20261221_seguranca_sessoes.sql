@@ -52,7 +52,7 @@ create or replace function public._sessao() returns table(quem text, perfil text
      /* fase 3: a sessão só vale com o mesmo id de aparelho em que foi criada (token copiado para outro aparelho não vale sozinho) */
      and (s.aparelho is null or s.aparelho = public._cabecalho('x-nave-aparelho')) $$;
 revoke all on function public._sessao() from public, anon, authenticated;
-create or replace function public.sessao_quem() returns text language sql stable security definer set search_path = '' as $$ select quem from public._sessao() $$;
+create or replace function public.sessao_quem() returns text language sql stable security definer set search_path = '' as $$ select quem from public._sessao() where public.tem_acesso() $$;
 create or replace function public.eh_gerencia() returns boolean language sql stable security definer set search_path = '' as $$
   select public.tem_acesso() and coalesce((select perfil = 'gerencia' from public._sessao()), false) $$;
 revoke all on function public.sessao_quem() from public, anon; grant execute on function public.sessao_quem() to authenticated;
@@ -64,8 +64,10 @@ revoke all on function public.eh_gerencia() from public, anon; grant execute on 
 create or replace function public._pin_bloqueado(p_quem text, p_aparelho text) returns boolean language sql stable security definer set search_path = '' as $$
   select (p_quem is not null and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '15 minutes') >= 5)
       or (p_aparelho is not null and (select count(*) from public.pin_tentativas where not ok and aparelho = p_aparelho and em > now() - interval '15 minutes') >= 5)
-      or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '15 minutes') >= 40)
-      or ((select count(*) from public.pin_tentativas where not ok and em > now() - interval '24 hours') >= 100)
+      /* revisão final (21/12/2026): os limites da loja toda valem só para "Entrar com PIN" sem nome (p_quem nulo), contando só esses erros.
+         Antes, qualquer pessoa errando 40 vezes travava o PIN CERTO de todo mundo, inclusive da gerência e das funções com PIN. */
+      or (p_quem is null and (select count(*) from public.pin_tentativas where not ok and quem is null and em > now() - interval '15 minutes') >= 15)
+      or (p_quem is null and (select count(*) from public.pin_tentativas where not ok and quem is null and em > now() - interval '24 hours') >= 30)
       or (p_quem is not null and exists (select 1 from public.nave_perfis where quem = p_quem and perfil = 'gerencia')
           and (select count(*) from public.pin_tentativas where not ok and quem = p_quem and em > now() - interval '24 hours') >= 10)
       /* fase 3: teto diário para qualquer pessoa (o verificador sem internet guarda só 8 bits do PIN; ver venda.src.html) */
@@ -84,6 +86,7 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare v_quem text; v_perfil text; n int; tok text; ap text := left(coalesce(p_aparelho, public._cabecalho('x-nave-aparelho')), 60); exp timestamptz;
 begin
   if not public.tem_acesso() then return jsonb_build_object('erro', 'sem_acesso'); end if;
+  if ap is null or length(ap) < 4 then return jsonb_build_object('erro', 'aparelho'); end if;   /* revisão final: sessão sempre presa a um aparelho */
   if public._pin_bloqueado(p_quem, ap) then return jsonb_build_object('erro', 'bloqueado'); end if;
   if p_quem is not null then
     if public._pin_confere(p_quem, p_pin) then v_quem := p_quem; end if;
@@ -291,25 +294,29 @@ drop policy if exists mudar on public.ia_perguntas_chefe;
 create policy mudar on public.ia_perguntas_chefe for update to authenticated using ((select public.eh_gerencia())) with check ((select public.eh_gerencia()));
 
 -- fase 3: com sessão, cada pessoa só grava em nome dela nas tabelas da IA (a gerência pode gravar para a equipe).
--- Sem sessão (entrou sem internet) continua gravando, para não perder conversa; fica sem verificação.
+-- Sem sessão (entrou sem internet) só grava conversa/pergunta/lembrete que NÃO seja em nome da gerência (revisão final:
+-- antes, omitir o cabeçalho liberava gravar em nome de qualquer um). Mudar lembrete, perfil e pedir troca exigem sessão.
+drop policy if exists mudar on public.ia_lembretes;
+create policy mudar on public.ia_lembretes for update to authenticated using ((select public.tem_acesso()) and (quem = (select public.sessao_quem()) or (select public.eh_gerencia())))
+  with check ((select public.tem_acesso()) and (quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
 drop policy if exists gravar on public.ia_conversas;
 create policy gravar on public.ia_conversas for insert to authenticated with check ((select public.tem_acesso())
-  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+  and (quem = (select public.sessao_quem()) or (select public.eh_gerencia()) or ((select public.sessao_quem()) is null and quem not in (select np.quem from public.nave_perfis np where np.perfil = 'gerencia'))));
 drop policy if exists gravar on public.ia_perguntas_chefe;
 create policy gravar on public.ia_perguntas_chefe for insert to authenticated with check ((select public.tem_acesso())
-  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+  and (quem = (select public.sessao_quem()) or (select public.eh_gerencia()) or ((select public.sessao_quem()) is null and quem not in (select np.quem from public.nave_perfis np where np.perfil = 'gerencia'))));
 drop policy if exists gravar on public.ia_lembretes;
 create policy gravar on public.ia_lembretes for insert to authenticated with check ((select public.tem_acesso())
-  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+  and (quem = (select public.sessao_quem()) or (select public.eh_gerencia()) or ((select public.sessao_quem()) is null and quem not in (select np.quem from public.nave_perfis np where np.perfil = 'gerencia'))));
 
 -- fase 3: a "memória" da IA de cada funcionária só é mudada por ela mesma (com sessão) ou pela gerência
 drop policy if exists mudar on public.ia_perfil;
 create policy mudar on public.ia_perfil for update to authenticated using ((select public.tem_acesso())
-  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())))
-  with check ((select public.tem_acesso()) and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+  and (quem = (select public.sessao_quem()) or (select public.eh_gerencia())))
+  with check ((select public.tem_acesso()) and (quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
 drop policy if exists gravar on public.ia_perfil;
 create policy gravar on public.ia_perfil for insert to authenticated with check ((select public.tem_acesso())
-  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+  and (quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
 
 -- ---------------------------------------------------------------- 7. SEG-04: escala (revisada)
 drop policy if exists escala_folga_acesso on public.escala_folga;
@@ -326,8 +333,25 @@ create policy escala_trocas_ler on public.escala_trocas for select to authentica
 drop policy if exists escala_trocas_pedir on public.escala_trocas;
 create policy escala_trocas_pedir on public.escala_trocas for insert to authenticated with check ((select public.tem_acesso())
   and (status = 'pendente' or (tipo = 'almoco' and status = 'feita'))
-  and decidido_por is null and decidido_em is null and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem())));
+  and decidido_por is null and decidido_em is null and quem = (select public.sessao_quem()));   /* revisão final: exige sessão */
 -- escala_almoco_dia continua aberta: o app grava a troca de almoço do dia direto (venda.src.html).
+
+-- revisão final: "Minhas metas" devolvia as vendas por dia de QUALQUER colega. Agora: a própria (com sessão), a da equipe, ou tudo para a gerência.
+do $mm$
+begin
+  if to_regprocedure('public._sg_minhas_metas(text, text)') is null then
+    alter function public.minhas_metas(text, text) rename to _sg_minhas_metas;
+    revoke all on function public._sg_minhas_metas(text, text) from public, anon, authenticated;
+    create function public.minhas_metas(p_quem text, p_mes text) returns jsonb language plpgsql stable security definer set search_path = '' as $g$
+      begin
+        if not public.tem_acesso() then return null; end if;
+        if p_quem is distinct from 'equipe' and p_quem is distinct from public.sessao_quem() and not public.eh_gerencia() then
+          return jsonb_build_object('erro', 'so_a_propria'); end if;
+        return public._sg_minhas_metas(p_quem => p_quem, p_mes => p_mes);
+      end $g$;
+    revoke all on function public.minhas_metas(text, text) from public, anon; grant execute on function public.minhas_metas(text, text) to authenticated;
+  end if;
+end $mm$;
 
 -- ---------------------------------------------------------------- 8. SEG-05: search_path fixo
 alter function public._func_id(text) set search_path = '';

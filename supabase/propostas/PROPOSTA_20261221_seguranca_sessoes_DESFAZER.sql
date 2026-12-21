@@ -62,6 +62,7 @@ drop policy if exists ler on public.nave_config; create policy ler on public.nav
 drop policy if exists gravar on public.ia_conversas; create policy gravar on public.ia_conversas for insert to authenticated with check ((select public.tem_acesso()));
 drop policy if exists gravar on public.ia_perguntas_chefe; create policy gravar on public.ia_perguntas_chefe for insert to authenticated with check ((select public.tem_acesso()));
 drop policy if exists gravar on public.ia_lembretes; create policy gravar on public.ia_lembretes for insert to authenticated with check ((select public.tem_acesso()));
+drop policy if exists mudar on public.ia_lembretes; create policy mudar on public.ia_lembretes for update to authenticated using ((select public.tem_acesso())) with check ((select public.tem_acesso()));
 drop policy if exists ler on public.ia_conversas; create policy ler on public.ia_conversas for select to authenticated using ((select public.tem_acesso()));
 drop policy if exists mudar on public.ia_perfil; create policy mudar on public.ia_perfil for update to authenticated using ((select public.tem_acesso())) with check ((select public.tem_acesso()));
 drop policy if exists gravar on public.ia_perfil; create policy gravar on public.ia_perfil for insert to authenticated with check ((select public.tem_acesso()));
