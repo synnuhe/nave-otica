@@ -110,12 +110,12 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 - **O quê:** trocar a senha da conta compartilhada da loja e ligar a proteção contra senhas vazadas (painel do Supabase › Authentication).
 - **Quem faz:** Synnuhê (o Claude não digita senha).
 
-### BD-010 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
+### BD-010 · Banco · P1 · IMPLANTAÇÃO · Cópia própria concluída e validada · 21/12/2026
 - **O quê:** backup antes da consolidação: backup do Supabase Pro + cópia própria da estrutura e dos dados (fora do repositório público), lista das Edge Functions publicadas e configuração de autenticação.
-- **Estado (21/12/2026):** roteiros v2 entregues (ZIP privado, fora do repositório): cópia só leitura com estado COMPLETA/PARCIAL/FALHOU; validação num banco local novo de nome único,
-  só com códigos de saída e contagens (nunca pelo texto das mensagens), sem apagar nada e sem conectar no Supabase. Fluxo testado [L] com a réplica, inclusive 3 testes negativos.
-  **Cópia real ainda NÃO gerada** — depende do Synnuhê rodar no PC dele. Storage vazio; Vault vazio.
-- **Detalhes e onde guardar:** privado. **Nunca** restaurar backup sobre a produção como teste.
+- **Evidência (21/12/2026, 17h13, informada pelo Synnuhê):** roteiros v2 no PC dele (PostgreSQL 17.12): cópia **COMPLETA** e validação **APROVADA**
+  (restauração num banco local novo, todas as tabelas e contagens iguais às do banco de origem, zero erros). Cópia guardada fora do repositório; detalhes no documento privado.
+- **Ainda falta:** anotar a data do último backup automático do Supabase (painel › Database › Backups). Se a consolidação passar do dia, gerar e validar nova cópia no mesmo dia.
+- **Senha do banco principal:** redefinida pelo Synnuhê em 21/12/2026 (nenhuma parte do NAVE usa essa senha; conferido só com leitura). Guardada só com ele.
 
 ### BD-011 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
 - **O quê:** ordem de implantação validada (BD-004) e conferência objetiva das versões nos aparelhos antes da migração (o app antigo deixa de entrar com PIN depois dela).
@@ -346,6 +346,7 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 - **BD-002** (21/12/2026) Desfazer da migração restaura exatamente funções e permissões — ver seção A.
 - **BD-001 / BD-003 / BD-004** (21/12/2026) Homologação na branch `homolog-auditoria`: ciclo da migração, testes pela API (24/24) e no navegador (17/17),
   matriz de compatibilidade e sequência de implantação — ver seção A. Scripts em `testes/homolog/`.
+- **BD-010 (cópia própria)** (21/12/2026) Cópia COMPLETA e VALIDADA no PC do Synnuhê — ver seção B.
 - **AUD-F1/F2/F3** (20/12/2026) Correções das Fases 1–3 na branch `audit/correcao-integral` (sincronização sem pular registros, número de OS, XSS, PIN no servidor,
   portas da gerência, versão da OS, nota fiscal, impressão assinada) — evidência: `sh testes/rodar-tudo.sh` (todas as suítes) e relatórios no Projeto.
   **Implantação ainda pendente** (BD-001, BD-010, BD-011).
