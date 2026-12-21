@@ -1347,6 +1347,24 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
             reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [],
             filaEm: +(localStorage.getItem(K_FILA_EM) || 0), filaPronta: false, novos: [], erroFila: false, recusados: ler(K_RECUSADOS, []) };
 
+  /* Fase 2 da auditoria (21/12/2026): sessão individual dada pelo SERVIDOR depois do PIN (pin_entrar). O token vai no
+     cabeçalho x-nave-sessao; o banco decide o que cada pessoa pode fazer. Na Gestão fica só na aba (sessionStorage).
+     Enquanto o banco não tiver a migração nova, nada disso é usado (o app funciona como antes). */
+  var NA_GESTAO = /\/gestao(\/|$)/.test(location.pathname || ''), K_PIN = NA_GESTAO ? 'nave-sessao-pin-gestao' : 'nave-sessao-pin',
+      K_V2 = 'nave-servidor-v2', K_VERSOES = 'nave-nuvem-versoes';
+  var ARM_PIN = (function () { try { return NA_GESTAO ? sessionStorage : localStorage; } catch (e) { return null; } })();
+  function lerPin() { try { var v = ARM_PIN && ARM_PIN.getItem(K_PIN); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function gravarPin() { try { if (!ARM_PIN) return; if (S.pinSess) ARM_PIN.setItem(K_PIN, JSON.stringify(S.pinSess)); else ARM_PIN.removeItem(K_PIN); } catch (e) {} }
+  S.pinSess = lerPin(); S.v2 = localStorage.getItem(K_V2) === '1'; S.semCab = false;
+  S.versoes = ler(K_VERSOES, null); S.versoesProntas = !!(S.versoes && S.versoes.__prontas); if (!S.versoes) S.versoes = {};
+  S.temVersao = !!S.versoes.__temVersao;
+  function gravarVersoes() { gravar(K_VERSOES, S.versoes); }
+  function sessaoValida() { return !!(S.pinSess && S.pinSess.token && Date.parse(S.pinSess.expira_em) > Date.now()); }
+  function cabecalhos() {
+    if (!S.v2 || S.semCab) return {};
+    var h = { 'x-nave-aparelho': aparelho }; if (sessaoValida()) h['x-nave-sessao'] = S.pinSess.token; return h;
+  }
+
   /* 18/12/2026: a fila de envio e as vendas recusadas ficam no IndexedDB do aparelho (cabe muito mais que o localStorage).
      O localStorage guarda uma cópia só se couber; se nenhum dos dois conseguir gravar, o selo fica vermelho. */
   var IDB = null;
@@ -1412,11 +1430,12 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 
   /* ---------- REST ---------- */
   async function rest(metodo, caminho, corpo, extra) {
-    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' };
+    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, cb = cabecalhos();
+    for (var c in cb) h[c] = cb[c];
     for (var k in (extra || {})) h[k] = extra[k];
     var r = await fetch(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined });
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
-    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; throw e; }
+    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
     var txt = await r.text(); return txt ? JSON.parse(txt) : null;
   }
 
@@ -1430,13 +1449,25 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   function salvarEstado(chave, dados, quem) { enfileirar({ t: 'estado', k: chave, d: dados, q: quem || null, em: Date.now() }); }
   function evento(acao, os, detalhes, quem) { enfileirar({ t: 'evento', k: acao, os: os || null, d: detalhes || null, q: quem || null, em: Date.now() }); }
 
+  function versaoBase(it) {
+    if (!S.temVersao) return null;                    /* banco ainda sem controle de versão: grava como antes */
+    if (S.versoes[it.k] != null) return S.versoes[it.k];
+    return S.versoesProntas && !it.forcar ? 0 : null;  /* número que o banco nunca mostrou a este aparelho = OS nova */
+  }
   async function enviar() {
     if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
     S.enviando = true;
     try {
       while (S.fila.length) {
         var it = S.fila[0];
-        if (it.t === 'os') await rest('POST', 'registros?on_conflict=os', { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        if (it.t === 'os') {
+          /* versão da OS que este aparelho viu (0 = OS nova). O banco recusa (409) se outro aparelho mudou a OS antes: nada é sobrescrito em silêncio.
+             it.forcar = a funcionária viu o aviso de conflito e mandou gravar por cima da versão atual (o histórico guarda as duas). */
+          var corpo = { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, vb = versaoBase(it);
+          if (vb !== null) corpo.versao_base = vb;
+          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') });
+          if (resp && resp[0] && resp[0].versao != null) { S.versoes[it.k] = resp[0].versao; gravarVersoes(); }
+        }
         else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
         else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' });
         S.fila.shift(); gravarFila();
@@ -1445,9 +1476,10 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     } catch (e) {
       S.online = !(e instanceof TypeError); // TypeError = sem rede
       if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
-        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300);
-        S.recusados.push({ item: it0, erro: erro, quando: Date.now() }); gravarRecusados(); gravarFila();
-        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
+        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
+        S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
+        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
         gravarFila(); setTimeout(enviar, 1000);
       }
     } finally { S.enviando = false; avisar(); }
@@ -1456,14 +1488,14 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   /* ---------- Vendas recusadas pelo banco: a funcionária vê e pode tentar de novo ---------- */
   function reenviarRecusados() {
     var R = S.recusados; S.recusados = []; gravarRecusados();
-    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
+    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (x.conflito) it.forcar = true; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
     gravarFila(); avisar(); enviar();
   }
   function painelRecusados() {
     var v = document.getElementById('nave-recusados'); if (v) v.remove();
     var d = document.createElement('div'); d.id = 'nave-recusados';
     var lin = S.recusados.map(function (x) { var it = x.item || {}; return '<li><b>' + (it.t === 'os' ? 'OS ' + esc(it.k) : it.t === 'estado' ? 'Dados da loja (' + esc(it.k) + ')' : 'Registro ' + esc(it.k)) + '</b><small>' +
-      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + esc(String(x.erro || '').slice(0, 160)) + '</small></li>'; }).join('');
+      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + (x.conflito ? 'Outro aparelho mudou esta OS antes. A versão do outro aparelho está no app; esta aqui ficou guardada. “Tentar de novo” grava esta por cima (as duas ficam no histórico).' : esc(String(x.erro || '').slice(0, 160))) + '</small></li>'; }).join('');
     d.innerHTML = '<style>#nave-recusados{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:Inter,-apple-system,sans-serif}' +
       '#nave-recusados .cx{width:min(420px,92vw);max-height:80vh;overflow:auto;background:#141c2e;color:#eaf2ff;border:1px solid #ff5a6e;border-radius:18px;padding:20px}' +
       '#nave-recusados h2{margin:0 0 6px;font-size:18px;color:#ff8a98}#nave-recusados p{margin:0 0 12px;font-size:13px;opacity:.85}#nave-recusados ul{margin:0 0 14px;padding:0;list-style:none}' +
@@ -1497,16 +1529,20 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
+      if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; } }
+      if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
     });
-    gravar(K_SINC, S.sinc);
+    gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
   }
   async function sincronizar() {
     if (!S.sessao) return;
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
-    try { await enviar(); var n = await puxar('registros', 'os'); await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+    if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
+    try { await enviar(); var n = await puxar('registros', 'os');
+      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();
@@ -1622,6 +1658,37 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 
+  /* ---------- PIN conferido no servidor (Fase 2) ---------- */
+  function marcaV2() { if (!S.v2) { S.v2 = true; try { localStorage.setItem(K_V2, '1'); } catch (e) {} } }
+  /* devolve {ok,quem,perfil} | {erro:'pin'|'bloqueado'|'repetido'|'sem_acesso'} | {indisponivel:true,motivo} (sem rede ou banco antigo: o app usa o modo antigo/offline) */
+  async function entrarPin(pin, quem) {
+    var r;
+    try { r = await rest('POST', 'rpc/pin_entrar', { p_pin: String(pin || ''), p_quem: quem || null, p_aparelho: aparelho }); }
+    catch (e) {
+      if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
+      if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) return { indisponivel: true, motivo: 'servidor_antigo' };
+      return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
+    }
+    if (r && r.ok && r.token) {
+      marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
+      await testaCabecalho(); avisar();
+      return { ok: true, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em };
+    }
+    if (r && r.erro) marcaV2();
+    return r || { erro: 'vazio' };
+  }
+  /* se a rede bloquear os cabeçalhos novos (CORS), o app não pode parecer "sem internet": desliga os cabeçalhos e registra */
+  async function testaCabecalho() {
+    try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
+    catch (e) { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+  }
+  async function sairPin() {
+    var tinha = sessaoValida();
+    if (tinha) { try { await rest('POST', 'rpc/pin_sair', {}); } catch (e) {} }
+    S.pinSess = null; gravarPin(); avisar();
+  }
+  function sessaoPin() { return sessaoValida() ? { quem: S.pinSess.quem, perfil: S.pinSess.perfil, expira_em: S.pinSess.expira_em } : null; }
+
   /* ---------- Impressora térmica da loja: fila no banco, o computador da loja imprime ---------- */
   async function imprimirTermica(dados) { return imprimirNaLoja('termica', dados); }
   async function imprimirNaLoja(impressora, dados) {
@@ -1634,7 +1701,8 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
+    entrarPin: entrarPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();
 
 </script>
@@ -1680,9 +1748,38 @@ function sha256(m){const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c2
   return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');}
 let PINH={};try{PINH=JSON.parse(localStorage.getItem('nave_pinh')||'{}')||{};}catch(_){PINH={};}
 function pinOk(e,pin){const h=e&&PINH[e[0]];return !!(h&&sha256(h[0]+':'+pin)===h[1]);}
-const semPins=()=>!Object.keys(PINH).length;
-async function carregaPins(){if(!window.NaveNuvem||!NaveNuvem.api)return;try{const L=await NaveNuvem.api('GET','pessoas_pin?select=id,sal,hash');if(Array.isArray(L)&&L.length){PINH={};L.forEach(x=>PINH[x.id]=[x.sal,x.hash]);try{localStorage.setItem('nave_pinh',JSON.stringify(PINH));}catch(_){}}}catch(_){}}
+const servidorPin=()=>!!(window.NaveNuvem&&NaveNuvem.modoServidor&&NaveNuvem.modoServidor());
+const semPins=()=>!servidorPin()&&!Object.keys(PINH).length;
+async function carregaPins(){if(!window.NaveNuvem||!NaveNuvem.api||servidorPin())return;try{const L=await NaveNuvem.api('GET','pessoas_pin?select=id,sal,hash');if(Array.isArray(L)&&L.length){PINH={};L.forEach(x=>PINH[x.id]=[x.sal,x.hash]);try{localStorage.setItem('nave_pinh',JSON.stringify(PINH));}catch(_){}}}catch(_){}}
 const ehGer=id=>!!(id&&GER[id]);
+/* Fase 2 da auditoria (21/12/2026): o PIN passa a ser conferido no SERVIDOR (pin_entrar), que devolve a sessão individual
+   usada pelo banco para liberar ou negar cada operação. Os resumos de PIN de todas deixam de ficar no aparelho.
+   Sem internet: entra só funcionária que já entrou on-line neste aparelho (verificador PBKDF2 local, só dela);
+   a gerência precisa de internet. Com o banco ainda antigo, tudo funciona como antes (PINH). */
+let PINOFF={};try{PINOFF=JSON.parse(localStorage.getItem('nave-pin-off')||'{}')||{};}catch(_){PINOFF={};}
+const PIN_MSG={pin:'PIN incorreto. Tente de novo.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos ou chame a gerência.',repetido:'Este PIN está repetido. Fale com a gerência.',sem_acesso:'Este aparelho saiu do login da loja. Chame a gerência.'};
+const hex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('');
+async function pinDeriva(quem,pin,sal){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveBits']);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(sal+':'+quem),iterations:100000},k,256)));}
+async function pinGuardaOff(quem,pin){try{if(ehGer(quem))delete PINOFF[quem];else{const sal=hex(crypto.getRandomValues(new Uint8Array(12)));PINOFF[quem]=[sal,await pinDeriva(quem,pin,sal)];}
+  localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF));}catch(_){}}
+async function pinOff(quem,pin){const h=PINOFF[quem];if(!h||ehGer(quem))return false;try{return (await pinDeriva(quem,pin,h[0]))===h[1];}catch(_){return false;}}
+function pinSaiServidor(){PINH={};try{localStorage.removeItem('nave_pinh');}catch(_){}} /* modo servidor: os resumos antigos de TODOS os PINs saem deste aparelho */
+async function pinConfere(e,pin){ /* PIN de uma pessoa já escolhida → {ok,msg} */
+  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=await NaveNuvem.entrarPin(pin,e[0]);
+    if(r.ok){pinSaiServidor();await pinGuardaOff(e[0],pin);return {ok:true};}
+    if(!r.indisponivel)return {ok:false,msg:PIN_MSG[r.erro]||PIN_MSG.pin};}
+  if(servidorPin())return (await pinOff(e[0],pin))?{ok:true,off:true}:{ok:false,msg:ehGer(e[0])?'Sem internet: o PIN da gerência só é conferido on-line.':'PIN incorreto (ou sem internet e ainda não entrou on-line neste aparelho).'};
+  return {ok:pinOk(e,pin),msg:PIN_MSG.pin};}
+async function pinQuem(pin){ /* "Entrar com PIN": descobre quem é → {e} ou {msg} */
+  if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=await NaveNuvem.entrarPin(pin,null);
+    if(r.ok){const e=TODOS().find(x=>x[0]===r.quem);if(e){pinSaiServidor();await pinGuardaOff(e[0],pin);return {e};}return {msg:'Este PIN é de alguém que não está na equipe deste app.'};}
+    if(!r.indisponivel)return {msg:PIN_MSG[r.erro]||'PIN não encontrado. Tente de novo.'};}
+  if(servidorPin()){for(const q in PINOFF)if(await pinOff(q,pin)){const e=TODOS().find(x=>x[0]===q);if(e)return {e,off:true};}
+    return {msg:'Sem internet: só entra quem já entrou on-line neste aparelho. A gerência precisa de internet.'};}
+  let ach=TODOS().filter(e=>pinOk(e,pin));if(ach.length!==1&&navigator.onLine){await carregaPins();ach=TODOS().filter(e=>pinOk(e,pin));} /* PIN trocado em outro aparelho */
+  return ach.length===1?{e:ach[0]}:{msg:semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':ach.length>1?'Este PIN está repetido. Fale com a gerência.':'PIN não encontrado. Tente de novo.'};}
+
 const S={fila:EQUIPE.map(e=>e[0]),seq:{},salvas:{},dona:null,hist:[],pessoa:null,pinDe:null,pin:'',tela:'fila',canal:'varejo',cats:new Set(),
   promo:'nao',lens:[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}],armModo:{1:'cat',2:'cat',3:'cat'},dot:{},autoP:{},pags:[],pgMeio:'Pix',parc:1,sinal:{},feito:false,os:''};
 const $=id=>document.getElementById(id);
@@ -1900,7 +1997,7 @@ function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderF
     ...minhas.map(x=>({html:`<div class="av">${(x.cliente||'?')[0]}</div><div><b>${esc(x.cliente||'Cliente sem nome')}</b><small>${x.os} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,
       on:()=>{fechaSheet();guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));}})),
     {html:'<div class="av">☰</div><div><b>Ir para a fila</b><small>As vendas continuam guardadas</small></div>',on:fechaSheet}]);}
-function sairSess(){S.gpin=null;try{localStorage.removeItem(SESS_K);}catch(_){}if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S.sess=null;S.ger=null;S.pessoa=null;S.dona=null;topo();renderFila();show('fila');abreEntrada();}
+function sairSess(){S.gpin=null;try{window.NaveNuvem&&NaveNuvem.sairPin&&NaveNuvem.sairPin();}catch(_){}try{localStorage.removeItem(SESS_K);}catch(_){}if(S.sess)loga(S.sess[0],'saiu do aparelho');guardaAtual();S.sess=null;S.ger=null;S.pessoa=null;S.dona=null;topo();renderFila();show('fila');abreEntrada();}
 /* quem vai mexer: a dona da sessão segue direto; outra pessoa digita o PIN e o aparelho passa a ser dela */
 function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e=pessoa(id);
   pedirPin(e,'Olá, '+e[1].replace(/ \(.*\)/,''),(S.sess?S.sess[1].replace(/ \(.*\)/,'')+' está com o aparelho. ':'')+'Digite o PIN de '+e[1].replace(/ \(.*\)/,''),p=>{
@@ -1909,7 +2006,7 @@ function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e
 function posPin(e){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
   if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
     folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
-      {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
+      {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+esc(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
       {html:'<div class="av">+</div><div><b>Atender outro cliente</b><small>Esta venda fica salva e você volta nela depois</small></div>',on:()=>{fechaSheet();novaVenda(e);}}]);}
   else novaVenda(e);}
 $('enKp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<button type="button" data-k="${k}" aria-label="${k==='⌫'?'Apagar':k}">${k}</button>`:'<span></span>').join('');
@@ -1919,10 +2016,9 @@ $('enBt').onclick=()=>{$('enBt').hidden=true;$('enPin').hidden=false;S.enPin='';
 $('enKp').onclick=ev=>{const k=ev.target.closest('button')?.dataset.k;if(!k)return;$('enDots').className='dots';$('enMsg').className='emsg';
   if(k==='⌫'){S.enPin=S.enPin.slice(0,-1);enDots();return}
   if(S.enPin.length>=4)return;S.enPin+=k;enDots();
-  if(S.enPin.length===4)setTimeout(async()=>{const pin=S.enPin;let ach=TODOS().filter(e=>pinOk(e,pin));
-    if(ach.length!==1&&navigator.onLine){await carregaPins();ach=TODOS().filter(e=>pinOk(e,pin));} /* PIN trocado em outro aparelho */
-    if(ach.length===1){S.enPin='';S.gpin=ehGer(ach[0][0])?pin:null;entrou(ach[0]);}
-    else{$('enDots').className='dots err';$('enMsg').className='emsg err';$('enMsg').textContent=semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':ach.length>1?'Este PIN está repetido. Fale com a gerência.':'PIN não encontrado. Tente de novo.';S.enPin='';setTimeout(enDots,350);}
+  if(S.enPin.length===4)setTimeout(async()=>{const pin=S.enPin;$('enMsg').textContent='Conferindo…';const q=await pinQuem(pin);$('enMsg').textContent='';
+    if(q.e){S.enPin='';S.gpin=ehGer(q.e[0])?pin:null;entrou(q.e);}
+    else{$('enDots').className='dots err';$('enMsg').className='emsg err';$('enMsg').textContent=q.msg;S.enPin='';setTimeout(enDots,350);}
   },160);};
 $('sairBt').onclick=()=>{const e=S.sess;if(!e)return;const v=temVenda();
   folha('Sair do aparelho?',(v?'A venda de '+(val('nome')||'cliente sem nome')+' fica guardada onde parou. ':'')+'Quem pegar o aparelho entra com o PIN dela.',[
@@ -1932,7 +2028,7 @@ function tocaPessoa(id){comoPessoa(id,()=>tocaPessoa2(id));}
 function tocaPessoa2(id){const e=pessoa(id),C=clientesDe(id);
   if(!C.length){S.pinVez=id===vezDe();posPin(S.sess);return;}
   folha(e[1],'Escolha o cliente ou comece um novo atendimento.',[
-    ...C.map(c=>({html:`<div class="av" style="--c:var(--sc,var(--cyan))">${(c.cli||'?')[0]}</div><div><b>${c.cli||'Cliente sem nome'}</b><small>${c.fase||'em atendimento'} · ${ha(c.ini||c.t)}</small></div><span class="tag t-mute">Continuar</span>`,
+    ...C.map(c=>({html:`<div class="av" style="--c:var(--sc,var(--cyan))">${esc((c.cli||'?')[0])}</div><div><b>${esc(c.cli||'Cliente sem nome')}</b><small>${c.fase||'em atendimento'} · ${ha(c.ini||c.t)}</small></div><span class="tag t-mute">Continuar</span>`,
       on:()=>{fechaSheet();if(!c.salva){show('venda');return;}const x=S.salvas[c.os];guardaAtual();delete S.salvas[x.os];restore(x,S.sess);loga(id,'voltou ao cliente '+(x.cliente||'sem nome'));}})),
     {html:`<div class="av">+</div><div><b>Novo cliente</b><small>${situacao(id)==='ocupada'?'Ela está marcada como ocupada':'Atender mais um'}</small></div>`,on:()=>{fechaSheet();S.pinVez=id===vezDe();novaVenda(S.sess);}}]);
 }
@@ -1942,14 +2038,14 @@ $('kp').innerHTML=['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<
 $('kp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;$('dots').className='dots';
   if(k==='⌫'){S.pin=S.pin.slice(0,-1);dots();return}
   if(S.pin.length>=4)return;S.pin+=k;dots();
-  if(S.pin.length===4) setTimeout(()=>{const e=pessoa(S.pinDe);
-    if(pinOk(e,S.pin)){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
+  if(S.pin.length===4) setTimeout(async()=>{const e=pessoa(S.pinDe);const pc=await pinConfere(e,S.pin);
+    if(pc.ok){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
       if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
         folha('Você voltou na sua venda',`${x.cliente||'Cliente sem nome'} · ${x.os} · parou em: ${x.fase||'atendimento'}. Está tudo como você deixou.`,[
-          {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
+          {html:'<div class="av">✓</div><div><b>Continuar esta venda</b><small>'+esc(x.cliente||'Cliente sem nome')+'</small></div>',on:()=>{fechaSheet();}},
           {html:'<div class="av">+</div><div><b>Atender outro cliente</b><small>Esta venda fica salva e você volta nela depois</small></div>',on:()=>{fechaSheet();novaVenda(e);}}]);}
       else novaVenda(e);}
-    else{$('dots').className='dots err';$('pinMsg').textContent='PIN incorreto. Tente de novo.';S.pin='';setTimeout(dots,350);}
+    else{$('dots').className='dots err';$('pinMsg').textContent=pc.msg||'PIN incorreto. Tente de novo.';S.pin='';setTimeout(dots,350);}
   },160);
 };
 $('pinBack').onclick=()=>show('fila');
@@ -1998,13 +2094,13 @@ $('shKp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return
   if(k==='⌫'){SH.pin=SH.pin.slice(0,-1);shDots();return}
   if(SH.pin.length>=4)return;SH.pin+=k;shDots();
   if(SH.pin.length===4&&SH.cru){const p=SH.pin;setTimeout(()=>{SH.pin='';shDots();SH.cru(p);},160);return;}
-  if(SH.pin.length===4)setTimeout(()=>{if(pinOk(SH.e,SH.pin)){if(ehGer(SH.e[0]))S.gpin=SH.pin;fechaSheet();SH.ok(SH.e)}else{$('shDots').className='dots err';$('shMsg').textContent='PIN incorreto. Tente de novo.';SH.pin='';setTimeout(shDots,350)}},160);};
+  if(SH.pin.length===4)setTimeout(async()=>{const pc=await pinConfere(SH.e,SH.pin);if(pc.ok){if(ehGer(SH.e[0]))S.gpin=SH.pin;fechaSheet();SH.ok(SH.e)}else{$('shDots').className='dots err';$('shMsg').textContent=pc.msg||'PIN incorreto. Tente de novo.';SH.pin='';setTimeout(shDots,350)}},160);};
 
 /* TROCAR MEU PIN: atual → novo → confirma; o servidor confere o atual e não deixa repetir PIN de outra pessoa */
 function trocaPinPasso(e,tit,msg,cru,erro){pedirPin(e,tit,msg,()=>{});SH.cru=cru;if(erro){$('shDots').className='dots err';$('shMsg').textContent=erro;}}
 function trocarMeuPin(){const e=S.sess;if(!e)return;
-  const passo1=erro=>trocaPinPasso(e,'Trocar meu PIN','Digite o seu PIN atual.',atual=>{
-      if(!pinOk(e,atual)){passo1('PIN atual incorreto. Tente de novo.');return;}
+  const passo1=erro=>trocaPinPasso(e,'Trocar meu PIN','Digite o seu PIN atual.',async atual=>{
+      const pc=await pinConfere(e,atual);if(!pc.ok){passo1(pc.msg||'PIN atual incorreto. Tente de novo.');return;}
       const passo2=erro2=>trocaPinPasso(e,'PIN novo','Escolha 4 números. Evite 1111, 1234 ou datas fáceis.',novo=>{
           if(/^(\d)\1{3}$/.test(novo)||'0123456789 9876543210'.includes(novo)){passo2('Esse PIN é fácil demais. Escolha outro.');return;}
           if(novo===atual){passo2('O novo tem que ser diferente do atual.');return;}
@@ -2012,8 +2108,8 @@ function trocarMeuPin(){const e=S.sess;if(!e)return;
               if(conf!==novo){passo2('Os dois não bateram. Escolha o PIN novo de novo.');return;}
               $('shKp').hidden=true;$('shDots').hidden=true;$('shTit').textContent='Salvando…';$('shMsg').textContent='Um instante.';
               NaveNuvem.api('POST','rpc/trocar_pin',{p_id:e[0],p_antigo:atual,p_novo:novo}).then(async r=>{
-                const M={antigo_errado:'O PIN atual não confere.',fraco:'Esse PIN é fácil demais. Escolha outro.',igual:'O novo tem que ser diferente do atual.',repetido:'Esse PIN já é de outra pessoa da equipe. Escolha outro.'};
-                if(r==='ok'){await carregaPins();try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
+                const M={bloqueado:PIN_MSG.bloqueado,antigo_errado:'O PIN atual não confere.',fraco:'Esse PIN é fácil demais. Escolha outro.',igual:'O novo tem que ser diferente do atual.',repetido:'Esse PIN já é de outra pessoa da equipe. Escolha outro.'};
+                if(r==='ok'){await carregaPins();if(servidorPin()){await pinGuardaOff(e[0],novo);await pinConfere(e,novo);} /* sessão nova: a antiga caiu com a troca */try{NaveNuvem.evento&&NaveNuvem.evento('pin_trocado',null,{},e[0]);}catch(_){}
                   $('shTit').textContent='PIN trocado ✓';$('shMsg').textContent='Pronto! A partir de agora, use o PIN novo em todos os aparelhos.';$('shCancel').textContent='OK';
                   $('shCancel').onclick=()=>{$('shCancel').textContent='Cancelar';$('shCancel').onclick=fechaSheet;fechaSheet();};}
                 else if(r==='antigo_errado')passo1(M[r]);else passo2(M[r]||'Não consegui trocar agora. Tente de novo.');
@@ -2083,7 +2179,9 @@ function novaVenda(e){
    S.seq[e[0]]=nr?Math.max(nr,S.seq[e[0]]||0):(S.seq[e[0]]||0)+1;S.os='OS'+e[3]+String(nr||S.seq[e[0]]).padStart(4,'0');
    /* auditoria 20/12/2026: sem número reservado no banco (sem internet), a sequência do aparelho podia repetir um número que o banco já deu a outro aparelho,
       e a OS nova sobrescrevia a outra venda no banco. O número provisório ganha a marca do aparelho, que nunca coincide com um número do banco. */
-   if(!nr&&window.NaveNuvem&&NaveNuvem.status)S.os+='-'+String(NaveNuvem.status().aparelho||'').slice(-3).toUpperCase();}
+   /* 21/12/2026: o sufixo começa com P ("provisório"): "-A<número>" no fim é a marca de assistência que a leitura do QR remove,
+      e um aparelho terminado em "a12" fazia "OSJU0043-A12" virar "OSJU0043" (outra OS) na leitura da ficha. */
+   if(!nr&&window.NaveNuvem&&NaveNuvem.status)S.os+='-P'+String(NaveNuvem.status().aparelho||'').slice(-3).toUpperCase();}
   // venda limpa
   S.solRef=null;S.solRefTxt=null;S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.ssCli=null;S.ssNao=null;S.atacCli=null;S.atacForm=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
@@ -3159,12 +3257,12 @@ async function iaFerramentaFaz(nome,x){const q=iaQuem();
   return {erro:'ferramenta desconhecida'};}
 /* ---------- conversa ---------- */
 async function iaChama(msgs){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
-  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},
+  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},
     body:JSON.stringify({quem:iaQuem(),nome_ia:IA.nome[iaQuem()]||'',mensagens:msgs,recursos:['atacado'],tela:iaTela()})});
   const d=await r.json().catch(()=>({erro:'resposta'}));if(!r.ok)throw Object.assign(new Error(d.msg||d.erro||('erro '+r.status)),{cod:d.erro});return d;}
 /* modo rápido: o texto aparece enquanto a IA escreve (SSE da API, repassado pela função) */
 async function iaChamaRapido(msgs,naLetra){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();IA.ctrl=new AbortController();
-  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',signal:IA.ctrl.signal,headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},
+  const r=await fetch(api.url+'/functions/v1/ia-chat',{method:'POST',signal:IA.ctrl.signal,headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},
     body:JSON.stringify({quem:iaQuem(),nome_ia:IA.nome[iaQuem()]||'',mensagens:msgs,recursos:['atacado'],tela:iaTela(),stream:true,rapido:!!IA.naLigacao,refaz:!!IA.refez})});
   if(!r.ok||!/event-stream/.test(r.headers.get('content-type')||'')||!r.body){const d=await r.json().catch(()=>({erro:'resposta'}));if(!r.ok)throw Object.assign(new Error(d.msg||d.erro||('erro '+r.status)),{cod:d.erro});return d;}
   const B=[],js={};let stop=null,buf='';const rd=r.body.getReader(),dec=new TextDecoder();
@@ -3252,7 +3350,7 @@ function iaTeclado(){const t=$('iaTxt');t.focus();t.placeholder='Toque no 🎙�
    🎙️ microfone: o texto aparece enquanto ela fala; quando ela para de falar, já vai para a IA.
    📞 ligar: conversa por voz — ela fala, a IA responde falando (frase por frase, sem esperar terminar), e volta a ouvir. */
 async function iaVozApi(corpo){const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
-  return fetch(api.url+'/functions/v1/ia-voz',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},body:JSON.stringify({quem:iaQuem(),...corpo})});}
+  return fetch(api.url+'/functions/v1/ia-voz',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},body:JSON.stringify({quem:iaQuem(),...corpo})});}
 const VZ={ws:null,ctx:null,src:null,proc:null,stream:null,modo:null,mudo:false,base:'',parcial:'',fila:[],tocando:null,falados:0,gen:0};
 function vzCtx(){if(!VZ.ctx){const C=window.AudioContext||window.webkitAudioContext;VZ.ctx=new C();}if(VZ.ctx.state==='suspended')VZ.ctx.resume();return VZ.ctx;}
 function vzEstado(t){$('iaCallSt').textContent=t;}
@@ -3493,6 +3591,7 @@ renderFila();render();
 /* 20/12/2026 (Synnuhê): abriu o app de novo = entra com o PIN. A venda que estava aberta fica guardada no nome dela e volta quando ela entrar. */
 {let sid=null;try{sid=localStorage.getItem(SESS_K);}catch(_){}const eS=sid&&TODOS().find(x=>x[0]===sid);
  if(eS){try{S.sess=eS;S.pessoa=eS;guardaAtual();}catch(_){}S.sess=null;S.pessoa=null;S.ger=null;S.gpin=null;try{localStorage.removeItem(SESS_K);}catch(_){}}
+ try{window.NaveNuvem&&NaveNuvem.sairPin&&NaveNuvem.sairPin();}catch(_){} /* reabriu o app: a sessão do servidor da pessoa anterior cai junto */
  abreEntrada();}
 /* ================= PASTAS: OS, Clientes, Mais ================= */
 const ETAPAS=['Para enviar ao laboratório','No laboratório','Voltou: arrumar','Aguardando retirada','Entregue'];
@@ -3755,7 +3854,7 @@ function renderOS(){
   $('etabs').querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{S.osEtapa=+b.dataset.et;renderOS();});
   const L=base.filter(r=>S.osEtapa===8?temAss(r):S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
   $('oslist').innerHTML=L.slice(0,80).map(r=>{const sd=saldoDe(r),ac=acaoDe(r);return `<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}">
-    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}${r.semPag?(r.perdida?' <span class="tag" style="padding:2px 8px;background:rgba(255,77,106,.18);color:#FF8FA3">venda perdida</span>':' <span class="tag" style="padding:2px 8px;background:rgba(255,196,0,.18);color:#FFD27A">⏳ cliente ainda não pagou</span>'):''}<small>${r.cli.nome||'Sem nome'} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
+    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}${r.semPag?(r.perdida?' <span class="tag" style="padding:2px 8px;background:rgba(255,77,106,.18);color:#FF8FA3">venda perdida</span>':' <span class="tag" style="padding:2px 8px;background:rgba(255,196,0,.18);color:#FFD27A">⏳ cliente ainda não pagou</span>'):''}<small>${esc(r.cli.nome||'Sem nome')} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
     ${ac.length?`<span class="acs">${ac.map(a=>`<span class="ac"><i></i>${a}</span>`).join('')}</span>`:''}</div>
     <span class="r">${brl(r.total)}${sd>0?`<em>falta ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nada aqui. Tudo em dia.</p>';
   $('oslist').querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>abrirOS(b.dataset.os));
@@ -4278,7 +4377,7 @@ function abrirOS(os){
     <button class="btn alt" type="button" id="fCupom">🧾 ${r.cupom&&r.cupom.numero?'Ver, imprimir ou mandar o cupom':'Emitir cupom fiscal'}</button>
     <p class="note">O cupom sai na entrega dos óculos, com o valor total da venda. O sinal não leva cupom.</p></div>`:''}
   <div class="sec"><header><h2>Cliente</h2></header>
-    <div class="kv"><span>Nome</span><b>${r.cli.nome||'—'}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
+    <div class="kv"><span>Nome</span><b>${esc(r.cli.nome||'—')}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
   </div>
   <div class="sec"><header><h2>Itens e pagamento</h2></header>
     <div class="sum">${linhasHTML(r.itens)}<div class="tot"><span>Total</span><b>${brl(r.total)}</b></div></div>
@@ -4762,7 +4861,7 @@ function renderCli(){
   const L=clientes().filter(c=>!q||norm(c.nome).includes(q)||(qd&&((c.tel||'').replace(/\D/g,'').includes(qd)||(c.cpf||'').replace(/\D/g,'').includes(qd))))
     .sort((a,b)=>Math.max(...b.regs.map(r=>r.data))-Math.max(...a.regs.map(r=>r.data)));
   $('clid').hidden=true;$('clilist').hidden=false;
-  $('clilist').innerHTML=L.slice(0,50).map(c=>{const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);return `<button class="osrow" type="button" data-ck="${c.k}" style="--ec:var(--violet,#8B5CFF)"><div><b>${c.nome}</b>${c.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${c.tel||'sem telefone'} · ${c.regs.length} ${c.regs.length===1?'compra':'compras'} · última ${fmtData(Math.max(...c.regs.map(r=>r.data)))}</small></div><span class="r">${sd>0?`<em>deve ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nenhum cliente encontrado.</p>';
+  $('clilist').innerHTML=L.slice(0,50).map(c=>{const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);return `<button class="osrow" type="button" data-ck="${c.k}" style="--ec:var(--violet,#8B5CFF)"><div><b>${esc(c.nome)}</b>${c.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}<small>${c.tel||'sem telefone'} · ${c.regs.length} ${c.regs.length===1?'compra':'compras'} · última ${fmtData(Math.max(...c.regs.map(r=>r.data)))}</small></div><span class="r">${sd>0?`<em>deve ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nenhum cliente encontrado.</p>';
   $('clilist').querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>fichaCli(b.dataset.ck));
   ssCliLista(L);
 }
@@ -4832,7 +4931,7 @@ function fichaCli(k){
   const c=clientes().find(x=>x.k===k);if(!c)return;const sd=c.regs.reduce((s,r)=>s+saldoDe(r),0);
   $('clilist').hidden=true;$('clid').hidden=false;
   $('clid').innerHTML=`<button class="link" type="button" id="cliBack" style="padding-left:0">‹ Voltar aos clientes</button>
-   <div class="sec"><header><h2>${c.nome}</h2>${sd>0?`<span class="tag t-amber">deve ${brl(sd)}</span>`:'<span class="tag t-green">sem saldo</span>'}</header>
+   <div class="sec"><header><h2>${esc(c.nome)}</h2>${sd>0?`<span class="tag t-amber">deve ${brl(sd)}</span>`:'<span class="tag t-green">sem saldo</span>'}</header>
     <div class="kv"><span>Telefone</span><b>${c.tel||'—'}</b><span>CPF</span><b>${c.cpf||'—'}</b><span>Compras</span><b>${c.regs.length}</b></div>
     <button class="btn" type="button" id="cliVenda">Nova venda para este cliente</button></div>
    <div class="sec"><header><h2>Receitas</h2></header>${rxCartoes(c)||'<p class="note">Nenhuma receita registrada.</p>'}</div>
@@ -4875,7 +4974,7 @@ function osAtrasadas(){
   return `<div class="tiles"><div class="tile"><span>Para enviar ao laboratório</span><b>${P.enviar}</b></div><div class="tile"><span>No laboratório</span><b>${P.lab}</b></div><div class="tile"><span>Voltaram: arrumar</span><b>${P.arrumar}</b></div><div class="tile"><span>Aguardando retirada</span><b>${P.retirada}</b></div><div class="tile"><span>Notas a emitir</span><b>${P.nf}</b></div></div>
   ${(()=>{const A=emAlerta();return `<div class="lbl">Previsão de entrega vencida ou vencendo (dias úteis)</div>${A.length?`<div class="lista">${A.map(a=>`<button class="osrow" type="button" data-osg="${a.r.os}" style="--ec:${a.atr>0?'#FF5A6E':'var(--amber)'}"><div><b>${a.f.sub||a.r.os}</b><small>${escH(a.r.cli.nome||'')} · ${rotAlerta(a)}</small></div><span class="r">${fmtPv(a.pv)}</span></button>`).join('')}</div>`:'<p class="note">Todas as previsões em dia.</p>'}`;})()}
   <div class="lbl">OS paradas há mais tempo do que deviam</div>
-  ${L.length?`<div class="lista">${L.map(r=>`<button class="osrow" type="button" data-osg="${r.os}" style="--ec:${ETCOR[r.etapa]}"><div><b>${r.os}</b><small>${r.cli.nome} · ${ETAPAS[r.etapa]} · ${pessoa(r.dona)[1]}</small></div><span class="r">${dias(r)} dias</span></button>`).join('')}</div>`:'<p class="note">Nenhuma OS atrasada.</p>'}`;
+  ${L.length?`<div class="lista">${L.map(r=>`<button class="osrow" type="button" data-osg="${r.os}" style="--ec:${ETCOR[r.etapa]}"><div><b>${r.os}</b><small>${esc(r.cli.nome)} · ${ETAPAS[r.etapa]} · ${pessoa(r.dona)[1]}</small></div><span class="r">${dias(r)} dias</span></button>`).join('')}</div>`:'<p class="note">Nenhuma OS atrasada.</p>'}`;
 }
 function aoVivo(){return corridaHTML(true)+aoVivoBase();}
 function aoVivoBase(){
@@ -4885,7 +4984,7 @@ function aoVivoBase(){
   const equipe=S.fila.map(id=>{const e=pessoa(id),st=situacao(id),C=clientesDe(id),vh=H.filter(r=>r.dona===id);
     return `<div class="gv" style="--sc:${ST[st][1]}"><div class="gv-hd"><div class="av" style="--c:var(--sc)">${e[1][0]}</div><div><b>${e[1]}</b><small>${ST[st][0]}${id===vez?' · é a vez dela':''}</small></div>
       <span class="gv-v">${vh.length} ${vh.length===1?'venda':'vendas'}<b>${brl(vh.reduce((t,r)=>t+r.total,0))}</b></span></div>
-      ${C.map(c=>`<div class="gv-c"><span>${c.cli||'Cliente sem nome'}</span><em class="${/finaliz|pagamento/.test(c.fase)?'fim':''}">${c.fase||'em atendimento'}</em><small>${ha(c.ini||c.t)}${c.valor?' · '+brl(c.valor):''}</small></div>`).join('')}</div>`;}).join('');
+      ${C.map(c=>`<div class="gv-c"><span>${esc(c.cli||'Cliente sem nome')}</span><em class="${/finaliz|pagamento/.test(c.fase)?'fim':''}">${c.fase||'em atendimento'}</em><small>${ha(c.ini||c.t)}${c.valor?' · '+brl(c.valor):''}</small></div>`).join('')}</div>`;}).join('');
   const L=S.log.filter(l=>l[0]>=hoje.getTime()).slice(0,60);
   return `<div class="tiles">${tile('Vendas hoje',H.length)}${tile('Faturado hoje',brl(fat))}${tile('Recebido hoje',brl(rec))}${tile('Clientes na loja agora',A.length,vez?'Na vez: '+pessoa(vez)[1]:'Ninguém disponível')}</div>
   <div class="lbl">Equipe agora</div><div class="gvs">${equipe}</div>
@@ -5097,7 +5196,7 @@ let iaSample=null;
 const iaRxServidor={json:async(_p,o)=>{const blob=o&&o.images&&o.images[0];if(!blob)throw new Error('sem foto');
   const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result));fr.onerror=no;fr.readAsDataURL(blob);});
   const tk=await NaveNuvem.token(),api=NaveNuvem.chaveApi();
-  const r=await fetch(api.url+'/functions/v1/ia-receita',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json'},body:JSON.stringify({imagem:b64,tipo:blob.type||'image/jpeg'})});
+  const r=await fetch(api.url+'/functions/v1/ia-receita',{method:'POST',headers:{Authorization:'Bearer '+tk,apikey:api.chave,'Content-Type':'application/json',...(NaveNuvem.cabecalhos?NaveNuvem.cabecalhos():{})},body:JSON.stringify({imagem:b64,tipo:blob.type||'image/jpeg'})});
   const d=await r.json().catch(()=>null);if(!r.ok||!d||d.erro)throw Object.assign(new Error((d&&(d.msg||d.erro))||('erro '+r.status)),{code:r.status===429?'rate_limited':(d&&d.erro)||'erro'});return d;}};
 const iaRx=()=>iaSample||(window.NaveNuvem&&NaveNuvem.token&&NaveNuvem.chaveApi?iaRxServidor:null);
 const PROMPT_RX=`Você lê receitas de óculos brasileiras (de oftalmologista ou optometrista) a partir de uma foto.
@@ -5261,7 +5360,7 @@ function editorFaltas(r){
     return `<div class="rxc">${c==='cil'?'<span class="sgf">−</span>':c==='add'?'<span class="sgf">+</span>':''}<input class="in" id="${id}" data-rx="${c}" inputmode="numeric" placeholder="${c==='eixo'?'0°':'0,00'}" value="${c==='eixo'&&val?String(val).replace(/°/g,'')+'°':val}"></div>`;};
   const md=(k,key,t,ph,g)=>`<div class="f"><label for="ed${k}-${key}">${t}</label><input class="in" id="ed${k}-${key}" ${g?'data-gr="1"':'data-med="1"'} inputmode="numeric" placeholder="${ph}" value="${rasc(r,`ed${k}-${key}`,r.fichas[k].md[key]||'')}"></div>`;
   return `<div class="sec edf" id="edFaltas"><header><h2>${(S.edTodas||{})[r.os]&&!faltasOS(r).length?'Editar dados':'Completar dados'}</h2>${faltasOS(r).length?`<span class="tag t-amber">falta para o laboratório</span>${(S.edTodas||{})[r.os]?'':'<button type="button" class="chip" id="edTudo">Editar tudo</button>'}`:`<button type="button" class="chip" id="edFecha">Fechar</button>`}</header>
-   ${r.fichas.map((f,k)=>{const tudo=(S.edTodas||{})[r.os];const it=tudo?['receita','medidas','medidas da armação']:faltasFicha(f);if(!it.length)return '';return `<div class="edb"><div class="edt"><b>${f.sub}</b><span>${f.cliente||''} · ${f.produto||''}</span>${k>0?`<button type="button" class="chip" data-edcopia="${k}">Copiar da ficha ${r.fichas[k-1].sub.slice(-3)}</button>`:''}</div>
+   ${r.fichas.map((f,k)=>{const tudo=(S.edTodas||{})[r.os];const it=tudo?['receita','medidas','medidas da armação']:faltasFicha(f);if(!it.length)return '';return `<div class="edb"><div class="edt"><b>${f.sub}</b><span>${esc(f.cliente||'')} · ${esc(f.produto||'')}</span>${k>0?`<button type="button" class="chip" data-edcopia="${k}">Copiar da ficha ${r.fichas[k-1].sub.slice(-3)}</button>`:''}</div>
      ${tudo||r.fichas.length>1?`<div class="f"><label for="ed${k}-nome">Nome de quem vai usar</label><input class="in" id="ed${k}-nome" autocomplete="off" value="${esc(rasc(r,`ed${k}-nome`,f.cliente||''))}"></div>`:''}
      ${it.includes('receita')?`<div class="lbl">Receita</div><div class="chips"><button class="chip ia-btn" type="button" data-iaed="${k}">✨ Ler receita com IA (foto ou arquivo)</button></div><div class="iamsg" id="iamsgEd${k}" hidden></div><div class="rx edrx"><span></span><span class="rh">Esférico</span><span class="rh">Cilíndrico</span><span class="rh">Eixo</span><span class="rh">Adição</span>
        ${['OD','OE'].map(o=>`<span class="re">${o}</span>${['esf','cil','eixo','add'].map(c=>rxIn(k,o,c,f.rx[o]&&f.rx[o][c])).join('')}`).join('')}</div>`:''}
@@ -6891,7 +6990,7 @@ atualizaPend();
   /* ---------- servidor ---------- */
   async function chama(corpo) {
     var N = window.NaveNuvem, tk = await N.token(), api = N.chaveApi();
-    var r = await fetch(api.url + '/functions/v1/nfe', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, apikey: api.chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    var r = await fetch(api.url + '/functions/v1/nfe', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + tk, apikey: api.chave, 'Content-Type': 'application/json' }, NaveNuvem.cabecalhos ? NaveNuvem.cabecalhos() : {}), body: JSON.stringify(corpo) });
     var j = await r.json().catch(function () { return { erro: 'resposta' }; }); j._http = r.status; return j;
   }
   /* fila: se algum cupom ficou sem resposta (internet/Sefaz fora), o servidor tenta de novo sem duplicar */

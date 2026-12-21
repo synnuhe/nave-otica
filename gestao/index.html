@@ -235,6 +235,24 @@
             reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [],
             filaEm: +(localStorage.getItem(K_FILA_EM) || 0), filaPronta: false, novos: [], erroFila: false, recusados: ler(K_RECUSADOS, []) };
 
+  /* Fase 2 da auditoria (21/12/2026): sessão individual dada pelo SERVIDOR depois do PIN (pin_entrar). O token vai no
+     cabeçalho x-nave-sessao; o banco decide o que cada pessoa pode fazer. Na Gestão fica só na aba (sessionStorage).
+     Enquanto o banco não tiver a migração nova, nada disso é usado (o app funciona como antes). */
+  var NA_GESTAO = /\/gestao(\/|$)/.test(location.pathname || ''), K_PIN = NA_GESTAO ? 'nave-sessao-pin-gestao' : 'nave-sessao-pin',
+      K_V2 = 'nave-servidor-v2', K_VERSOES = 'nave-nuvem-versoes';
+  var ARM_PIN = (function () { try { return NA_GESTAO ? sessionStorage : localStorage; } catch (e) { return null; } })();
+  function lerPin() { try { var v = ARM_PIN && ARM_PIN.getItem(K_PIN); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function gravarPin() { try { if (!ARM_PIN) return; if (S.pinSess) ARM_PIN.setItem(K_PIN, JSON.stringify(S.pinSess)); else ARM_PIN.removeItem(K_PIN); } catch (e) {} }
+  S.pinSess = lerPin(); S.v2 = localStorage.getItem(K_V2) === '1'; S.semCab = false;
+  S.versoes = ler(K_VERSOES, null); S.versoesProntas = !!(S.versoes && S.versoes.__prontas); if (!S.versoes) S.versoes = {};
+  S.temVersao = !!S.versoes.__temVersao;
+  function gravarVersoes() { gravar(K_VERSOES, S.versoes); }
+  function sessaoValida() { return !!(S.pinSess && S.pinSess.token && Date.parse(S.pinSess.expira_em) > Date.now()); }
+  function cabecalhos() {
+    if (!S.v2 || S.semCab) return {};
+    var h = { 'x-nave-aparelho': aparelho }; if (sessaoValida()) h['x-nave-sessao'] = S.pinSess.token; return h;
+  }
+
   /* 18/12/2026: a fila de envio e as vendas recusadas ficam no IndexedDB do aparelho (cabe muito mais que o localStorage).
      O localStorage guarda uma cópia só se couber; se nenhum dos dois conseguir gravar, o selo fica vermelho. */
   var IDB = null;
@@ -300,11 +318,12 @@
 
   /* ---------- REST ---------- */
   async function rest(metodo, caminho, corpo, extra) {
-    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' };
+    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, cb = cabecalhos();
+    for (var c in cb) h[c] = cb[c];
     for (var k in (extra || {})) h[k] = extra[k];
     var r = await fetch(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined });
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
-    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; throw e; }
+    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
     var txt = await r.text(); return txt ? JSON.parse(txt) : null;
   }
 
@@ -318,13 +337,25 @@
   function salvarEstado(chave, dados, quem) { enfileirar({ t: 'estado', k: chave, d: dados, q: quem || null, em: Date.now() }); }
   function evento(acao, os, detalhes, quem) { enfileirar({ t: 'evento', k: acao, os: os || null, d: detalhes || null, q: quem || null, em: Date.now() }); }
 
+  function versaoBase(it) {
+    if (!S.temVersao) return null;                    /* banco ainda sem controle de versão: grava como antes */
+    if (S.versoes[it.k] != null) return S.versoes[it.k];
+    return S.versoesProntas && !it.forcar ? 0 : null;  /* número que o banco nunca mostrou a este aparelho = OS nova */
+  }
   async function enviar() {
     if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
     S.enviando = true;
     try {
       while (S.fila.length) {
         var it = S.fila[0];
-        if (it.t === 'os') await rest('POST', 'registros?on_conflict=os', { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        if (it.t === 'os') {
+          /* versão da OS que este aparelho viu (0 = OS nova). O banco recusa (409) se outro aparelho mudou a OS antes: nada é sobrescrito em silêncio.
+             it.forcar = a funcionária viu o aviso de conflito e mandou gravar por cima da versão atual (o histórico guarda as duas). */
+          var corpo = { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, vb = versaoBase(it);
+          if (vb !== null) corpo.versao_base = vb;
+          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') });
+          if (resp && resp[0] && resp[0].versao != null) { S.versoes[it.k] = resp[0].versao; gravarVersoes(); }
+        }
         else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
         else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' });
         S.fila.shift(); gravarFila();
@@ -333,9 +364,10 @@
     } catch (e) {
       S.online = !(e instanceof TypeError); // TypeError = sem rede
       if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
-        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300);
-        S.recusados.push({ item: it0, erro: erro, quando: Date.now() }); gravarRecusados(); gravarFila();
-        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
+        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
+        S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
+        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
         gravarFila(); setTimeout(enviar, 1000);
       }
     } finally { S.enviando = false; avisar(); }
@@ -344,14 +376,14 @@
   /* ---------- Vendas recusadas pelo banco: a funcionária vê e pode tentar de novo ---------- */
   function reenviarRecusados() {
     var R = S.recusados; S.recusados = []; gravarRecusados();
-    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
+    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (x.conflito) it.forcar = true; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
     gravarFila(); avisar(); enviar();
   }
   function painelRecusados() {
     var v = document.getElementById('nave-recusados'); if (v) v.remove();
     var d = document.createElement('div'); d.id = 'nave-recusados';
     var lin = S.recusados.map(function (x) { var it = x.item || {}; return '<li><b>' + (it.t === 'os' ? 'OS ' + esc(it.k) : it.t === 'estado' ? 'Dados da loja (' + esc(it.k) + ')' : 'Registro ' + esc(it.k)) + '</b><small>' +
-      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + esc(String(x.erro || '').slice(0, 160)) + '</small></li>'; }).join('');
+      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + (x.conflito ? 'Outro aparelho mudou esta OS antes. A versão do outro aparelho está no app; esta aqui ficou guardada. “Tentar de novo” grava esta por cima (as duas ficam no histórico).' : esc(String(x.erro || '').slice(0, 160))) + '</small></li>'; }).join('');
     d.innerHTML = '<style>#nave-recusados{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:Inter,-apple-system,sans-serif}' +
       '#nave-recusados .cx{width:min(420px,92vw);max-height:80vh;overflow:auto;background:#141c2e;color:#eaf2ff;border:1px solid #ff5a6e;border-radius:18px;padding:20px}' +
       '#nave-recusados h2{margin:0 0 6px;font-size:18px;color:#ff8a98}#nave-recusados p{margin:0 0 12px;font-size:13px;opacity:.85}#nave-recusados ul{margin:0 0 14px;padding:0;list-style:none}' +
@@ -385,16 +417,20 @@
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
+      if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; } }
+      if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
     });
-    gravar(K_SINC, S.sinc);
+    gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
   }
   async function sincronizar() {
     if (!S.sessao) return;
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
-    try { await enviar(); var n = await puxar('registros', 'os'); await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+    if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
+    try { await enviar(); var n = await puxar('registros', 'os');
+      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();
@@ -510,6 +546,37 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 
+  /* ---------- PIN conferido no servidor (Fase 2) ---------- */
+  function marcaV2() { if (!S.v2) { S.v2 = true; try { localStorage.setItem(K_V2, '1'); } catch (e) {} } }
+  /* devolve {ok,quem,perfil} | {erro:'pin'|'bloqueado'|'repetido'|'sem_acesso'} | {indisponivel:true,motivo} (sem rede ou banco antigo: o app usa o modo antigo/offline) */
+  async function entrarPin(pin, quem) {
+    var r;
+    try { r = await rest('POST', 'rpc/pin_entrar', { p_pin: String(pin || ''), p_quem: quem || null, p_aparelho: aparelho }); }
+    catch (e) {
+      if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
+      if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) return { indisponivel: true, motivo: 'servidor_antigo' };
+      return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
+    }
+    if (r && r.ok && r.token) {
+      marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
+      await testaCabecalho(); avisar();
+      return { ok: true, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em };
+    }
+    if (r && r.erro) marcaV2();
+    return r || { erro: 'vazio' };
+  }
+  /* se a rede bloquear os cabeçalhos novos (CORS), o app não pode parecer "sem internet": desliga os cabeçalhos e registra */
+  async function testaCabecalho() {
+    try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
+    catch (e) { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+  }
+  async function sairPin() {
+    var tinha = sessaoValida();
+    if (tinha) { try { await rest('POST', 'rpc/pin_sair', {}); } catch (e) {} }
+    S.pinSess = null; gravarPin(); avisar();
+  }
+  function sessaoPin() { return sessaoValida() ? { quem: S.pinSess.quem, perfil: S.pinSess.perfil, expira_em: S.pinSess.expira_em } : null; }
+
   /* ---------- Impressora térmica da loja: fila no banco, o computador da loja imprime ---------- */
   async function imprimirTermica(dados) { return imprimirNaLoja('termica', dados); }
   async function imprimirNaLoja(impressora, dados) {
@@ -522,7 +589,8 @@
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
+    entrarPin: entrarPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();
 
 </script>
@@ -597,7 +665,7 @@
   var REAIS = { 'Mes.dc.html': 'Dados reais · histórico SS Ótica', 'Main.dc.html': 'Ao vivo · NAVE', 'Sede.dc.html': 'Dados reais' };
   window.__gesGlobais = function (tela) { var q = G.quem || GERS.pai; return { __badge: REAIS[tela] || 'Dados de exemplo (tela em construção)', __ini: q[2], __nome: q[1] }; };
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && b.textContent.trim() === 'Sair') { e.preventDefault(); sairGer(); } }, true);
-  function sairGer() { if (!confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) return; try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.replace(location.pathname); }
+  function sairGer() { if (!confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) return; saiPin(); try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.replace(location.pathname); }
 
   /* ---------- entrada: login da loja (se precisar) + PIN da gerência ---------- */
   function sha256(m){var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
@@ -621,9 +689,22 @@
     document.getElementById('gOk').onclick = async function () { try { await window.NaveNuvem.entrar(document.getElementById('gE').value.trim(), document.getElementById('gS').value); comecar(); } catch (e) { document.getElementById('gErr').textContent = 'E-mail ou senha não conferem.'; } };
   }
   var PINH = null;
+  /* Fase 2 (21/12/2026): o PIN é conferido no servidor (pin_entrar → sessão). Com o banco antigo, segue o jeito de antes (PINH). */
+  var servidorPin = function () { var N = window.NaveNuvem; return !!(N && N.modoServidor && N.modoServidor()); };
+  async function confPin(q, p) {
+    var N = window.NaveNuvem, r = N && N.entrarPin ? await N.entrarPin(p, q) : { indisponivel: true };
+    if (r.ok) return { ok: true };
+    if (!r.indisponivel) return { ok: false, msg: ({ bloqueado: 'Muitas tentativas erradas. Aguarde 15 minutos.', sem_acesso: 'Este aparelho saiu do login da loja.' })[r.erro] || 'PIN incorreto.' };
+    if (servidorPin()) return { ok: false, msg: 'Sem conexão para conferir o PIN. Tente de novo.' };
+    var h = PINH && PINH[q]; return h && sha256(h[0] + ':' + p) === h[1] ? { ok: true } : { ok: false, msg: 'PIN incorreto.' };
+  }
+  function saiPin() { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); } catch (_) {} }
   async function telaPin() {
-    try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae,' + Object.keys(EQG).join(',') + ')'); PINH = {}; (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
-    catch (e) { if (/401|login/.test(String(e && e.message))) { telaLogin(); return; } gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; }
+    PINH = {};
+    if (!servidorPin()) try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae,' + Object.keys(EQG).join(',') + ')'); (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
+    catch (e) { var m = String(e && e.message); if (/ 403 |permission denied|42501/.test(m)) { /* banco novo: o resumo dos PINs não sai mais do servidor */ }
+      else if (/401|login/.test(m)) { telaLogin(); return; } else { gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; } }
+    var temPin = function (q) { return servidorPin() || !Object.keys(PINH).length || !!PINH[q]; };
     var quem = 'pai', pin = '';
     var desenha = function (err) {
       gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rubia</button></div>' +
@@ -631,12 +712,18 @@
         '<div class="dots">' + '●'.repeat(pin.length) + '○'.repeat(4 - pin.length) + '</div><div class="err">' + (err || '') + '</div><div class="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (k) { return k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>');
       document.getElementById('gPai').onclick = function () { quem = 'pai'; pin = ''; desenha(); };
       document.getElementById('gMae').onclick = function () { quem = 'mae'; pin = ''; desenha(); };
-      [].forEach.call(document.querySelectorAll('#gesGate [data-eq]'), function (b) { b.onclick = function () { quem = b.dataset.eq; pin = ''; desenha(PINH[quem] ? '' : EQG[quem][1] + ' ainda não tem PIN.'); }; });
+      [].forEach.call(document.querySelectorAll('#gesGate [data-eq]'), function (b) { b.onclick = function () { quem = b.dataset.eq; pin = ''; desenha(temPin(quem) ? '' : EQG[quem][1] + ' ainda não tem PIN.'); }; });
       [].forEach.call(document.querySelectorAll('#gesGate [data-k]'), function (b) { b.onclick = function () { tecla(b.dataset.k); }; });
       var cxG = document.querySelector('#gesGate .cx'), sc = document.createElement('a'); sc.href = '#'; sc.textContent = 'Computador de outra pessoa? Sair da conta da loja'; sc.style.cssText = 'display:block;text-align:center;margin-top:14px;font-size:13px;color:#8A95AB;text-decoration:underline';
-      sc.onclick = function (e) { e.preventDefault(); try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
+      sc.onclick = function (e) { e.preventDefault(); saiPin(); try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (_) {} try { window.NaveNuvem.sair(); } catch (_) {} location.reload(); }; cxG.appendChild(sc);
     };
-    var tecla = function (k) { if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; if (pin.length === 4) { var h = PINH[quem]; if (h && sha256(h[0] + ':' + pin) === h[1]) { entra(quem); try { sessionStorage.setItem('ges-quem', quem); } catch (_) {} guardaChave(quem, pin); abrir(); return; } pin = ''; desenha('PIN incorreto.'); return; } desenha(); };
+    var conferindo = false;
+    var tecla = function (k) { if (conferindo) return; if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+      if (pin.length === 4) { var p = pin, q = quem; conferindo = true; desenha('Conferindo…');
+        confPin(q, p).then(function (r) { conferindo = false;
+          if (r.ok) { entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {} guardaChave(q, p); abrir(); return; }
+          pin = ''; desenha(r.msg); }); return; }
+      desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
     desenha();
   }
@@ -671,7 +758,8 @@
     if (/error_description=/.test(hs)) { try { history.replaceState(null, '', location.pathname); } catch (_) {} telaLogin('O link expirou ou já foi usado. Peça outro em "Esqueci a senha".'); return; }
     if (!window.NaveNuvem || !window.NaveNuvem.status().logado) { telaLogin(); return; }
     var q = null; try { q = sessionStorage.getItem('ges-quem'); } catch (_) {}
-    if (q && (GERS[q] || EQG[q])) { entra(q); abrir(); } else telaPin();
+    /* banco novo sem sessão válida (expirou ou outra aba): pede o PIN de novo em vez de abrir telas que o servidor vai negar */
+    if (q && (GERS[q] || EQG[q]) && !(servidorPin() && !window.NaveNuvem.sessaoPin())) { entra(q); abrir(); } else telaPin();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', comecar); else comecar();
 })();
@@ -1052,7 +1140,7 @@
       if (a === 'resumir') {
         var k = (S.quem || 'todas') + '|' + S.dia; S.resumo[k] = { carregando: true }; desenha();
         var tk = await window.NaveNuvem.token(), c = window.NaveNuvem.chaveApi();
-        var r = await fetch(c.url + '/functions/v1/ia-gestao', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, apikey: c.chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'resumo', dia: S.dia, quem: S.quem, pede: quemPede() }) });
+        var r = await fetch(c.url + '/functions/v1/ia-gestao', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + tk, apikey: c.chave, 'Content-Type': 'application/json' }, window.NaveNuvem.cabecalhos ? window.NaveNuvem.cabecalhos() : {}), body: JSON.stringify({ acao: 'resumo', dia: S.dia, quem: S.quem, pede: quemPede() }) });
         var j = await r.json().catch(function () { return {}; });
         S.resumo[k] = r.ok ? j : { erro: j.erro === 'so_gerencia' ? 'Só a gerência pode ver o resumo.' : 'Não consegui resumir agora. Tente de novo em instantes.' }; return desenha();
       }
@@ -2362,7 +2450,7 @@ window.NAVEQR = NAVEQR;
   /* ---------- servidor ---------- */
   async function chama(corpo) {
     var N = window.NaveNuvem, tk = await N.token(), api = N.chaveApi();
-    var r = await fetch(api.url + '/functions/v1/nfe', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, apikey: api.chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    var r = await fetch(api.url + '/functions/v1/nfe', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + tk, apikey: api.chave, 'Content-Type': 'application/json' }, NaveNuvem.cabecalhos ? NaveNuvem.cabecalhos() : {}), body: JSON.stringify(corpo) });
     var j = await r.json().catch(function () { return { erro: 'resposta' }; }); j._http = r.status; return j;
   }
   /* fila: se algum cupom ficou sem resposta (internet/Sefaz fora), o servidor tenta de novo sem duplicar */
@@ -2691,11 +2779,11 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       '<div class="sec">CONTA</div><a href="#" data-gsb="atu"><i>🔄</i>Atualizar</a><a href="#" data-gsb="sair" style="color:#D93A4A"><i>🚪</i>Sair</a>';
   }
   /* Sair de verdade: apaga o login da loja e o PIN deste aparelho e volta para a tela de entrada */
-  function sairTudo() { try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (e) {} try { window.NaveNuvem.sair(); } catch (e) {} location.replace(location.pathname); }
+  function sairTudo() { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); } catch (e) {} try { localStorage.removeItem('ges-chave'); sessionStorage.removeItem('ges-quem'); localStorage.removeItem('nave-nuvem-sessao'); } catch (e) {} try { window.NaveNuvem.sair(); } catch (e) {} location.replace(location.pathname); }
   window.GESsair = sairTudo;
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-gsb]'); if (!a) return; e.preventDefault(); e.stopPropagation();
     if (a.dataset.gsb === 'atu') { location.replace(location.pathname + '?v=' + Date.now() + location.hash); return; }   /* 19/12/2026: endereço novo a cada toque, para não usar página guardada */
-    if (eqMode()) { try { sessionStorage.removeItem('ges-quem'); } catch (x) {} location.replace(location.pathname); return; }
+    if (eqMode()) { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); sessionStorage.removeItem('ges-quem'); } catch (x) {} location.replace(location.pathname); return; }
     if (confirm('Sair da gestão neste aparelho? Para entrar de novo vai pedir e-mail, senha e PIN.')) sairTudo(); }, true);
   setInterval(lateral, 300); window.addEventListener('hashchange', function () { var b2 = document.getElementById('gsb'); if (b2) b2.__k = ''; });
   if (!AREAS.some(function (a) { return a[0] === 'ia'; })) {}
@@ -2704,7 +2792,10 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   var kitfx = function () { var m = /^#\/(\w+)/.exec(location.hash || ''); if (m && KITFX[m[1]]) { history.replaceState(null, '', '#/Sede'); if (window.__naveRender) try { window.__naveRender(); } catch (e) {} setTimeout(function () { abre(KITFX[m[1]]); }, 30); } };
   window.addEventListener('hashchange', kitfx); setTimeout(kitfx, 300);
   /* a gestão abre no Início (como o Painel do SS); Visualizações (cérebro, prédio, mapa) ficam no fim do menu */
-  setTimeout(function () { var h = location.hash || ''; if (!F.tela && (!h || h === '#' || h === '#/' || h === '#/Sede') && !sessionStorage.getItem('ges-vis')) abre('inicio'); }, 350);
+  /* auditoria 21/12/2026: o Início (vendas do dia, financeiro) abria 350 ms depois de carregar a página, ANTES do PIN — os dados
+     da gerência eram buscados e desenhados atrás da tela do PIN. Agora só abre depois que a pessoa entrou (e não no modo Equipe). */
+  setTimeout(function abreInicio() { if (document.getElementById('gesGate') || !sessionStorage.getItem('ges-quem')) { setTimeout(abreInicio, 400); return; }
+    var h = location.hash || ''; if (!window.GES_EQUIPE && !F.tela && (!h || h === '#' || h === '#/' || h === '#/Sede') && !sessionStorage.getItem('ges-vis')) abre('inicio'); }, 350);
   window.addEventListener('hashchange', function () { if (/^#\/Sede/.test(location.hash)) try { sessionStorage.setItem('ges-vis', '1'); } catch (e) {} });
   window.GESFX = { abre: abre, fecha: fecha, pessoa: pessoa };
   document.addEventListener('click', function (e) {
@@ -3790,7 +3881,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
      a prévia da nota (o que vai sair e o que falta corrigir) e as notas já emitidas. A emissão fica desligada até a Focus e a contadora liberarem. */
   function nfeChama(corpo) {
     return Promise.all([window.NaveNuvem.token(), window.NaveNuvem.chaveApi()]).then(function (a) {
-      return fetch(a[1].url + '/functions/v1/nfe', { method: 'POST', headers: { Authorization: 'Bearer ' + a[0], apikey: a[1].chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+      return fetch(a[1].url + '/functions/v1/nfe', { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + a[0], apikey: a[1].chave, 'Content-Type': 'application/json' }, window.NaveNuvem.cabecalhos ? window.NaveNuvem.cabecalhos() : {}), body: JSON.stringify(corpo) })
         .then(function (r) { return r.json().catch(function () { return { erro: 'resposta' }; }).then(function (j) { j._http = r.status; return j; }); });
     });
   }

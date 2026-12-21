@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#EEF2FA"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Painel · NAVE Gestão</title>
 <style>
-/* Painel da Gestão (14/12/2026): visual claro "vidro" pedido pela Rúbia — mesmo jeito do Painel de Informações do SS, mais moderno. */
+/* Painel da Gestão (14/12/2026): visual claro "vidro" pedido pela Rubia — mesmo jeito do Painel de Informações do SS, mais moderno. */
 :root{--ink:#0E1628;--ink2:#4A5670;--ink3:#8A95AB;--line:rgba(14,22,40,.08);--blue:#2563EB;--blue2:#60A5FA;--gold:#D9A21B;--green:#14965B;--red:#D93A4A;
   --glass:rgba(255,255,255,.62);--glass2:rgba(255,255,255,.8);--edge:rgba(255,255,255,.85);--sh:0 1px 1px rgba(20,30,60,.04),0 10px 30px rgba(30,50,110,.10)}
 *{box-sizing:border-box}html,body{margin:0}
@@ -95,7 +95,7 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
   var URL_SB = 'https://ypysfxtfwxjsnwfktivj.supabase.co';
   var CHAVE = 'sb_publishable_L87sv-fJFhAFZcOyHVybbw_F1L-4A11';
   var K_SESSAO = 'nave-nuvem-sessao', K_FILA = 'nave-nuvem-fila', K_SINC = 'nave-nuvem-sinc',
-      K_RESERVA = 'nave-nuvem-reserva', K_APARELHO = 'nave-nuvem-aparelho';
+      K_RESERVA = 'nave-nuvem-reserva', K_APARELHO = 'nave-nuvem-aparelho', K_FILA_EM = 'nave-nuvem-fila-em', K_RECUSADOS = 'nave-nuvem-recusados';
   var RESERVA_MIN = 1, INTERVALO = 5000;
 
   function ler(k, padrao) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
@@ -105,10 +105,66 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
   if (!aparelho) { aparelho = 'ap-' + Math.random().toString(36).slice(2, 8); gravar(K_APARELHO, aparelho); }
 
   var S = { sessao: ler(K_SESSAO, null), fila: ler(K_FILA, []), sinc: ler(K_SINC, { registros: null, estado: null }),
-            reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [] };
+            reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [],
+            filaEm: +(localStorage.getItem(K_FILA_EM) || 0), filaPronta: false, novos: [], erroFila: false, recusados: ler(K_RECUSADOS, []) };
+
+  /* Fase 2 da auditoria (21/12/2026): sessão individual dada pelo SERVIDOR depois do PIN (pin_entrar). O token vai no
+     cabeçalho x-nave-sessao; o banco decide o que cada pessoa pode fazer. Na Gestão fica só na aba (sessionStorage).
+     Enquanto o banco não tiver a migração nova, nada disso é usado (o app funciona como antes). */
+  var NA_GESTAO = /\/gestao(\/|$)/.test(location.pathname || ''), K_PIN = NA_GESTAO ? 'nave-sessao-pin-gestao' : 'nave-sessao-pin',
+      K_V2 = 'nave-servidor-v2', K_VERSOES = 'nave-nuvem-versoes';
+  var ARM_PIN = (function () { try { return NA_GESTAO ? sessionStorage : localStorage; } catch (e) { return null; } })();
+  function lerPin() { try { var v = ARM_PIN && ARM_PIN.getItem(K_PIN); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function gravarPin() { try { if (!ARM_PIN) return; if (S.pinSess) ARM_PIN.setItem(K_PIN, JSON.stringify(S.pinSess)); else ARM_PIN.removeItem(K_PIN); } catch (e) {} }
+  S.pinSess = lerPin(); S.v2 = localStorage.getItem(K_V2) === '1'; S.semCab = false;
+  S.versoes = ler(K_VERSOES, null); S.versoesProntas = !!(S.versoes && S.versoes.__prontas); if (!S.versoes) S.versoes = {};
+  S.temVersao = !!S.versoes.__temVersao;
+  function gravarVersoes() { gravar(K_VERSOES, S.versoes); }
+  function sessaoValida() { return !!(S.pinSess && S.pinSess.token && Date.parse(S.pinSess.expira_em) > Date.now()); }
+  function cabecalhos() {
+    if (!S.v2 || S.semCab) return {};
+    var h = { 'x-nave-aparelho': aparelho }; if (sessaoValida()) h['x-nave-sessao'] = S.pinSess.token; return h;
+  }
+
+  /* 18/12/2026: a fila de envio e as vendas recusadas ficam no IndexedDB do aparelho (cabe muito mais que o localStorage).
+     O localStorage guarda uma cópia só se couber; se nenhum dos dois conseguir gravar, o selo fica vermelho. */
+  var IDB = null;
+  function idbAbre() {
+    if (!IDB) IDB = new Promise(function (ok, er) {
+      try { var q = indexedDB.open('nave-nuvem', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
+        q.onsuccess = function () { ok(q.result); }; q.onerror = function () { er(q.error); }; } catch (e) { er(e); } });
+    return IDB;
+  }
+  function idbPut(k, v) { return idbAbre().then(function (db) { return new Promise(function (ok, er) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k);
+    t.oncomplete = function () { ok(); }; t.onerror = function () { er(t.error); }; t.onabort = function () { er(t.error); }; }); }); }
+  function idbGet(k) { return idbAbre().then(function (db) { return new Promise(function (ok, er) { var q = db.transaction('kv').objectStore('kv').get(k);
+    q.onsuccess = function () { ok(q.result); }; q.onerror = function () { er(q.error); }; }); }); }
+  function gravarFila() {
+    S.filaEm = Date.now(); var pacote = { em: S.filaEm, fila: S.fila.slice() }, lsOk = true;
+    try { localStorage.setItem(K_FILA, JSON.stringify(pacote.fila)); localStorage.setItem(K_FILA_EM, String(pacote.em)); }
+    catch (e) { lsOk = false; try { localStorage.removeItem(K_FILA); localStorage.removeItem(K_FILA_EM); } catch (e2) {} } /* sem cópia aqui: ao abrir, vale a do IndexedDB */
+    if (lsOk && S.erroFila) { S.erroFila = false; avisar(); }
+    idbPut('fila', pacote).then(function () { if (S.erroFila) { S.erroFila = false; avisar(); } })
+      .catch(function () { if (!lsOk) { S.erroFila = true; avisar(); } });
+  }
+  function gravarRecusados() {
+    try { localStorage.setItem(K_RECUSADOS, JSON.stringify(S.recusados)); } catch (e) { try { localStorage.removeItem(K_RECUSADOS); } catch (e2) {} }
+    idbPut('recusados', S.recusados.slice()).catch(function () {});
+  }
+  /* ao abrir: a fila mais nova (IndexedDB ou localStorage) vale; o que entrou na fila antes de terminar de ler é somado por cima */
+  idbAbre().then(function () { return Promise.all([idbGet('fila'), idbGet('recusados')]); }).then(function (r) {
+    var p = r[0], rec = r[1];
+    if (p && Array.isArray(p.fila) && (p.em > S.filaEm || localStorage.getItem(K_FILA) == null)) {
+      var novos = S.novos; S.fila = p.fila;
+      novos.forEach(function (it) { if (it.t !== 'evento') S.fila = S.fila.filter(function (x) { return !(x.t === it.t && x.k === it.k); }); S.fila.push(it); });
+    }
+    if (Array.isArray(rec)) { var vistos = {}; S.recusados.concat(rec).forEach(function (x) { var c = x && x.item ? x.item.t + '|' + x.item.k + '|' + x.item.em : JSON.stringify(x); vistos[c] = x; });
+      S.recusados = Object.keys(vistos).map(function (c) { return vistos[c]; }); }
+  }).catch(function () {}).then(function () { S.filaPronta = true; S.novos = []; gravarFila(); gravarRecusados(); avisar(); enviar(); });
 
   function avisar() { var st = status(); S.ouvintes.forEach(function (f) { try { f(st); } catch (e) {} }); }
-  function status() { return { pronto: !!S.pronto, online: S.online, pendentes: S.fila.length, ultimaSinc: S.sinc.registros, logado: !!S.sessao, aparelho: aparelho }; }
+  function status() { return { pronto: !!S.pronto, online: S.online, pendentes: S.fila.length, ultimaSinc: S.sinc.registros, logado: !!S.sessao, aparelho: aparelho,
+    recusados: S.recusados.length, erroFila: S.erroFila }; }
 
   /* ---------- Autenticação ---------- */
   async function auth(caminho, corpo) {
@@ -135,11 +191,12 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
 
   /* ---------- REST ---------- */
   async function rest(metodo, caminho, corpo, extra) {
-    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' };
+    var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, cb = cabecalhos();
+    for (var c in cb) h[c] = cb[c];
     for (var k in (extra || {})) h[k] = extra[k];
     var r = await fetch(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined });
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
-    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; throw e; }
+    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
     var txt = await r.text(); return txt ? JSON.parse(txt) : null;
   }
 
@@ -147,49 +204,106 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
   function enfileirar(item) {
     // Para OS e estado, só a última versão importa: substitui a pendente da mesma chave.
     if (item.t !== 'evento') S.fila = S.fila.filter(function (x) { return !(x.t === item.t && x.k === item.k); });
-    S.fila.push(item); gravar(K_FILA, S.fila); avisar(); enviar();
+    S.fila.push(item); if (!S.filaPronta) S.novos.push(item); gravarFila(); avisar(); enviar();
   }
   function salvarOS(os, dados, quem) { enfileirar({ t: 'os', k: os, d: dados, q: quem || null, em: Date.now() }); }
   function salvarEstado(chave, dados, quem) { enfileirar({ t: 'estado', k: chave, d: dados, q: quem || null, em: Date.now() }); }
   function evento(acao, os, detalhes, quem) { enfileirar({ t: 'evento', k: acao, os: os || null, d: detalhes || null, q: quem || null, em: Date.now() }); }
 
+  function versaoBase(it) {
+    if (!S.temVersao) return null;                    /* banco ainda sem controle de versão: grava como antes */
+    if (S.versoes[it.k] != null) return S.versoes[it.k];
+    return S.versoesProntas && !it.forcar ? 0 : null;  /* número que o banco nunca mostrou a este aparelho = OS nova */
+  }
   async function enviar() {
-    if (S.enviando || !S.sessao || !S.fila.length) return;
+    if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
     S.enviando = true;
     try {
       while (S.fila.length) {
         var it = S.fila[0];
-        if (it.t === 'os') await rest('POST', 'registros?on_conflict=os', { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        if (it.t === 'os') {
+          /* versão da OS que este aparelho viu (0 = OS nova). O banco recusa (409) se outro aparelho mudou a OS antes: nada é sobrescrito em silêncio.
+             it.forcar = a funcionária viu o aviso de conflito e mandou gravar por cima da versão atual (o histórico guarda as duas). */
+          var corpo = { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, vb = versaoBase(it);
+          if (vb !== null) corpo.versao_base = vb;
+          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') });
+          if (resp && resp[0] && resp[0].versao != null) { S.versoes[it.k] = resp[0].versao; gravarVersoes(); }
+        }
         else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
         else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' });
-        S.fila.shift(); gravar(K_FILA, S.fila);
+        S.fila.shift(); gravarFila();
       }
       S.online = true;
     } catch (e) {
       S.online = !(e instanceof TypeError); // TypeError = sem rede
-      if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { // dado recusado: guarda à parte, não trava a fila
-        var rec = ler('nave-nuvem-recusados', []); rec.push({ item: S.fila.shift(), erro: String(e.message).slice(0, 300) });
-        gravar('nave-nuvem-recusados', rec); gravar(K_FILA, S.fila);
+      if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
+        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
+        S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
+        if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
+        gravarFila(); setTimeout(enviar, 1000);
       }
     } finally { S.enviando = false; avisar(); }
   }
 
+  /* ---------- Vendas recusadas pelo banco: a funcionária vê e pode tentar de novo ---------- */
+  function reenviarRecusados() {
+    var R = S.recusados; S.recusados = []; gravarRecusados();
+    R.forEach(function (x) { if (x && x.item) { var it = x.item; if (x.conflito) it.forcar = true; if (it.t !== 'evento') S.fila = S.fila.filter(function (y) { return !(y.t === it.t && y.k === it.k); }); S.fila.push(it); } });
+    gravarFila(); avisar(); enviar();
+  }
+  function painelRecusados() {
+    var v = document.getElementById('nave-recusados'); if (v) v.remove();
+    var d = document.createElement('div'); d.id = 'nave-recusados';
+    var lin = S.recusados.map(function (x) { var it = x.item || {}; return '<li><b>' + (it.t === 'os' ? 'OS ' + esc(it.k) : it.t === 'estado' ? 'Dados da loja (' + esc(it.k) + ')' : 'Registro ' + esc(it.k)) + '</b><small>' +
+      (x.quando ? new Date(x.quando).toLocaleString('pt-BR') + ' · ' : '') + (x.conflito ? 'Outro aparelho mudou esta OS antes. A versão do outro aparelho está no app; esta aqui ficou guardada. “Tentar de novo” grava esta por cima (as duas ficam no histórico).' : esc(String(x.erro || '').slice(0, 160))) + '</small></li>'; }).join('');
+    d.innerHTML = '<style>#nave-recusados{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:Inter,-apple-system,sans-serif}' +
+      '#nave-recusados .cx{width:min(420px,92vw);max-height:80vh;overflow:auto;background:#141c2e;color:#eaf2ff;border:1px solid #ff5a6e;border-radius:18px;padding:20px}' +
+      '#nave-recusados h2{margin:0 0 6px;font-size:18px;color:#ff8a98}#nave-recusados p{margin:0 0 12px;font-size:13px;opacity:.85}#nave-recusados ul{margin:0 0 14px;padding:0;list-style:none}' +
+      '#nave-recusados li{padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}#nave-recusados li small{display:block;opacity:.7;font-size:12px;margin-top:2px;word-break:break-word}' +
+      '#nave-recusados button{width:100%;padding:13px;border:0;border-radius:12px;font-weight:700;font-size:15px;margin-top:8px}#nave-recusados .a{background:#2b8cff;color:#fff}#nave-recusados .b{background:rgba(255,255,255,.1);color:#fff}</style>' +
+      '<div class="cx"><h2>⚠ ' + S.recusados.length + (S.recusados.length === 1 ? ' registro não foi salvo' : ' registros não foram salvos') + ' no banco</h2>' +
+      '<p>Eles continuam guardados neste aparelho e a gerência já foi avisada. Toque em “Tentar de novo”; se continuar aqui, não apague o app e chame a gerência.</p><ul>' + lin + '</ul>' +
+      '<button class="a" type="button">Tentar de novo</button><button class="b" type="button">Fechar</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('.a').onclick = function () { reenviarRecusados(); d.remove(); };
+    d.querySelector('.b').onclick = function () { d.remove(); };
+  }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
   /* ---------- Receber mudanças dos outros aparelhos ---------- */
+  /* auditoria 20/12/2026: o banco carimba atualizado_em com a hora do INÍCIO da gravação (now()). Duas gravações quase ao mesmo
+     tempo podem terminar fora de ordem, e o cursor "maior que a última hora vista" pulava para sempre a que terminou depois.
+     Agora cada busca volta SOBREPOSICAO ms antes do cursor (reaplicar uma linha já vista é inofensivo: só a última versão vale).
+     Quando a página anterior veio cheia (500), não volta, para não ficar preso relendo as mesmas linhas. */
+  var SOBREPOSICAO = 15000, cheio = {}, visto = {};
   async function puxar(tabela, chaveCol) {
-    var desde = S.sinc[tabela];
-    var q = tabela + '?select=*&order=atualizado_em.asc&limit=500' + (desde ? '&atualizado_em=gt.' + encodeURIComponent(desde) : '');
+    var desde = S.sinc[tabela], filtro = '';
+    var aspas = function (v) { return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; };
+    if (desde && cheio[tabela] && cheio[tabela].k != null) /* continuação da página cheia: (hora, chave) depois da última linha lida — linhas com a mesma hora não se perdem */
+      filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
+    else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
+    var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
     var linhas = await rest('GET', q);
+    cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
     linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
+      var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
+      if (!pendente) visto[marca] = l.atualizado_em;
+      if (tabela === 'registros' && Object.prototype.hasOwnProperty.call(l, 'versao_base')) { if (!S.temVersao) { S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; } }
+      if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
     });
-    gravar(K_SINC, S.sinc);
+    gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
   }
   async function sincronizar() {
     if (!S.sessao) return;
-    try { await enviar(); var n = await puxar('registros', 'os'); await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+    if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
+    if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
+    try { await enviar(); var n = await puxar('registros', 'os');
+      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();
@@ -197,23 +311,29 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
 
   /* ---------- Números de OS únicos (com reserva para quando cair a internet) ---------- */
   async function pedirNumero(prefixo) { return await rest('POST', 'rpc/proxima_os', { p_prefixo: prefixo }); }
+  /* auditoria 20/12/2026: a reserva é relida do aparelho antes de usar ou completar, para duas abas/janelas do app no mesmo
+     aparelho não usarem o mesmo número nem apagarem a reserva uma da outra (cada aba tinha a sua cópia na memória). */
+  function relerReserva() { var r = ler(K_RESERVA, null); if (r && typeof r === 'object') { for (var p in S.reserva) if (!r[p]) r[p] = []; S.reserva = r; } return S.reserva; }
+  var completando = false;
   async function completarReservas() {
-    for (var p in S.reserva) { while (S.reserva[p].length < RESERVA_MIN) { S.reserva[p].push(await pedirNumero(p)); gravar(K_RESERVA, S.reserva); } }
+    if (completando) return; completando = true;
+    try {
+      for (var p in relerReserva()) { while (relerReserva()[p].length < RESERVA_MIN) { var n = await pedirNumero(p); relerReserva()[p].push(n); gravar(K_RESERVA, S.reserva); } }
+    } finally { completando = false; }
   }
-  function reservar(prefixos) { prefixos.forEach(function (p) { S.reserva[p] = S.reserva[p] || []; }); gravar(K_RESERVA, S.reserva); if (S.sessao) completarReservas().catch(function () {}); }
+  function reservar(prefixos) { relerReserva(); prefixos.forEach(function (p) { S.reserva[p] = S.reserva[p] || []; }); gravar(K_RESERVA, S.reserva); if (S.sessao) completarReservas().catch(function () {}); }
   // Versão imediata (sem esperar a internet): usa um número já reservado no banco; null se não houver.
   function proximaOSReservada(prefixo) {
-    var l = S.reserva[prefixo] || (S.reserva[prefixo] = []);
+    relerReserva(); var l = S.reserva[prefixo] || (S.reserva[prefixo] = []);
     var n = l.length ? l.shift() : null; gravar(K_RESERVA, S.reserva);
     if (S.sessao) completarReservas().catch(function () {});
     return n;
   }
   async function proximaOS(prefixo) {
-    S.reserva[prefixo] = S.reserva[prefixo] || [];
+    relerReserva(); S.reserva[prefixo] = S.reserva[prefixo] || [];
     var n;
-    if (S.reserva[prefixo].length) n = S.reserva[prefixo].shift();
-    else n = await pedirNumero(prefixo); // sem reserva e sem internet: lança erro (o app avisa)
-    gravar(K_RESERVA, S.reserva);
+    if (S.reserva[prefixo].length) { n = S.reserva[prefixo].shift(); gravar(K_RESERVA, S.reserva); }
+    else n = await pedirNumero(prefixo); /* sem reserva e sem internet: lança erro (o app avisa) */
     completarReservas().catch(function () {});
     return n;
   }
@@ -247,11 +367,15 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
     var s = document.createElement('div'); s.id = 'nave-nuvem-selo';
     s.style.cssText = 'position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:9999;padding:4px 10px;border-radius:999px;font:600 11px Inter,sans-serif;pointer-events:none;backdrop-filter:blur(8px)';
     document.body.appendChild(s);
+    s.onclick = function () { if (S.recusados.length) painelRecusados(); };
     S.ouvintes.push(function (st) {
-      var ok = st.online && !st.pendentes;
-      s.textContent = !st.logado ? '' : ok ? '☁ salvo' : st.online ? '☁ enviando ' + st.pendentes : '⚠ sem internet · ' + st.pendentes + ' na fila';
+      var ok = st.online && !st.pendentes, ruim = st.recusados || st.erroFila;
+      s.textContent = !st.logado ? '' : st.recusados ? '⚠ ' + st.recusados + (st.recusados === 1 ? ' não salva' : ' não salvas') + ' · toque aqui'
+        : st.erroFila ? '⚠ memória cheia: não feche o app' : ok ? '☁ salvo' : st.online ? '☁ enviando ' + st.pendentes : '⚠ sem internet · ' + st.pendentes + ' na fila';
       s.style.display = st.logado ? '' : 'none';
-      s.style.background = ok ? 'rgba(20,90,60,.55)' : st.online ? 'rgba(20,60,120,.6)' : 'rgba(120,60,0,.7)';
+      s.style.pointerEvents = st.recusados ? 'auto' : 'none'; s.style.cursor = st.recusados ? 'pointer' : '';
+      s.style.fontSize = ruim ? '13px' : '11px'; s.style.padding = ruim ? '7px 12px' : '4px 10px';
+      s.style.background = ruim ? 'rgba(200,30,50,.92)' : ok ? 'rgba(20,90,60,.55)' : st.online ? 'rgba(20,60,120,.6)' : 'rgba(120,60,0,.7)';
       s.style.color = '#fff';
     });
   }
@@ -274,6 +398,7 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
     var ocupado = function () {
       try { if (typeof VZ !== 'undefined' && VZ.modo) return true; } catch (e) {}
       try { if (typeof IA !== 'undefined' && IA.fila) return true; } catch (e) {} // IA respondendo: espera
+      try { if (window.naveOcupado && window.naveOcupado()) return true; } catch (e) {} /* no meio de venda/OS/folha: só atualiza depois */
       var a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value);
     };
     var vendo = false;
@@ -294,6 +419,37 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 
+  /* ---------- PIN conferido no servidor (Fase 2) ---------- */
+  function marcaV2() { if (!S.v2) { S.v2 = true; try { localStorage.setItem(K_V2, '1'); } catch (e) {} } }
+  /* devolve {ok,quem,perfil} | {erro:'pin'|'bloqueado'|'repetido'|'sem_acesso'} | {indisponivel:true,motivo} (sem rede ou banco antigo: o app usa o modo antigo/offline) */
+  async function entrarPin(pin, quem) {
+    var r;
+    try { r = await rest('POST', 'rpc/pin_entrar', { p_pin: String(pin || ''), p_quem: quem || null, p_aparelho: aparelho }); }
+    catch (e) {
+      if (e instanceof TypeError) return { indisponivel: true, motivo: 'sem_rede' };
+      if (e.status === 404 || (e.corpo && e.corpo.code === 'PGRST202')) return { indisponivel: true, motivo: 'servidor_antigo' };
+      return { indisponivel: true, motivo: String(e.message || e).slice(0, 120) };
+    }
+    if (r && r.ok && r.token) {
+      marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
+      await testaCabecalho(); avisar();
+      return { ok: true, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em };
+    }
+    if (r && r.erro) marcaV2();
+    return r || { erro: 'vazio' };
+  }
+  /* se a rede bloquear os cabeçalhos novos (CORS), o app não pode parecer "sem internet": desliga os cabeçalhos e registra */
+  async function testaCabecalho() {
+    try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
+    catch (e) { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+  }
+  async function sairPin() {
+    var tinha = sessaoValida();
+    if (tinha) { try { await rest('POST', 'rpc/pin_sair', {}); } catch (e) {} }
+    S.pinSess = null; gravarPin(); avisar();
+  }
+  function sessaoPin() { return sessaoValida() ? { quem: S.pinSess.quem, perfil: S.pinSess.perfil, expira_em: S.pinSess.expira_em } : null; }
+
   /* ---------- Impressora térmica da loja: fila no banco, o computador da loja imprime ---------- */
   async function imprimirTermica(dados) { return imprimirNaLoja('termica', dados); }
   async function imprimirNaLoja(impressora, dados) {
@@ -306,7 +462,8 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S };
+    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
+    entrarPin: entrarPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();
 </script>
 <script>
@@ -320,7 +477,7 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
       var v=[a,bb,c,d,e,f,g,h];H=H.map(function(x,i){return (x+v[i])|0;});}
     return H.map(function(x){return (x>>>0).toString(16).padStart(8,'0');}).join('');}
 var EQ=[['juliana','Juliana','#2563EB'],['glaucia','Gláucia','#DB2777'],['sandi','Sandy','#D97706'],['nicole','Nycole','#7C3AED'],['gabriele','Gabriele','#059669']];
-var GERS={pai:['pai','Synnuhê','SY'],mae:['mae','Rúbia','RU']};
+var GERS={pai:['pai','Synnuhê','SY'],mae:['mae','Rubia','RU']};
 var api=function(m,c,b){return window.NaveNuvem.api(m,c,b);};
 var $=function(i){return document.getElementById(i);};
 var hoje=new Date(),P={ano:hoje.getFullYear(),mes:hoje.getMonth()+1,d:null,metas:{},cmp:{ant:true,aa:false}};
@@ -347,7 +504,7 @@ function desenha(){var D=P.d;if(!D){return;}
   var pct=function(a,b){if(!b)return '';var p=(a/b-1)*100;return '<em class="'+(p>=0?'up':'dn')+'">'+(p>=0?'▲ ':'▼ ')+Math.abs(p).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%</em>';};
   var mA=MES[(P.mes+10)%12],aaN=MES[P.mes-1].slice(0,3)+'/'+(P.ano-1);
   var h='<div class="grid">';
-  // ===== Vendas acumuladas, igual ao Painel de Informações do SS (pedido da Rúbia), com cores novas =====
+  // ===== Vendas acumuladas, igual ao Painel de Informações do SS (pedido da Rubia), com cores novas =====
   var md=P.modo||'ant',fmtD=function(d,m,a){return String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0')+(a?'/'+String(a).slice(2):'');};
   var refL=md==='aa'?aa:ant,refTot=refL[refL.length-1]||0,refAte=refL[Math.min(ate,refL.length)-1]||0;
   var refM=md==='aa'?[P.mes,P.ano-1]:[P.mes===1?12:P.mes-1,P.mes===1?P.ano-1:P.ano];
@@ -374,7 +531,7 @@ function desenha(){var D=P.d;if(!D){return;}
   var eqF=F.filter(function(x){return x.e;}),out=F.filter(function(x){return !x.e;});
   h+='<section class="card w4"><h2>Ranking do mês</h2><p class="sub">Vendas de cada atendente e quanto falta para a meta.</p><div class="rk">'+eqF.map(function(x,i){var mt=metaDe(x.e[0]),p=Math.min(100,x.v/mt*100);
     return '<div class="rr"><div class="av" style="background:'+x.e[2]+'">'+(i===0?'🏆':x.e[1].slice(0,2).toUpperCase())+'</div><div><div class="nm">'+x.e[1]+'<small>'+x.n+' vendas</small></div><div class="bar"><i style="width:'+p+'%;background:'+x.e[2]+'"></i></div></div><div class="vl">'+Rk(x.v)+'<small>'+(x.v>=mt?'meta batida ✓':'faltam '+Rk(mt-x.v))+'</small></div></div>';}).join('')+
-    '</div>'+(out.length?'<p class="ok">Gerência: '+out.map(function(x){var n=norm(x.nome);return esc(n==='rubia'?'Rúbia':n==='synnuhe'?'Synnuhê':x.nome)+' '+Rk(x.v);}).join(' · ')+'</p>':'')+'<p class="ok">Meta: '+Rk(metaDe('__'))+' por atendente.</p></section>';
+    '</div>'+(out.length?'<p class="ok">Gerência: '+out.map(function(x){var n=norm(x.nome);return esc(n==='rubia'?'Rubia':n==='synnuhe'?'Synnuhê':x.nome)+' '+Rk(x.v);}).join(' · ')+'</p>':'')+'<p class="ok">Meta: '+Rk(metaDe('__'))+' por atendente.</p></section>';
   // pagamentos
   var PG=(D.pag||[]),tp=PG.reduce(function(s,x){return s+ +x[1];},0),cor=['#2563EB','#0EA5E9','#8B5CF6','#14B8A6','#D9A21B','#94A3B8','#F43F5E'];
   h+='<section class="card w4"><h2>Formas de pagamento</h2><p class="sub">Recebido no mês: '+R(tp)+'</p><div class="pg">'+PG.map(function(x,i){var p=tp?x[1]/tp*100:0;return '<div><span>'+esc(String(x[0]).replace(/Cartao/,'Cartão').replace(/Credito/,'crédito').replace(/Debito/,'débito').replace(/Deposito/,'Depósito'))+'</span><b>'+R(x[1])+' <small style="color:var(--ink3)">'+p.toFixed(0)+'%</small></b><div class="bar"><i style="width:'+p+'%;background:'+cor[i%cor.length]+'"></i></div></div>';}).join('')+'</div></section>';
@@ -419,17 +576,24 @@ function gate(html){var g=$('gate');if(!g){g=document.createElement('div');g.id=
 function telaLogin(msg){gate('<p>Entre com o login da loja (o mesmo do app). Só na primeira vez neste aparelho.</p><input id="gE" type="email" placeholder="E-mail" autocomplete="username"><input id="gS" type="password" placeholder="Senha" autocomplete="current-password"><div class="err" id="gErr">'+(msg||'')+'</div><button class="on" id="gOk" style="width:100%">Entrar</button>');
   $('gOk').onclick=async function(){try{await window.NaveNuvem.entrar($('gE').value.trim(),$('gS').value);comecar();}catch(e){$('gErr').textContent='E-mail ou senha não conferem.';}};}
 var PINH=null;
-async function telaPin(){try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');PINH={};(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}
-  catch(e){if(/401|login/.test(String(e&&e.message))){telaLogin();return;}gate('<p>Sem conexão com o banco. Confira a internet e recarregue.</p>');return;}
+/* Fase 2 (21/12/2026): PIN conferido no servidor (sessão); com o banco antigo, como antes */
+var servidorPin=function(){var N=window.NaveNuvem;return !!(N&&N.modoServidor&&N.modoServidor());};
+async function confPin(q,p){var N=window.NaveNuvem,r=N&&N.entrarPin?await N.entrarPin(p,q):{indisponivel:true};if(r.ok)return {ok:true};
+  if(!r.indisponivel)return {ok:false,msg:r.erro==='bloqueado'?'Muitas tentativas erradas. Aguarde 15 minutos.':'PIN incorreto.'};
+  if(servidorPin())return {ok:false,msg:'Sem conexão para conferir o PIN. Tente de novo.'};
+  var h=PINH&&PINH[q];return h&&sha256(h[0]+':'+p)===h[1]?{ok:true}:{ok:false,msg:'PIN incorreto.'};}
+async function telaPin(){PINH={};if(!servidorPin())try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}
+  catch(e){var m=String(e&&e.message);if(/ 403 |permission denied|42501/.test(m)){}else if(/401|login/.test(m)){telaLogin();return;}else{gate('<p>Sem conexão com o banco. Confira a internet e recarregue.</p>');return;}}
   var quem='pai',pin='';
-  var des=function(err){gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="'+(quem==='pai'?'on':'')+'">Synnuhê</button><button id="gMae" class="'+(quem==='mae'?'on':'')+'">Rúbia</button></div><div class="dots">'+'●'.repeat(pin.length)+'○'.repeat(4-pin.length)+'</div><div class="err">'+(err||'')+'</div><div class="kp">'+[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(function(k){return k===''?'<span></span>':'<button data-k="'+k+'">'+k+'</button>';}).join('')+'</div>');
+  var des=function(err){gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="'+(quem==='pai'?'on':'')+'">Synnuhê</button><button id="gMae" class="'+(quem==='mae'?'on':'')+'">Rubia</button></div><div class="dots">'+'●'.repeat(pin.length)+'○'.repeat(4-pin.length)+'</div><div class="err">'+(err||'')+'</div><div class="kp">'+[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(function(k){return k===''?'<span></span>':'<button data-k="'+k+'">'+k+'</button>';}).join('')+'</div>');
     $('gPai').onclick=function(){quem='pai';pin='';des();};$('gMae').onclick=function(){quem='mae';pin='';des();};
     document.querySelectorAll('#gate [data-k]').forEach(function(b){b.onclick=function(){tec(b.dataset.k);};});};
-  var tec=function(k){if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;if(pin.length===4){var h=PINH[quem];if(h&&sha256(h[0]+':'+pin)===h[1]){try{sessionStorage.setItem('ges-quem',quem);}catch(_){}abrir(quem);return;}pin='';des('PIN incorreto.');return;}des();};
+  var conf=false;var tec=function(k){if(conf)return;if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;if(pin.length===4){var p=pin,q=quem;conf=true;des('Conferindo…');
+    confPin(q,p).then(function(r){conf=false;if(r.ok){try{sessionStorage.setItem('ges-quem',q);}catch(_){}abrir(q);return;}pin='';des(r.msg);});return;}des();};
   des();}
 function abrir(q){var g=$('gate');if(g)g.remove();var p=GERS[q]||GERS.pai;$('quemIni').textContent=p[2];$('quemNome').textContent=p[1];$('app').hidden=false;carrega();
   setInterval(function(){if(document.visibilityState!=='hidden'&&ehAtual())carrega();},5*60e3);}
-function comecar(){if(!window.NaveNuvem||!window.NaveNuvem.status().logado){telaLogin();return;}var q=null;try{q=sessionStorage.getItem('ges-quem');}catch(_){}if(q&&GERS[q])abrir(q);else telaPin();}
+function comecar(){if(!window.NaveNuvem||!window.NaveNuvem.status().logado){telaLogin();return;}var q=null;try{q=sessionStorage.getItem('ges-quem');}catch(_){}if(q&&GERS[q]&&!(servidorPin()&&!window.NaveNuvem.sessaoPin()))abrir(q);else telaPin();}
 window.__painel={P:P,desenha:desenha,abrir:abrir};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',comecar);else comecar();
 })();
