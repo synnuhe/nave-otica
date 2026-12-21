@@ -302,6 +302,15 @@ drop policy if exists gravar on public.ia_lembretes;
 create policy gravar on public.ia_lembretes for insert to authenticated with check ((select public.tem_acesso())
   and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
 
+-- fase 3: a "memória" da IA de cada funcionária só é mudada por ela mesma (com sessão) ou pela gerência
+drop policy if exists mudar on public.ia_perfil;
+create policy mudar on public.ia_perfil for update to authenticated using ((select public.tem_acesso())
+  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())))
+  with check ((select public.tem_acesso()) and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+drop policy if exists gravar on public.ia_perfil;
+create policy gravar on public.ia_perfil for insert to authenticated with check ((select public.tem_acesso())
+  and ((select public.sessao_quem()) is null or quem = (select public.sessao_quem()) or (select public.eh_gerencia())));
+
 -- ---------------------------------------------------------------- 7. SEG-04: escala (revisada)
 drop policy if exists escala_folga_acesso on public.escala_folga;
 drop policy if exists escala_folga_ler on public.escala_folga;

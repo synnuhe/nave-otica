@@ -99,6 +99,9 @@ def main():
                      ('ia_lembretes', "insert into public.ia_lembretes(quem,texto,quando) values ('glaucia','forjado (teste)',now())"),
                      ('escala_trocas', "insert into public.escala_trocas(tipo,quem,com,data_de) values ('folga','glaucia','juliana','2026-12-31')")):
         r, e = api(sql, cab=S(tj, 'ap-j')); ok(e is not None, '%s: com sessão, a Juliana não grava em nome da Gláucia' % tab)
+    adm("insert into public.ia_perfil(quem, memoria) values ('glaucia', '[\"gosta de lentes premium\"]') on conflict (quem) do nothing")
+    r, e = api("update public.ia_perfil set memoria='[\"forjado\"]' where quem='glaucia' returning 1", cab=S(tj, 'ap-j')); ok(r == [] or e is not None, 'ia_perfil: com sessão, a Juliana não muda a memória da IA da Gláucia')
+    r, e = api("insert into public.ia_perfil(quem, memoria) values ('juliana', '[]') on conflict (quem) do update set memoria=excluded.memoria returning 1", cab=S(tj, 'ap-j')); ok(e is None, 'ia_perfil: a Juliana grava a própria memória')
     api("insert into public.eventos(acao,quem) values ('teste_ident','glaucia')", cab=S(tj, 'ap-j'))
     v = adm("select quem, quem_verificado, quem_sessao from public.eventos where acao='teste_ident'")
     ok(v == [('glaucia', False, 'juliana')], 'evento com nome de outra pessoa fica marcado: não verificado, sessão real = juliana (%s)' % v)
