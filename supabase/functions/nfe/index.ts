@@ -27,11 +27,15 @@ Deno.serve(async (req) => {
   const sb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") || "", ...Object.fromEntries(["x-nave-sessao", "x-nave-aparelho"].map((k) => [k, req.headers.get(k) || ""]).filter((x) => x[1])) } } });
   const { data: ok, error: e1 } = await sb.rpc("tem_acesso");
   if (e1 || ok !== true) return json({ erro: "sem_acesso" }, 401);
-  const adm = createClient(url, srv);
+  /* fase 3 (21/12/2026): os eventos gravados por esta função levam a sessão da pessoa, para a auditoria saber quem foi validado */
+  const adm = createClient(url, srv, { global: { headers: Object.fromEntries(["x-nave-sessao", "x-nave-aparelho"].map((k) => [k, req.headers.get(k) || ""]).filter((x) => x[1])) } });
 
   let b: any;
   try { b = await req.json(); } catch { return json({ erro: "corpo" }, 400); }
-  const acao = String(b.acao || ""), quem = String(b.quem || "").slice(0, 40);
+  const acao = String(b.acao || "");
+  /* fase 3: quem emite/cancela vem da sessão do servidor quando existe; o nome mandado pelo aparelho fica só como reserva (banco antigo / sem sessão) */
+  const { data: quemSessao, error: eq } = await sb.rpc("sessao_quem");
+  const quem = String((!eq && quemSessao) || b.quem || "").slice(0, 40);
 
   const { data: cfgRow } = await adm.from("nave_config").select("valor").eq("chave", "fiscal").maybeSingle();
   const cfg: any = cfgRow?.valor || {};
