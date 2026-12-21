@@ -31,7 +31,7 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ---
 
-## A. ANTES DA CONSOLIDAÇÃO (homologação em andamento)
+## A. CONSOLIDAÇÃO (concluída em 21/12/2026 — ver Histórico)
 
 ### BD-001 · Banco · P1 · ANTES-CONSOLIDAÇÃO · Concluído e validado · 21/12/2026
 - **O quê:** homologar a migração de segurança (sessões por PIN no servidor) numa branch temporária do Supabase: aplicar, desfazer, reaplicar.
@@ -69,7 +69,7 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ---
 
-### VEN-001 · Vendas · P1 · ANTES-CONSOLIDAÇÃO · Corrigido na branch, aguardando consolidação · 21/12/2026
+### VEN-001 · Vendas · P1 · ANTES-CONSOLIDAÇÃO · Concluído e implantado · 21/12/2026
 - **Defeito comprovado [L] (teste T11 falha sem a correção):** um aparelho que **já tinha OS guardadas** antes da migração relê o banco para aprender as versões.
   Durante essa releitura (segundos), editar uma OS antiga cuja versão ele ainda não conhece mandava a gravação **sem conferir versão**: se outro aparelho tivesse
   mudado a mesma OS nesse meio-tempo (ex.: lançado o saldo), a edição velha **substituía a OS inteira em silêncio** (pagamentos, medidas, produtos, cliente).
@@ -102,11 +102,11 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ## B. DURANTE A IMPLANTAÇÃO
 
-### SEG-001 · Segurança · P1 · IMPLANTAÇÃO · Aguardando autorização · 21/12/2026
+### SEG-001 · Segurança · P1 · PÓS-CONSOLIDAÇÃO (próximo passo) · Pendente · 21/12/2026
 - **O quê:** trocar **todos** os PINs logo depois da migração (gerência primeiro). Os PINs atuais devem ser considerados expostos (detalhe: privado).
 - **Impacto:** sem isso, a migração não fecha o problema. **Quem faz:** cada pessoa, pelo app; Synnuhê coordena.
 
-### SEG-002 · Segurança · P1 · IMPLANTAÇÃO · Aguardando autorização · 21/12/2026
+### SEG-002 · Segurança · P1 · PÓS-CONSOLIDAÇÃO (próximo passo) · Pendente · 21/12/2026
 - **O quê:** trocar a senha da conta compartilhada da loja e ligar a proteção contra senhas vazadas (painel do Supabase › Authentication).
 - **Quem faz:** Synnuhê (o Claude não digita senha).
 
@@ -117,7 +117,7 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 - **Ainda falta:** anotar a data do último backup automático do Supabase (painel › Database › Backups). Se a consolidação passar do dia, gerar e validar nova cópia no mesmo dia.
 - **Senha do banco principal:** redefinida pelo Synnuhê em 21/12/2026 (nenhuma parte do NAVE usa essa senha; conferido só com leitura). Guardada só com ele.
 
-### BD-011 · Banco · P1 · IMPLANTAÇÃO · Pendente · 21/12/2026
+### BD-011 · Banco · P1 · IMPLANTAÇÃO · Concluído · 21/12/2026
 - **O quê:** ordem de implantação validada (BD-004) e conferência objetiva das versões nos aparelhos antes da migração (o app antigo deixa de entrar com PIN depois dela).
 - **Método (21/12/2026):** cada abertura do app novo grava o evento `app_versao` com o identificador do build e o aparelho (funciona com o banco atual e com o novo;
   testado [L] T13 e [HA]). Antes da migração: consulta só de leitura nos eventos → todos os aparelhos em uso aparecem com o build publicado. Sinal complementar:
@@ -342,6 +342,21 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 - **BD-023** Não reescrever o histórico de migrações do banco principal.
 
 ## H. HISTÓRICO (concluídas, com evidência)
+- **CONSOLIDAÇÃO DA AUDITORIA (21/12/2026, 17h42–18h00, autorizada pelo Synnuhê):**
+  - Pré-condições: cópia própria COMPLETA e VALIDADA (17h13); último backup automático do Supabase 21/12 03:33 UTC; produção conferida sem mudanças.
+  - Ponto de recuperação: branch `recuperacao/pre-consolidacao-2026-12-21` = d8e91e3 (o proxy da sessão não permitiu publicar a tag; a tag ficou só local).
+  - Funções: cópia das 6 publicadas guardada fora do repositório (iguais à d8e91e3); publicadas nfe v8, ia-chat v18, ia-voz v5, ia-gestao v4, ia-receita v3,
+    com código idêntico ao homologado; CORS 200 nas cinco. `litzcam-upload` não foi mexida.
+  - `main` = 6a10cb3 (avanço direto, sem reescrever histórico); GitHub Pages publicado; versão no ar `2026-12-21 16:10`; app, Gestão e Painel abrindo.
+  - Aparelho em uso confirmou o build novo (`app_versao`) antes da migração (BD-011).
+  - Migração de segurança aplicada no principal: estrutura idêntica à homologada (1.113 itens; só `pg_net` difere, existe só na branch);
+    87 → 90 tabelas (3 novas: sessões, perfis, tentativas), 341.631 → 341.639 linhas (7 perfis + 1 registro de migração), nenhuma tabela/linha perdida;
+    `pessoas_pin` sem sal/hash para os aparelhos; 18 portas da gerência; nenhuma função escondida aberta; conferência de versão das OS ligada;
+    fiscal desligado (série 3); 79 migrações.
+  - Pós-implantação: PIN de funcionária no app → sessão no servidor e autoria verificada (17h59); PIN da gerência na Gestão → sessão de gerência (18h00);
+    0 PIN errado, 0 venda recusada.
+- **VEN-001** (21/12/2026) Implantado com a consolidação (testes T11/T12/T14/T15; navegador 17/17; transição 10/10 [HA]).
+- **BD-011** (21/12/2026) Versão conferida pelo evento `app_versao` antes da migração.
 - **VEN-001** corrigido na branch (21/12/2026, testes T11/T12/T14 + navegador 17/17 [HA]) — vai para o Histórico só depois da consolidação na `main`.
 - **BD-002** (21/12/2026) Desfazer da migração restaura exatamente funções e permissões — ver seção A.
 - **BD-001 / BD-003 / BD-004** (21/12/2026) Homologação na branch `homolog-auditoria`: ciclo da migração, testes pela API (24/24) e no navegador (17/17),
