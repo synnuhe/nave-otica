@@ -1778,22 +1778,37 @@ const PIN_MSG={pin:'PIN incorreto. Tente de novo.',bloqueado:'Muitas tentativas 
 const hex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('');
 async function pinDeriva(quem,pin,sal){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveBits']);
   return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(sal+':'+quem),iterations:100000},k,256)));}
-async function pinGuardaOff(quem,pin){try{if(ehGer(quem))delete PINOFF[quem];else{const sal=hex(crypto.getRandomValues(new Uint8Array(12)));PINOFF[quem]=[sal,await pinDeriva(quem,pin,sal)];}
+/* fase 3 (21/12/2026): o verificador sem internet guarda só 8 bits (2 caracteres hex) do PBKDF2. Quem copiar o aparelho e testar os
+   10.000 PINs fica com ~40 candidatos, que só se confirmam no servidor (limite de 5 erros/15 min e 20/dia por pessoa).
+   Em troca, sem internet cerca de 1 PIN errado em 256 por pessoa guardada é aceito — só para operações comuns; nada da gerência
+   funciona sem o servidor. (Com 4 bits, num aparelho com 6 pessoas, 1 PIN qualquer em 3 entrava como alguém: medido no teste.)
+   E 5 erros seguidos sem internet travam a entrada sem internet por 15 min neste aparelho. */
+const PINOFF_BITS=2;
+for(const q in PINOFF){if(PINOFF[q]&&PINOFF[q][1]&&PINOFF[q][1].length>PINOFF_BITS)PINOFF[q][1]=PINOFF[q][1].slice(0,PINOFF_BITS);}try{localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF));}catch(_){}
+async function pinGuardaOff(quem,pin){try{if(ehGer(quem))delete PINOFF[quem];else{const sal=hex(crypto.getRandomValues(new Uint8Array(12)));PINOFF[quem]=[sal,(await pinDeriva(quem,pin,sal)).slice(0,PINOFF_BITS)];}
   localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF));}catch(_){}}
-async function pinOff(quem,pin){const h=PINOFF[quem];if(!h||ehGer(quem))return false;try{return (await pinDeriva(quem,pin,h[0]))===h[1];}catch(_){return false;}}
+function pinOffTravado(){try{const t=JSON.parse(localStorage.getItem('nave-pin-off-erros')||'{}');return t.n>=5&&Date.now()-t.em<9e5;}catch(_){return false;}}
+function pinOffErro(ok){try{const t=JSON.parse(localStorage.getItem('nave-pin-off-erros')||'{}');localStorage.setItem('nave-pin-off-erros',JSON.stringify(ok?{n:0,em:0}:{n:(Date.now()-(t.em||0)<9e5?(t.n||0):0)+1,em:Date.now()}));}catch(_){}}
+async function pinOff(quem,pin){const h=PINOFF[quem];if(!h||ehGer(quem)||pinOffTravado())return false;try{return (await pinDeriva(quem,pin,h[0])).slice(0,h[1].length)===h[1];}catch(_){return false;}}
 function pinSaiServidor(){PINH={};try{localStorage.removeItem('nave_pinh');}catch(_){}} /* modo servidor: os resumos antigos de TODOS os PINs saem deste aparelho */
 async function pinConfere(e,pin,sessao){ /* PIN de uma pessoa já escolhida → {ok,msg}. sessao=true: a pessoa passa a usar o aparelho (sessão dela);
    senão só confere (confirmação de uma colega: a sessão de quem está no aparelho continua — revisão de 21/12/2026) */
   if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=sessao||!NaveNuvem.conferirPin?await NaveNuvem.entrarPin(pin,e[0]):await NaveNuvem.conferirPin(pin,e[0]);
     if(r.ok){pinSaiServidor();await pinGuardaOff(e[0],pin);return {ok:true};}
     if(!r.indisponivel)return {ok:false,msg:PIN_MSG[r.erro]||PIN_MSG.pin};}
-  if(servidorPin())return (await pinOff(e[0],pin))?{ok:true,off:true}:{ok:false,msg:ehGer(e[0])?'Sem internet: o PIN da gerência só é conferido on-line.':'PIN incorreto (ou sem internet e ainda não entrou on-line neste aparelho).'};
+  if(servidorPin()){if(ehGer(e[0]))return {ok:false,msg:'Sem internet: o PIN da gerência só é conferido on-line.'};
+    if(pinOffTravado())return {ok:false,msg:'Muitos erros sem internet: aguarde 15 minutos ou conecte o aparelho.'};
+    const o=!!PINOFF[e[0]]&&await pinOff(e[0],pin);pinOffErro(o);
+    return o?{ok:true,off:true}:{ok:false,msg:'PIN incorreto (ou sem internet e ainda não entrou on-line neste aparelho).'};}
   return {ok:pinOk(e,pin),msg:PIN_MSG.pin};}
 async function pinQuem(pin){ /* "Entrar com PIN": descobre quem é → {e} ou {msg} */
   if(window.NaveNuvem&&NaveNuvem.entrarPin&&navigator.onLine!==false){const r=await NaveNuvem.entrarPin(pin,null);
     if(r.ok){const e=TODOS().find(x=>x[0]===r.quem);if(e){pinSaiServidor();await pinGuardaOff(e[0],pin);return {e};}return {msg:'Este PIN é de alguém que não está na equipe deste app.'};}
     if(!r.indisponivel)return {msg:PIN_MSG[r.erro]||'PIN não encontrado. Tente de novo.'};}
-  if(servidorPin()){for(const q in PINOFF)if(await pinOff(q,pin)){const e=TODOS().find(x=>x[0]===q);if(e)return {e,off:true};}
+  if(servidorPin()){if(pinOffTravado())return {msg:'Muitos erros sem internet: aguarde 15 minutos ou conecte o aparelho.'};
+    const ach=[];for(const q in PINOFF)if(await pinOff(q,pin)){const e=TODOS().find(x=>x[0]===q);if(e)ach.push(e);}
+    pinOffErro(ach.length===1);if(ach.length===1)return {e:ach[0],off:true};
+    if(ach.length>1)return {msg:'Sem internet não deu para saber quem é por este PIN. Toque no seu nome na fila e digite o PIN.'};
     return {msg:'Sem internet: só entra quem já entrou on-line neste aparelho. A gerência precisa de internet.'};}
   let ach=TODOS().filter(e=>pinOk(e,pin));if(ach.length!==1&&navigator.onLine){await carregaPins();ach=TODOS().filter(e=>pinOk(e,pin));} /* PIN trocado em outro aparelho */
   return ach.length===1?{e:ach[0]}:{msg:semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':ach.length>1?'Este PIN está repetido. Fale com a gerência.':'PIN não encontrado. Tente de novo.'};}
@@ -2009,6 +2024,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){TRAVA.ocul
   const fora=Date.now()-TRAVA.oculto,camera=TRAVA.arq&&TRAVA.oculto-TRAVA.arq<120000&&fora<300000;
   if(S.sess&&TRAVA.oculto&&fora>15000&&!camera){TRAVA.oculto=0;sairSess();return;}
   TRAVA.oculto=0;if(S.sess){tarefasAtualiza();escalaAtualiza();}});
+/* fase 3 (21/12/2026): no modo servidor, a gerência sai sozinha depois de 15 min sem tocar no aparelho (o aparelho da loja é compartilhado
+   e a sessão da gerência abre as telas administrativas). Funcionárias seguem como antes. */
+let GER_TOQUE=Date.now();['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{GER_TOQUE=Date.now();},true));
+setInterval(()=>{try{if(S.sess&&ehGer(S.sess[0])&&servidorPin()&&Date.now()-GER_TOQUE>9e5&&!(window.naveOcupado&&window.naveOcupado())){sairSess();abreEntrada();}}catch(_){}},30000);
 function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
   const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
   if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda guardada. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas guardadas. Qual quer continuar?',[
