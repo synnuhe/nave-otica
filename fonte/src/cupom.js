@@ -155,7 +155,8 @@
       (O.total != null ? '<div class="tot"><span>Valor do cupom</span><b>R$ ' + brl(O.total) + '</b></div>' : '') +
       (msgErro ? '<div class="er">' + msgErro + '</div>' : '') +
       '<label for="cfCpf">CPF na nota?</label><input type="text" id="cfCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="' + esc(fmtCpf(O.cpf || '')) + '">' +
-      '<label class="ck"><input type="checkbox" id="cfSem"' + (O.cpf ? '' : ' checked') + '> Cliente não quer CPF na nota</label>' +
+      '<label class="ck"><input type="checkbox" id="cfSem"' + (O.semCpf ? ' checked' : '') + '> Cliente não quer CPF na nota</label>' +
+      '<p class="sub">Pergunte antes: depois de emitido, não dá para colocar o CPF neste cupom.</p>' +
       (temPix ? '<label class="ck"><input type="checkbox" id="cfPix"> O PIX foi pela chave (CNPJ), venda online</label>' : '') +
       (prev && prev.avisos && prev.avisos.length ? '<div class="av"><b>Olhar:</b><ul>' + prev.avisos.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
       '<button class="bt p" data-cf="emitir">Emitir cupom</button>' + bFechar);
@@ -169,7 +170,7 @@
     if (!sem && !cp) { return form(O.prev, 'Digite o CPF ou marque “Cliente não quer CPF na nota”.'); }
     if (sem && +O.total >= 10000) { return form(O.prev, 'Venda de R$ 10 mil ou mais: o CPF do cliente é obrigatório no cupom.'); }
     if (!sem && !cpfValido(cp)) { return form(O.prev, 'Esse CPF não é válido. Confira os números.'); }
-    O.cpf = sem ? '' : cp;
+    O.cpf = sem ? '' : cp; O.semCpf = !!sem;
     carregando('Conferindo se a venda já está salva…');
     if (O.antes) { try { var okS = await O.antes(); if (okS === false) return form(O.prev, 'Esta venda ainda não foi salva na nuvem (sem internet?). Confira a internet e tente de novo.'); } catch (e) {} }
     carregando('Enviando para a Sefaz… (até 30 segundos)');

@@ -212,6 +212,24 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ---
 
+### VEN-020 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação das telas · 22/12/2026
+Acessórios por código (toque, busca, `25x138`), quantidade e preço por peça, itens com código na nota e no comprovante; cliente sem identificação; tela final com o cupom em primeiro; sem cartão de retirada quando levou na hora. O botão antigo "Nota fiscal pendente › Emitir" só marcava como emitida: agora abre o cupom de verdade. Teste: `testes/acessorios.py`. Ao implantar, aplicar antes `supabase/propostas/PROPOSTA_20261222_ss_acessorios.sql`.
+
+### VEN-021 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
+Venda aberta e abandonada sem preencher nada: não fica em aberto, o número volta para a próxima venda do aparelho e a vez na fila é devolvida. O número (e as sub-OS) continua nascendo no começo da venda. Venda zerada não diz mais "quitada". Atacado abre com as bolinhas e o preço. PIN pelo teclado do computador.
+
+### GES-010 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente (aguarda vídeos do SS Ótica e decisão) · 22/12/2026
+Cadastro de produtos, que hoje só existe no SS Ótica. Proposta: permissão "pode cadastrar produto" por pessoa, com o PIN dela, sem dar acesso à gerência; cada cadastro e mudança de preço registrados com nome e hora.
+
+### SS-002 · Integrações · P2 · Concluído em 22/12/2026
+Catálogo atualizado com a exportação do SS: 99 produtos novos e 10 com preço/custo alterado; 14.241 conferidos por impressão digital (código e preço). Estoque dos produtos antigos não foi mexido (98 dos 148 acessórios estão negativos).
+
+### FIS-072 · Fiscal · P1 · [C] · Pendente · 22/12/2026
+Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2005, cl. 3ª, § 9º; exceção: complementar). "Transformar cupom em nota" (CFOP 5.929) não deve ser implementado. CPF ou CNPJ e o modelo da nota se decidem antes de emitir. Confirmar com a contadora: CNPJ na NFC-e e caminho quando o cliente pede depois.
+
+### FIS-073 · Fiscal · P1 · [C] · Pendente · 22/12/2026
+NCM 9003.90.90 (partes de armação) em 128 acessórios do catálogo, inclusive sacola, estojo, flanela e limpa-lentes. Há serviços no mesmo grupo (Montagem, Conserto Mola), que podem não caber em NFC-e. Nada alterado.
+
 ## E. IMPLEMENTAÇÃO, HOMOLOGAÇÃO E OPERAÇÃO FISCAL
 
 > **Seção permanente.** Nenhuma pendência fiscal sai daqui sem evidência. Antes de qualquer pedido de **operação comercial** ou **ativação fiscal**,
