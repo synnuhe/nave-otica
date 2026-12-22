@@ -235,6 +235,11 @@ Catálogo atualizado com a exportação do SS: 99 produtos novos e 10 com preço
 ### FIS-072 · Fiscal · P1 · [C] · Pendente · 22/12/2026
 Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2005, cl. 3ª, § 9º; exceção: complementar). "Transformar cupom em nota" (CFOP 5.929) não deve ser implementado. CPF ou CNPJ e o modelo da nota se decidem antes de emitir. Confirmar com a contadora: CNPJ na NFC-e e caminho quando o cliente pede depois.
 
+### VEN-024 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
+- Regra do Synnuhê: venda só de armação ou acessório, paga, já foi retirada; o papel não pode pedir para retirar. Não generalizar: óculos encomendado continua com previsão e cartão.
+- Feito nas duas impressões (térmica e A4): cartão só para o que falta retirar (`faltaRetirar`); óculos já entregue sai como "Já retirado"; venda sem lente com saldo mantém o cartão.
+- Evidência: 10 verificações novas em `testes/acessorios.py`. Falta: imprimir na Bematech real.
+
 ### FIS-074 · Fiscal · P2 · [C] · Pendente · 22/12/2026
 Venda mista: óculos com lente para retirar depois e item levado na hora na mesma OS. Hoje sai um cupom só, na entrega. Confirmar com a contadora se o item levado na hora precisa de cupom no dia.
 

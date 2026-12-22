@@ -4305,7 +4305,10 @@ function prevFicha(r,f){let d=f.entregaProm||null;if(!d){try{d=entregaSugerida(r
 /* cartões da via: um por óculos; venda sem lente = um cartão do pedido com o QR da OS */
 function viaCartoes(r){const F=fichasDe(r);if(F.length)return F;
   return [{sub:r.os,cliente:r.cli.nome,par:'Pedido sem lente',semLente:true,itens:viaItens(r).filter(o=>!o.cab).map(o=>o.t)}];}
-function viaPrevisao(r){const F=fichasDe(r);if(!F.length)return null;let m=0;F.forEach(f=>{const t=prevFicha(r,f);if(t>m)m=t;});return m||null;}
+/* cartão e aviso de retirada só para o que ainda está na loja ou no laboratório: o que o cliente já levou não tem o que retirar */
+const faltaRetirar=r=>fichasDe(r).filter(f=>!(f.st>=3));
+const nadaRetirar=r=>!faltaRetirar(r).length&&saldoDe(r)<=0.004;
+function viaPrevisao(r){const F=faltaRetirar(r);if(!F.length)return null;let m=0;F.forEach(f=>{const t=prevFicha(r,f);if(t>m)m=t;});return m||null;}
 function viaItens(r){const lim=x=>String(x||'').replace(/<em class="cod">([^<]*)<\/em>/g,' · $1').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
   return (r.itens||[]).filter(([,v,t])=>t!=='s'&&t!=='falta'&&!(t===''&&!v&&v!==0)).flatMap(([k,v,t])=>/^Acessórios/.test(lim(k))&&v>0&&(r.acs||[]).length?[{t:'Acessórios',v:null,cab:true},...r.acs.map(i=>({t:(i.ref?i.ref+' ':'')+(i.d||'Outro item')+' · '+i.q+' '+(i.un||'UN')+' × '+fmtP(+i.p||0),v:r2(i.q*i.p),cab:false,neg:false}))]:[{t:lim(k),v,cab:t==='h'||t==='och',neg:v!=null&&v<0}]);}
 function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
@@ -4332,16 +4335,16 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
     const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});T(corta(dt.charAt(0).toUpperCase()+dt.slice(1),R-L-6),L+3,50.6);
     F(7,700);T('Você vai receber um WhatsApp avisando',L+3,54.6,'#111');T('quando o óculos estiver pronto para retirar.',L+3,57.6,'#111');}
   else if(sdR>0.004){F(6.5,700);T('RETIRADA',L+3,43.2,'#555');F(12.5,800);T('Na loja, ao pagar o restante',L+3,50.6);F(7);T('Traga esta via no dia da retirada.',L+3,55.6,'#333');}
-  else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T('Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
+  else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T(fichasDe(r).length?'Já retirado':'Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
   // lista dos óculos (o QR de cada um fica no cartão embaixo, nunca na via)
   {const FS=viaCartoes(r),dois=FS.length>4,cw=dois?(R-L)/2:R-L,rows=dois?Math.ceil(FS.length/2):FS.length,lh=Math.min(4.6,20/rows);
-    F(6.5,700);T(FS[0].semLente?'SEU PEDIDO':FS.length===1?'SEU ÓCULOS':'SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T(soCompra(r)?'':FS.length===1?'O QR está no cartão abaixo':'O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
+    F(6.5,700);T(FS[0].semLente?'SEU PEDIDO':FS.length===1?'SEU ÓCULOS':'SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T(FS[0].semLente?(soCompra(r)?'':'O QR está no cartão abaixo'):!faltaRetirar(r).length?'':FS.length===1?'O QR está no cartão abaixo':'O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
     c.fillStyle='#111';c.fillRect(mm(L),mm(64.6),mm(R-L),mm(.3));
     FS.forEach((f,i)=>{const col=dois?Math.floor(i/rows):0,row=dois?i%rows:i,x=L+col*cw,y=68.4+row*lh,pv=prevFicha(r,f);
       F(dois?6:7,800);T(String(i+1),x,y,'#111');F(dois?6:7,700);T(corta(f.sub,dois?24:30),x+3.5,y,'#111');F(dois?5.6:6.6);
       const dt=pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—';const wd=c.measureText(dt).width/s;
-      T(f.semLente?(saldoDe(r)>0.004?'ao pagar o restante':'levou na hora'):dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
-  F(6.5,700);T(soCompra(r)?'Obrigado pela compra!':'Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
+      T(f.semLente?(saldoDe(r)>0.004?'ao pagar o restante':'levou na hora'):f.st>=3?'já retirado':dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
+  F(6.5,700);T(nadaRetirar(r)?'Obrigado pela compra!':'Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
   F(5.6);T('Litz Armações · R. Desembargador Westphalen, 295, 5º andar, sala 55',(L+R)/2,92.4,'#555','center');T('Centro · Curitiba/PR · WhatsApp (41) 99604-1359',(L+R)/2,95,'#555','center');
   // ===== lado direito =====
   const L2=110,R2=203;F(6.5,700);T('O QUE VOCÊ COMPROU',L2,9,'#666');
@@ -4367,7 +4370,7 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
 function desenhaCartoes(c,r,W,Y0){const s=W/210,mm=x=>x*s;const F=(pt,w)=>c.font=(w||400)+' '+mm(pt*0.3528)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
   const T=(t,x,y,cor,al)=>{c.fillStyle=cor||'#111';c.textAlign=al||'left';c.fillText(t,mm(x),mm(Y0+y));c.textAlign='left';};
   const corta=(t,max)=>{t=String(t||'');if(c.measureText(t).width<=mm(max))return t;while(t.length>1&&c.measureText(t+'…').width>mm(max))t=t.slice(0,-1);return t+'…';};
-  const FS=viaCartoes(r),cw=52.5,ch=49.5;c.setLineDash([mm(1.2),mm(1)]);c.strokeStyle='#aaa';c.lineWidth=mm(.25);
+  const FS=viaCartoes(r).filter(f=>!(f.st>=3)),cw=52.5,ch=49.5;c.setLineDash([mm(1.2),mm(1)]);c.strokeStyle='#aaa';c.lineWidth=mm(.25);
   FS.forEach((_,i)=>{const x=(i%4)*cw,y=Y0+Math.floor(i/4)*ch;c.beginPath();c.moveTo(mm(x+cw),mm(y));c.lineTo(mm(x+cw),mm(y+ch));c.moveTo(mm(x),mm(y+ch));c.lineTo(mm(x+cw),mm(y+ch));c.stroke();});c.setLineDash([]);
   FS.forEach((f,i)=>{const x=(i%4)*cw,y=Math.floor(i/4)*ch,q=22;
     F(5.5,700);T('litz · VIA DO CLIENTE · '+r.os,x+4,y+5.5,'#666');
@@ -4380,9 +4383,9 @@ function desenhaCartoes(c,r,W,Y0){const s=W/210,mm=x=>x*s;const F=(pt,w)=>c.font
     const pv=prevFicha(r,f);F(5.3,700);T('PREVISÃO',tx,y+25,'#666');F(7.5,800);T(pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—',tx,y+29);
     F(5.8);T(corta('Lente: '+(f.produto&&f.fab&&norm(f.produto).startsWith(norm(f.fab))?f.produto:[f.fab,f.produto].filter(Boolean).join(' ')),cw-7),x+4,y+36,'#333');T(corta('Armação: '+(f.arm||'—'),cw-7),x+4,y+39.3,'#333');
     F(5.6,700);T('Apresente este cartão para retirar.',x+cw/2,y+45,'#111','center');});}
-async function viaCanvas(r){const W=2480,h3=Math.round(W*99/210),lin=Math.ceil(viaCartoes(r).length/4),H=Math.round(W*Math.min(297,99+3+lin*49.5+1)/210);
+async function viaCanvas(r){const W=2480,h3=Math.round(W*99/210),lin=Math.ceil(viaCartoes(r).filter(f=>!(f.st>=3)).length/4),H=Math.round(W*Math.min(297,99+3+lin*49.5+1)/210);
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
-  desenhaVia(c,r,W,h3,await fichaImg(LOGO));if(!soCompra(r))desenhaCartoes(c,r,W,99+3);return cv;}
+  desenhaVia(c,r,W,h3,await fichaImg(LOGO));if(!nadaRetirar(r))desenhaCartoes(c,r,W,99+3);return cv;}
 function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=0;const add=x=>{const u=typeof x==='string'?enc.encode(x):x;partes.push(u);tam+=u.length;};
   const obj=(id,f)=>{offs[id]=tam;add(id+' 0 obj\n');f();add('\nendobj\n');};const hpt=Math.min(841.89,595.28*ph/pw).toFixed(2),cs='q 595.28 0 0 '+hpt+' 0 '+(841.89-hpt).toFixed(2)+' cm /Im0 Do Q';
   add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');obj(1,()=>add('<</Type/Catalog/Pages 2 0 R>>'));obj(2,()=>add('<</Type/Pages/Count 1/Kids[3 0 R]>>'));
@@ -4457,10 +4460,10 @@ async function viaTermica(r,pxmm){pxmm=pxmm||8;const W=72,cv=document.createElem
   F(7.5);T(new Date(r.data).toLocaleDateString('pt-BR')+' · Atendido por '+(pessoa(r.dona)||['',''])[1],W/2,y,'#000','center');y+=3;linha(y);y+=4.6;
   F(7,700);T('CLIENTE',0,y);y+=4.6;F(11,800);quebra(r.cli.nome||'—',W).forEach(l=>{T(l,0,y);y+=4.6;});if(r.cli.tel){F(8);T(r.cli.tel,0,y);y+=3.8;}y+=1.4;
   // retirada (caixa preta)
-  const FS=fichasDe(r);let prev=0;FS.forEach(f=>{const t=prevFicha(r,f);if(t>prev)prev=t;});const sd=saldoDe(r);
+  const FS=faltaRetirar(r);let prev=0;FS.forEach(f=>{const t=prevFicha(r,f);if(t>prev)prev=t;});const sd=saldoDe(r);
   const bh=prev?17:14;c.fillStyle='#000';c.fillRect(0,mm(y),cv.width,mm(bh));
   if(prev){F(7,800);T('DATA PREVISTA PARA RETIRADA',W/2,y+4.6,'#fff','center');const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});F(12.5,900);T(dt.charAt(0).toUpperCase()+dt.slice(1),W/2,y+11.6,'#fff','center');}
-  else{F(7,800);T(sd>0.004?'RETIRADA':'ENTREGA',W/2,y+4.6,'#fff','center');F(12.5,900);T(sd>0.004?'Na loja, ao pagar o restante':'Entregue na hora',W/2,y+11,'#fff','center');}
+  else{F(7,800);T(sd>0.004?'RETIRADA':'ENTREGA',W/2,y+4.6,'#fff','center');F(12.5,900);T(sd>0.004?'Na loja, ao pagar o restante':fichasDe(r).length?'Já retirado':'Entregue na hora',W/2,y+11,'#fff','center');}
   y+=bh+4.2;if(prev){F(8,800);T('Você vai receber um WhatsApp',W/2,y,'#000','center');y+=3.6;T('quando o óculos estiver pronto.',W/2,y,'#000','center');y+=3;}
   linha(y);y+=4.6;
   // o que comprou

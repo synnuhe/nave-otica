@@ -87,6 +87,20 @@ with sync_playwright() as pw:
         import base64; open(os.path.join(CAP, 'ac-5-comprovante.png'), 'wb').write(base64.b64decode(u[1].split(',')[1]))
     n = pg.evaluate("(()=>{const a=S.regs[0],l={...a,fichas:[{sub:'X'}]},d={...a,pags:[]};return [viaNome(a),viaNome(l),viaNome(d),levouNaHora(a),levouNaHora({...l,etapa:0}),levouNaHora(d)]})()")
     ok(n == ['Comprovante de compra', 'Via do cliente', 'Via do cliente', True, False, False], 'sem lente = comprovante e cupom na hora; com lente ou saldo = via do cliente, cupom só na entrega')
+    q = pg.evaluate('''async()=>{const a=S.regs[0],P=CanvasRenderingContext2D.prototype,o=P.fillText,F=(n,st)=>({sub:'X-'+n,cliente:'Maria',fab:'Prime',produto:'Prime',arm:'A',st});
+      const casos={so:a,saldo:{...a,pags:[]},lente:{...a,etapa:0,fichas:[F(1,0)]},parte:{...a,etapa:0,fichas:[F(1,3),F(2,2)]},levou:{...a,etapa:4,fichas:[F(1,3),F(2,3)]}},R={};
+      for(const k in casos)for(const f of [viaTermica,viaCanvas]){const L=[];P.fillText=function(t){L.push(String(t));return o.apply(this,arguments)};try{const c=await f(casos[k],8);if(f===viaTermica)R[k+'_img']=c.toDataURL('image/png')}finally{P.fillText=o}
+        R[k+(f===viaTermica?'_t':'_a')]=[L.filter(t=>/^Apresente este cart/.test(t)).length,L.some(t=>/DATA PREVISTA/.test(t)),L.some(t=>/^(Entregue na hora|Já retirado)$/.test(t)),L.some(t=>/ao pagar o restante/.test(t)),L.some(t=>/^Apresente/.test(t))]}
+      return R}''')
+    for z, n in (('_t', 'Bematech'), ('_a', 'folha A4')):
+        ok(q['so' + z] == [0, False, True, False, False], n + ': só armação/acessório pago = entregue, sem pedir para retirar')
+        ok(q['saldo' + z][0] == 1 and q['saldo' + z][3], n + ': sem lente com saldo = cartão, retira ao pagar')
+        ok(q['lente' + z][:3] == [1, True, False], n + ': óculos com lente = previsão e cartão de retirada')
+        ok(q['parte' + z][:3] == [1, True, False], n + ': um óculos retirado e outro não = cartão só do que falta')
+        ok(q['levou' + z] == [0, False, True, False, False], n + ': óculos já retirados = sem cartão')
+    if CAP:
+        import base64
+        for k in ('so', 'lente'): open(os.path.join(CAP, 'ret-%s.png' % k), 'wb').write(base64.b64decode(q[k + '_img'].split(',')[1]))
     pg.click('#feitoCupom'); pg.wait_for_timeout(1500); ok(pg.locator('#cfSem').count() == 1 and not pg.is_checked('#cfSem'), 'cupom: a pergunta do CPF começa sem resposta'); foto(pg, 'ac-6-cpf')
     pg.click('[data-cf="emitir"]'); pg.wait_for_timeout(300); ok('Digite o CPF ou marque' in pg.inner_text('#cfM'), 'não emite sem perguntar do CPF'); ok(not [1 for m, c, b in PED if b.get('acao') == 'emitir'], 'nada foi enviado antes da resposta')
     pg.check('#cfSem'); pg.click('[data-cf="emitir"]'); pg.wait_for_timeout(600); e = [b for m, c, b in PED if b.get('acao') == 'emitir']; ok(len(e) == 1 and e[0]['cpf'] == '' and e[0]['quem'] == 'juliana', 'emite sem CPF, no nome da vendedora')
