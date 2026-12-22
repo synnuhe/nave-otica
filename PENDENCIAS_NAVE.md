@@ -233,7 +233,7 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 ### E.1 Documentos fiscais
 | ID | Item | Estado | Observação |
 |---|---|---|---|
-| FIS-001 | NFC-e modelo 65 (varejo) | Parcialmente implementado · testado [L] | Falta homologação na Focus |
+| FIS-001 | NFC-e modelo 65 (varejo) | Homologação técnica feita em 22/12/2026: 24 notas autorizadas no ambiente de teste, 1 rejeição provocada e corrigida, 1 cancelamento · branch `fiscal/homologacao`, não publicada | Falta a validação da contadora |
 | FIS-002 | NF-e modelo 55 (atacado, devolução, remessa a conserto/laboratório) | Não implementado | Depende de FIS-020 e [C] |
 | FIS-003 | NFS-e, se aplicável | Não avaliado | Contabilidade diz se há serviço tributável |
 | FIS-004 | Documento certo para cada operação da Litz | Parcial | Regras do questionário 2 da contadora; itens em aberto em FIS-050 |
@@ -267,35 +267,39 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 | ID | Item | Responsável | Estado |
 |---|---|---|---|
 | FIS-030 | Série e numeração (produção: série própria da NAVE, diferente da do SS; série prevista a confirmar com a contadora — referência no privado) | NAVE define / Focus numera | Aguardando [C] · não alterar a configuração sem autorização |
-| FIS-031 | Geração e validação do XML contra o schema | Focus | Não testado |
-| FIS-032 | Assinatura digital e transmissão | Focus | Não testado |
-| FIS-033 | Protocolo, autorização, rejeição, consulta de situação | Focus + NAVE guarda | Implementado no código · não homologado |
-| FIS-034 | Armazenamento do XML autorizado e envio mensal à contadora | NAVE + Focus | Não implementado |
-| FIS-035 | DANFE NFC-e, QR Code, impressão e reimpressão | Focus gera · NAVE imprime | Parcial |
+| FIS-031 | Geração e validação do XML contra o schema | Focus | Aceito pela Sefaz em homologação (22/12/2026) |
+| FIS-032 | Assinatura digital e transmissão | Focus | Funcionando em homologação (22/12/2026) |
+| FIS-033 | Protocolo, autorização, rejeição, consulta de situação | Focus + NAVE guarda | Homologado (22/12/2026) |
+| FIS-034 | Armazenamento do XML autorizado e envio mensal à contadora | NAVE + Focus | Guarda do XML da nota e do cancelamento implementada na branch (22/12/2026, testada em homologação) · falta o envio mensal |
+| FIS-035 | DANFE NFC-e, QR Code, impressão e reimpressão | Focus gera · NAVE imprime | Imagem do cupom conferida e QR Code lido em 10 cupons (22/12/2026) · falta imprimir em papel na Bematech |
 | FIS-036 | Entrega do documento ao consumidor (impresso/link) | NAVE | Não implementado |
-| FIS-037 | Botão "Emitir cupom" na entrega da OS (com CPF na nota) | NAVE | Não implementado |
+| FIS-037 | Botão "Emitir cupom" na entrega da OS (com CPF na nota) | NAVE | Implementado; tela testada com a função real em homologação (22/12/2026) · falta teste no iPad |
 | FIS-038 | Obter o XML de uma NFC-e emitida pelo SS Ótica e comparar com a nota montada pela NAVE (tributos, produtos, pagamentos, descontos, estrutura) | Synnuhê / contadora fornecem · Claude compara | Aguardando recurso externo |
 
 ### E.5 Cancelamentos e eventos
 | ID | Item | Estado |
 |---|---|---|
-| FIS-040 | Cancelamento até 30 min da autorização da Sefaz (regra do PR; era 24 h da criação) com PIN da gerência | Corrigido na branch `fiscal/homologacao` em 22/12/2026 · [L] · não publicado nem homologado |
+| FIS-040 | Cancelamento até 30 min da autorização da Sefaz (regra do PR; era 24 h da criação) com PIN da gerência | Homologado em 22/12/2026, inclusive a resposta perdida · tela também em 30 min · branch não publicada |
 | FIS-041 | Fora do prazo: regularização (NPF 147/2022 e NPF DRE 38/2022), CFOP exato em aberto | Aguardando [C] |
 | FIS-042 | Inutilização de numeração | Não implementado |
 | FIS-043 | Carta de correção (só NF-e) | Não implementado |
 | FIS-044 | Contingência (sem internet/SEFAZ fora) | Não implementado |
 | FIS-045 | Devoluções, trocas, garantias, entradas e saídas, referência ao documento anterior | Não implementado · regras parciais da contadora |
-| FIS-046 | Tratamento de rejeitadas e pendentes (fila "em andamento") | Implementado no código · não homologado |
+| FIS-046 | Tratamento de rejeitadas e pendentes (fila "em andamento") | Homologado em 22/12/2026 |
 
 ### E.6 Integridade e recuperação fiscal
 | ID | Item | Estado |
 |---|---|---|
 | FIS-050 | Uma nota por OS e referência idempotente por OS (reemissão ganha sufixo após cancelamento) | Implementado · [L] |
-| FIS-051 | **Resultado desconhecido nunca é reenviado sem consultar a Focus antes** | Implementado (correção da Fase 1) · [L] · falta homologar |
-| FIS-052 | Timeout, resposta duplicada ou atrasada, falha do banco depois da autorização | Parcial · testar em homologação |
+| FIS-051 | **Resultado desconhecido nunca é reenviado sem consultar a Focus antes** | Corrigido em 22/12/2026: se a consulta também falha, não reenvia · [L] e homologação |
+| FIS-052 | Timeout, resposta duplicada ou atrasada, falha do banco depois da autorização | Testado em 22/12/2026 (simulado e homologação); tela não afirma mais "nada foi emitido" quando a internet cai |
 | FIS-053 | Conciliação diária NAVE × Focus × caixa | Não implementado |
 | FIS-054 | Quem emitiu/cancelou identificado pela sessão do servidor | Implementado na branch · [L] · depende da migração |
 | FIS-055 | Preservação do histórico fiscal (sem apagar notas) | Implementado (tabela + eventos) · não homologado |
+| FIS-056 | Depois de cancelar, ou de emitir pela Gestão ou pela fila, a OS no app não atualiza o número do cupom | Achado em 22/12/2026 · não corrigido |
+| FIS-057 | Venda alterada depois da nota emitida não gera aviso de diferença | Achado em 22/12/2026 · não corrigido |
+| FIS-058 | Servidor aceita emitir sem sessão de PIN e com OS não entregue (só avisa) | Decidir antes da produção |
+| FIS-059 | Evento fiscal grava o nome certo, mas marcado como "não verificado", mesmo com sessão válida | Achado em 22/12/2026 · não corrigido |
 
 ### E.7 Regras da Litz que precisam de validação fiscal (não mudar regra comercial para caber no fiscal)
 | ID | Operação | Estado |
