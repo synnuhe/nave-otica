@@ -1456,7 +1456,7 @@ function faseAtual(){if(!temVenda())return '';const P=passos(),st=estados();
 S.st=S.st||{};S.log=S.log||[];
 const ST={livre:['Livre','var(--green)'],mais:['Pega +1','var(--amber)'],ocupada:['Ocupada','#FF5A6E'],pausa:['Pausa','var(--faint)']};
 const clientesDe=id=>atendimentos().filter(a=>a.id===id);
-function situacao(id){const n=clientesDe(id).length;if(!n)return S.st[id]==='pausa'?'pausa':'livre';return S.st[id]==='mais'?'mais':'ocupada';}
+function situacao(id){const n=clientesDe(id).filter(a=>!a.salva||Date.now()-a.t<3*3600e3).length; /* venda guardada parada há mais de 3 h (cliente vai voltar) não deixa ninguém ocupada */if(!n)return S.st[id]==='pausa'?'pausa':'livre';return S.st[id]==='mais'?'mais':'ocupada';}
 function vezDe(){return S.fila.find(id=>situacao(id)==='livre')||S.fila.find(id=>situacao(id)==='mais')||null;}
 const ATV={q:(()=>{try{return JSON.parse(localStorage.getItem('nave_atv_q')||'[]')}catch(e){return []}})(),t:0};
 function loga(id,txt,cor){const x=[Date.now(),id,txt,cor||''];S.log.unshift(x);if(S.log.length>400)S.log.length=400;ATV.q.push(x);clearTimeout(ATV.t);ATV.t=setTimeout(atvEnvia,3000);}
@@ -1638,9 +1638,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){TRAVA.ocul
    e a sessão da gerência abre as telas administrativas). Funcionárias seguem como antes. */
 let GER_TOQUE=Date.now();['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{GER_TOQUE=Date.now();},true));
 setInterval(()=>{try{if(S.sess&&ehGer(S.sess[0])&&servidorPin()&&Date.now()-GER_TOQUE>9e5&&!(window.naveOcupado&&window.naveOcupado())){sairSess();abreEntrada();}}catch(_){}},30000);
-function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
+async function vaBusca(ms){const st=vaSt();if(!st||!st.logado||!NaveNuvem.sincronizar)return;try{await Promise.race([NaveNuvem.sincronizar(),new Promise(o=>setTimeout(o,ms||3000))]);}catch(_){}}
+async function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
+  await vaBusca();if(!S.sess||S.sess[0]!==e[0]||temVenda()||!$('sheet').hidden)return;renderFila();
   const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
-  if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda guardada. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas guardadas. Qual quer continuar?',[
+  if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda em aberto. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas em aberto. Qual quer continuar?',[
     ...minhas.map(x=>({html:`<div class="av">${(x.cliente||'?')[0]}</div><div><b>${esc(x.cliente||'Cliente sem nome')}</b><small>${x.os} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,
       on:()=>{fechaSheet();guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));}})),
     {html:'<div class="av">☰</div><div><b>Ir para a fila</b><small>As vendas continuam guardadas</small></div>',on:fechaSheet}]);}
@@ -1700,42 +1702,88 @@ $('pinBack').onclick=()=>show('fila');
 /* ======== vendas salvas, Trocar pessoa e Passar venda ======== */
 // snapshot de toda a venda (campos + estado) para salvar e retomar exatamente onde parou
 function snap(){const toque=S.toque||S.ini||Date.now(),inputs={};document.querySelectorAll('#s-venda input').forEach(i=>{if(i.id)inputs[i.id]={v:i.value,d:i.disabled}});
-  return {toque,inputs,os:S.os,dona:S.dona,canal:S.canal,cats:[...S.cats],promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,desc:L.desc??null})),
+  return {toque,inputs,os:S.os,dona:S.dona,canal:S.canal,cats:[...S.cats],promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,k:L.sel?lensK(L.sel):null,desc:L.desc??null})),
     armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},acs:(S.acs||[]).map(i=>({...i})),autoP:{...S.autoP},ssCli:S.ssCli||null,atacCli:S.atacCli||null,pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],solRef:S.solRef||null,solRefTxt:S.solRefTxt||null,paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
 function restore(x,operador){
-  S.toque=Date.now();S.os=x.os;S.dona=x.dona;S.pessoa=operador;S.canal=x.canal;S.cats=new Set(x.cats);S.promo=x.promo;
-  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.acs=(x.acs||[]).map(i=>({...i}));if(!x.acs&&x.inputs&&x.inputs.acDesc&&x.inputs.acDesc.v){const v=acMoeda((x.inputs.acPreco||{}).v);S.acs=[{ref:null,d:x.inputs.acDesc.v,q:1,p:v,pt:v,un:'UN'}];}S.autoP=x.autoP;S.ssCli=x.ssCli||null;S.atacCli=x.atacCli||null;S.atacForm=null;S.ssNao=null;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.solRef=x.solRef||null;S.solRefTxt=x.solRefTxt||null;S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
+  S.toque=x.toque||x.t||Date.now();S.os=x.os;S.dona=x.dona;S.pessoa=operador;S.canal=x.canal;S.cats=new Set(x.cats);S.promo=x.promo;
+  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:lensAcha(L.sel,L.k),desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.acs=(x.acs||[]).map(i=>({...i}));if(!x.acs&&x.inputs&&x.inputs.acDesc&&x.inputs.acDesc.v){const v=acMoeda((x.inputs.acPreco||{}).v);S.acs=[{ref:null,d:x.inputs.acDesc.v,q:1,p:v,pt:v,un:'UN'}];}S.autoP=x.autoP;S.ssCli=x.ssCli||null;S.atacCli=x.atacCli||null;S.atacForm=null;S.ssNao=null;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.solRef=x.solRef||null;S.solRefTxt=x.solRefTxt||null;S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{const v=x.inputs[i.id];i.value=v?v.v:'';i.disabled=v?v.d:false});
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.toggle('on',S.cats.has(b.dataset.cat)));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal===S.canal));
   document.querySelectorAll('[data-sg]').forEach(b=>{const p=S.sinal[b.dataset.sg]==='+';b.textContent=p?'+':'−';b.classList.toggle('pos',p)});
   [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)});$('feito').hidden=true;ssCpf();
-  topo();show('venda');render();
+  topo();show('venda');render();S.vaSig=vaSig(snap());
+  if(JSON.stringify([x.fotos,x.recFotos,x.oculos]).includes('"idb:'))vaFotosTela(x);
 }
 const temVenda=()=>!!S.os&&!S.feito;
 /* 22/12/2026 (pedido do Synnuhê): entrou na venda e saiu sem preencher nem escolher nada = não houve venda.
    Não fica cliente em aberto, o número da OS volta para a próxima venda deste aparelho e a vez na fila é devolvida. */
+/* ---------- VENDA ABERTA NA NUVEM (22/12/2026, regra do Synnuhê) ----------
+   Cada coisa digitada é salva sozinha: no aparelho na hora e no banco em ~2 s (tabela estado, chave "venda:<OS>"; fotos em "foto:<id>", uma vez só).
+   Acabou a bateria ou ela pegou outro celular: entra com o PIN e a venda está lá, no ponto em que parou.
+   - vale a cópia com a mudança mais recente; aparelho que volta com cópia velha recebe a nova e não apaga nada;
+   - concluiu, cancelou ou virou orçamento: a chave vira {fim:true} e some dos outros aparelhos;
+   - sem internet continua salvando no aparelho e manda quando voltar. */
+const lensK=o=>[o.fab,o.produto,o.indice,o.material,o.tratamento,o.cod||'',o.preco].join('|');
+const lensAcha=(i,k)=>{const o=LENTES[i];return !k||(o&&lensK(o)===k)?o||null:LENTES.find(l=>lensK(l)===k)||null;};
+const VA={env:{},rem:{},fot:{},t:0};try{const g=JSON.parse(localStorage.getItem('nave-venda-nuvem')||'null');if(g){VA.env=g.env||{};VA.fot=g.fot||{};}}catch(_){}
+const vaGuarda=()=>{try{localStorage.setItem('nave-venda-nuvem',JSON.stringify({env:VA.env,fot:VA.fot}));}catch(_){}};
+function vaSt(){try{return window.NaveNuvem&&NaveNuvem.status?NaveNuvem.status():null;}catch(_){return null;}}
+function vaSig(x){return hashTxt(JSON.stringify(Object.assign({},x,{t:0,toque:0,ap:0,v:0,fase:0}),fotoRep));}
+function vaMuda(){if(!temVenda())return;const g=vaSig(snap());if(g!==S.vaSig){S.vaSig=g;S.toque=Date.now();}}
+const vaIds=txt=>[...new Set((txt.match(/"idb:([^"]+)"/g)||[]).map(x=>x.slice(5,-1)))];
+function vaManda(){clearTimeout(VA.t);VA.t=0;const st=vaSt();if(!st||!st.logado||!st.pronto||S.nvAplicando)return;const L=Object.values(S.salvas);if(temVenda()&&!vendaVazia()){vaMuda();L.push(snap());}
+  for(const x of L){const g=vaSig(x),R=VA.rem[x.os];if(VA.env[x.os]===g||S.regs.some(r=>r.os===x.os&&!r.ex))continue;if(R&&(R.fim||(R.ap!==st.aparelho&&R.toque>(x.toque||x.t||0))))continue;
+    const txt=JSON.stringify(Object.assign({},x,{ap:st.aparelho,v:window.NAVE_VERSAO||''}),fotoRep),ids=vaIds(txt).filter(i=>!VA.fot[i]);VA.env[x.os]=g;
+    const vai=()=>NaveNuvem.salvarEstado('venda:'+x.os,JSON.parse(txt),nvQuem());
+    if(ids.length)Promise.all(ids.map(i=>Promise.resolve(FOTOS.get(i)||idbGet(i)).then(u=>{if(u){NaveNuvem.salvarEstado('foto:'+i,{u,os:x.os},nvQuem());VA.fot[i]=1;}}))).then(()=>{vaGuarda();vai();}).catch(vai);else vai();}
+  vaGuarda();}
+function vaAgenda(){if(!VA.t)VA.t=setTimeout(vaManda,1500);}
+function vaFim(os,x){try{const tinha=VA.env[os]||VA.rem[os];VA.rem[os]={fim:true};delete VA.env[os];if(tinha&&vaSt()&&vaSt().logado){NaveNuvem.salvarEstado('venda:'+os,{fim:true,os,em:Date.now()},nvQuem());
+    vaIds(JSON.stringify(x||snap(),fotoRep)).forEach(i=>{if(VA.fot[i]){delete VA.fot[i];NaveNuvem.salvarEstado('foto:'+i,{fim:true},nvQuem());}});}vaGuarda();}catch(e){console.error('vaFim',e);}}
+async function vaFotosTela(x){try{await fotosResolve(x);const falta=vaIds(JSON.stringify([x.fotos,x.recFotos,x.oculos]));
+    if(falta.length&&vaSt()&&vaSt().logado){for(const i of falta){const r=await NaveNuvem.api('GET','estado?select=dados&chave=eq.'+encodeURIComponent('foto:'+i));const u=r&&r[0]&&r[0].dados&&r[0].dados.u;if(u){VA.fot[i]=1;FOTOS.set(i,u);FOTO_ID.set(u,i);idbPut(i,u).catch(()=>{});}}await fotosResolve(x);}
+    if(S.os!==x.os||S.feito)return;S.fotos={1:[...((x.fotos||{})[1]||[])],2:[...((x.fotos||{})[2]||[])]};S.recFotos=[...(x.recFotos||[])];render();}catch(e){console.error('fotos',e);}}
+/* a venda que está na tela mudou em outro aparelho */
+function vaSaiDaTela(os,tit,msg){const naTela=S.tela==='venda';S.os=null;S.dona=null;S.feito=false;topo();renderFila();if(naTela){show('fila');
+  folha(tit,msg,[...(S.salvas[os]?[{html:'<div class="av">✓</div><div><b>Continuar aqui</b><small>Abre do ponto em que o outro parou</small></div>',on:()=>{fechaSheet();vaAbre(os);}}]:[]),{html:'<div><b>Ok</b></div>',on:fechaSheet}]);}}
+function vaAbre(os){const x=S.salvas[os];if(!x)return;guardaAtual();delete S.salvas[os];restore(x,S.sess||S.pessoa||x.dona);loga((S.sess||x.dona)[0],'voltou ao cliente '+(x.cliente||'sem nome'));}
+function vaRecebe(os,d){const eu=(vaSt()||{}).aparelho;
+  if(d.fim){VA.rem[os]={fim:true};delete VA.env[os];delete S.salvas[os];if(temVenda()&&S.os===os)vaSaiDaTela(os,'Venda encerrada','A '+os+' já foi concluída ou cancelada em outro aparelho.');else if(S.tela==='fila')renderFila();return;}
+  if(!d.dona||S.regs.some(r=>r.os===os&&!r.ex))return;const aberta=temVenda()&&S.os===os,meu=aberta?(S.toque||0):S.salvas[os]?(S.salvas[os].toque||S.salvas[os].t||0):0;
+  VA.rem[os]={toque:d.toque||d.t||0,ap:d.ap};if(meu&&(d.ap===eu||meu>=(d.toque||d.t||0)))return;
+  d.dona=pessoa(d.dona[0])||d.dona;S.salvas[os]=d;VA.env[os]=vaSig(d);vaGuarda();fotosResolve(d).catch(()=>{});
+  if(aberta)vaSaiDaTela(os,'Esta venda continuou em outro celular',(d.cliente||'Cliente sem nome')+' · '+os+'. Lá tem dados mais novos do que aqui.');else if(S.tela==='fila')renderFila();}
+/* cliente com venda em aberto: digitou o CPF, oferece continuar de onde parou */
+function vaCpf(){if(!temVenda()||S.feito)return;const c=val('cpf').replace(/\D/g,'');if((c.length!==11&&c.length!==14)||S.vaCpfVisto===S.os+c)return;
+  const doc=x=>String(((x.inputs||{}).cpf||{}).v||'').replace(/\D/g,''),A=Object.values(S.salvas).filter(x=>x.os!==S.os&&doc(x)===c),C=S.regs.filter(r=>r.cancelada&&!r.retomada&&r.rasc&&String(r.cli.cpf||'').replace(/\D/g,'')===c).slice(0,2);
+  if(!A.length&&!C.length)return;S.vaCpfVisto=S.os+c;const largar=()=>{if(!(totais().tot>0)&&!S.pags.length&&!S.lens.some(l=>l.sel)&&!(S.oculos||[]).length)descartaVazia();else guardaAtual();};
+  folha('Este cliente já tem venda em aberto','Quer continuar de onde parou?',[
+    ...A.map(x=>({html:`<div class="av">${esc((x.cliente||'?')[0])}</div><div><b>${esc(x.cliente||'Cliente sem nome')} · ${esc(x.os)}</b><small>Venda de ${esc(x.dona[1])} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,on:()=>{fechaSheet();largar();vaAbre(x.os);}})),
+    ...C.map(r=>({html:`<div class="av" style="--c:#FF5A6E">✕</div><div><b>${esc(r.cli.nome||'Cliente sem nome')} · ${esc(r.os)}</b><small>Venda cancelada · ${esc(r.semPagMotivo||'')} · ${brl(r.total)}</small></div><span class="tag t-mute">Retomar</span>`,on:()=>{fechaSheet();largar();retomaCancelada(r.os);}})),
+    {html:'<div class="av">+</div><div><b>Não, é outra compra</b><small>Segue nesta venda</small></div>',on:fechaSheet}]);}
+['pagehide','visibilitychange'].forEach(ev=>addEventListener(ev,()=>{if(ev==='pagehide'||document.hidden)try{vaMuda();grava();vaManda();}catch(_){}} ,true));
 function vendaVazia(){return temVenda()&&!S.pags.length&&!(S.oculos||[]).length&&!(S.acs||[]).length&&!(S.recFotos||[]).length&&!(S.hist||[]).length&&!Object.values(S.qtd3||{}).some(q=>q>0)
   &&!Object.values(S.fotos||{}).some(f=>f&&f.length)&&!S.lens.some(l=>l.sel)&&!S.atacCli&&!S.ssCli&&[...document.querySelectorAll('#s-venda input')].every(i=>i.type==='checkbox'||i.type==='radio'||!i.value.trim());}
 /* ---------- VENDA CANCELADA (22/12/2026, regra do Synnuhê) ----------
-   A OS nasce ao abrir a venda e só vale quando a venda é concluída. Se ela desiste, ou se a venda fica VENDA_ABERTA_H horas sem ninguém mexer,
+   A OS nasce ao abrir a venda e só vale quando a venda é concluída. Se ela desiste, ou se a venda fica VENDA_ABERTA_DIAS dias sem ninguém mexer (o cliente pode voltar com os dados),
    vira "venda cancelada": fica guardada inteira (cliente, itens, sub-OS, quem atendeu e o motivo), vai para o banco e NÃO conta como venda
    (usa as mesmas marcas semPag + perdida, que os relatórios, metas e comissão já deixam de fora). Venda com dinheiro registrado nunca é cancelada sozinha. */
-const VENDA_ABERTA_H=24;
+const VENDA_ABERTA_DIAS=7;
 function cancelaVenda(motivo,auto){const rasc=JSON.parse(JSON.stringify(Object.assign(snap(),{fotos:{1:[],2:[]},recFotos:[],pags:[]})));(rasc.oculos||[]).forEach(o=>{if(o.fotos)o.fotos=[];});
   const os=S.os,q=S.pessoa||S.dona,t=Date.now();totais();
   try{registraVenda(motivo);}catch(e){console.error('cancelar',e);S.regs=S.regs.filter(r=>r.os!==os);S.regs.unshift({os,sub:[],avulsos:[],cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf')},dona:S.dona[0],fin:q[0],data:t,canal:S.canal||'varejo',itens:[],bruto:0,desc:0,promo:0,total:0,pags:[],v:2,etapa:4,grau:false,fichas:[],hist:[],eventos:[]});}
   const r=S.regs[0];Object.assign(r,{semPag:true,semPagDesde:t,semPagMotivo:motivo,perdida:true,perdidaEm:t,cancelada:true,canceladaEm:t,canceladaAuto:!!auto,abertaEm:rasc.ini||t,fiscal:null,nf:true,rasc});
   r.eventos=[[rasc.ini||t,'Venda aberta por '+S.dona[1]],[t,'Venda cancelada: '+motivo+(auto?'':' · por '+q[1])]];return r;}
-function expiraVendas(){try{if(S.nvAplicando||!$('sheet').hidden||!['fila','pin'].includes(S.tela))return 0;const lim=Date.now()-VENDA_ABERTA_H*3600e3;
-    if(temVenda()&&(S.toque||S.ini||0)<lim&&!S.pags.length){const os=S.os;guardaAtual();if(S.salvas[os])S.salvas[os].t=S.toque||S.ini||0;S.dona=null;}
-    if(temVenda())return 0;const L=Object.values(S.salvas).filter(x=>(x.toque||x.t||0)<lim&&!(x.pags||[]).length);if(!L.length)return 0;
+/* cada aparelho cancela só as vendas em que ele mexeu por último; os outros esperam mais 12 h (se aquele aparelho sumiu), para não cancelar em dobro */
+function expiraVendas(){try{if(S.nvAplicando||!$('sheet').hidden||!['fila','pin'].includes(S.tela))return 0;const nv=vaSt();if(nv&&nv.logado&&(!nv.pronto||!nv.online))return 0;
+    const eu=nv?nv.aparelho:'',lim=x=>Date.now()-VENDA_ABERTA_DIAS*864e5-(x.ap&&x.ap!==eu?12*3600e3+(parseInt(hashTxt(eu+x.os).replace(/\D/g,'').slice(-3)||'0',10)%60)*6e4:0);
+    if(temVenda()&&(S.toque||0)<lim({})&&!S.pags.length)guardaAtual();
+    if(temVenda())return 0;const L=Object.values(S.salvas).filter(x=>(x.toque||x.t||0)<lim(x)&&!(x.pags||[]).length);if(!L.length)return 0;
     const P=S.pessoa,D=S.dona,tela=S.tela;let n=0;
-    for(const x of L){delete S.salvas[x.os];restore(x,x.dona);if(vendaVazia()){S.os=null;continue;}cancelaVenda('ficou '+VENDA_ABERTA_H+' horas sem concluir',true);loga(x.dona[0],'venda '+x.os+' cancelada: '+VENDA_ABERTA_H+' h sem concluir','#FF5A6E');S.os=null;n++;}
+    for(const x of L){delete S.salvas[x.os];restore(x,x.dona);if(vendaVazia()){vaFim(x.os,x);S.os=null;continue;}cancelaVenda('ficou '+VENDA_ABERTA_DIAS+' dias sem concluir',true);loga(x.dona[0],'venda '+x.os+' cancelada: '+VENDA_ABERTA_DIAS+' dias sem concluir','#FF5A6E');S.os=null;n++;}
     S.os=null;S.feito=false;S.pessoa=P;S.dona=D;topo();renderFila();show(tela);return n;}catch(e){console.error('expira',e);return 0;}}
 setInterval(expiraVendas,10*60e3);setTimeout(expiraVendas,6000);
-document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#s-venda'))S.toque=Date.now();},true);
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#s-venda'))S.toque=Date.now();},true);
 /* cliente voltou: abre uma venda nova já preenchida; a cancelada continua guardada, apontando para a nova */
 function retomaCancelada(os){const r=S.regs.find(x=>x.os===os);if(!r||!r.rasc)return;porPin('Quem vai atender?',p0=>{const p=pessoa(p0[0])||p0;novaVenda(p);const n=S.os;
   restore(Object.assign(JSON.parse(JSON.stringify(r.rasc)),{os:n,dona:p,pags:[],hist:['Retomada da '+os],ini:Date.now()}),p);r.retomada=n;(r.eventos=r.eventos||[]).push([Date.now(),'Cliente voltou: retomada na '+n+' por '+p[1]]);grava();});}
@@ -1746,7 +1794,7 @@ function telaCancelada(r){S.osAberta=r.os;$('osd').innerHTML=`<div class="sec"><
     ${r.retomada?`<p class="note">Cliente voltou: a venda continuou na <b>${esc(r.retomada)}</b>.</p>`:r.rasc?'<button class="btn" type="button" id="cxRetoma">Cliente voltou: retomar esta venda</button>':''}</div>
   <div class="sec"><header><h2>Histórico</h2></header>${(r.eventos||[]).map(e=>`<p class="note" style="margin:4px 0">${fmtData(e[0])} ${new Date(e[0]).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${esc(e[1])}</p>`).join('')}</div>`;
   $('cxRetoma')&&($('cxRetoma').onclick=()=>retomaCancelada(r.os));show('osd');}
-function descartaVazia(){const d=S.dona,m=String(S.os).match(/^OS([A-Z]{2})(\d+)$/);if(m){S.osLivre=S.osLivre||{};S.osLivre[m[1]]=+m[2];}
+function descartaVazia(){const d=S.dona;vaFim(S.os);const m=String(S.os).match(/^OS([A-Z]{2})(\d+)$/);if(m){S.osLivre=S.osLivre||{};S.osLivre[m[1]]=+m[2];}
   if(d&&S.filaAntes&&S.fila[S.fila.length-1]===d[0]&&S.filaAntes.length===S.fila.length&&S.filaAntes.every(x=>S.fila.includes(x)))S.fila=S.filaAntes;
   if(d)loga(d[0],'abriu a venda e saiu sem atender','var(--muted)');S.filaAntes=null;S.os=null;S.dona=null;S.feito=false;topo();}
 function guardaAtual(){if(vendaVazia()){descartaVazia();return;}if(temVenda()){S.salvas[S.os]=snap();}S.os=null;}
@@ -1832,7 +1880,7 @@ function desisteVenda(motivo){if(!temVenda())return;const os=S.os,cli=val('nome'
   loga(d[0],'desistiu da venda '+os+' ('+cli+')'+(motivo?' · '+motivo:''),'#FF5A6E');
   if(!vendaVazia())try{cancelaVenda(motivo||'cliente não quis');}catch(e){console.error('cancelar',e);}
   if(window.NaveNuvem)NaveNuvem.evento('venda_desistida',os,{cliente:cli,motivo:motivo||'',total:(S.res||{}).tot||0,dona:d[0]},p?p[1]:null);
-  S.os=null;S.dona=null;S.feito=false;topo();renderFila();}
+  vaFim(os);S.os=null;S.dona=null;S.feito=false;topo();renderFila();}
 function temDinheiro(){if(!S.pags.length)return false;folha('Tem pagamento registrado',brl(S.pags.reduce((s,p)=>s+p.valor,0))+' já registrado nesta venda. Devolva ao cliente e tire o pagamento da lista, ou conclua a venda.',[{html:'<div class="av">‹</div><div><b>Voltar para a venda</b></div>',on:()=>{fechaSheet();show('venda');}}]);return true;}
 function vendaVirarOrc(){if(!temVenda()||temDinheiro())return;const o=orcDaVenda();
   if(!o.itens.length){folha('Nada para orçar ainda','Ponha pelo menos uma armação, lente ou produto na venda para virar orçamento.',[{html:'<div class="av">‹</div><div><b>Voltar para a venda</b></div>',on:fechaSheet}]);return;}
@@ -1876,7 +1924,7 @@ function novaVenda(e){
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('on'));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal==='varejo'));
   $('feito').hidden=true;topo();
-  renderFila();show('venda');render();
+  renderFila();show('venda');render();S.vaSig=vaSig(snap());
   $('hint').classList.remove('off');clearTimeout(S.hintT);S.hintT=setTimeout(()=>$('hint').classList.add('off'),5000);
 }
 
@@ -2008,7 +2056,7 @@ function destaca(t,q){t=String(t||'');const W=semAc(q).split(/\s+/).filter(w=>w.
   let o='',dentro=false;for(let i=0;i<t.length;i++){if(marc[i]&&!dentro){o+='<mark class="hl">';dentro=true;}if(!marc[i]&&dentro){o+='</mark>';dentro=false;}o+=esc(t[i]);}return o+(dentro?'</mark>':'');}
 function ssNomesHTML(c,q){const f=ssNomeCli(c),r=c.nome&&c.tipo==='PJ'&&c.fantasia&&semAc(c.nome)!==semAc(c.fantasia)?c.nome:'';
   return {tit:destaca(f,q),raz:r?`<span class="razao">Razão social: ${destaca(r,q)}</span>`:''};}
-async function ssCpf(){atacPg();
+async function ssCpf(){atacPg();setTimeout(vaCpf,0);
   const box=$('ssCli');if(!box)return;const d=val('cpf').replace(/\D/g,'');
   if(S.canal==='atacado'){atacUI();return;}
   if(S.ssCli&&S.ssCli.doc!==d&&!(S.ssCli.doc===''&&d===''))S.ssCli=null;
@@ -3381,7 +3429,7 @@ function fotosResolve(obj){const refs=[];const anda=(o)=>{if(Array.isArray(o))o.
     else if(o&&typeof o==='object')for(const k in o){const v=o[k];if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,k]);else if(v&&typeof v==='object')anda(v);}};
   anda(obj);if(!refs.length)return Promise.resolve(false);
   return Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);const u=FOTOS.get(id);if(u){o[k]=u;return;}return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);o[k]=u;}});})).then(()=>true);}
-function grava(){try{let atual=null;try{if(temVenda())atual=Object.assign(snap(),{pessoaId:S.pessoa&&S.pessoa[0]});}catch(_){}
+function grava(){try{let atual=null;try{vaMuda();if(temVenda())atual=Object.assign(snap(),{pessoaId:S.pessoa&&S.pessoa[0]});}catch(_){}
     const txt=JSON.stringify({regs:arqSepara(),seq:S.seq,fila:S.fila,log:S.log,st:S.st,salvas:S.salvas,atual},fotoRep);
     localStorage.setItem(BASE,txt);if(S.gravaErro){S.gravaErro=false;avisoGrava();}nuvemEnvia();return true;}
   catch(e){S.gravaErro=true;avisoGrava();nuvemEnvia();return false;}}
@@ -3389,7 +3437,7 @@ function grava(){try{let atual=null;try{if(temVenda())atual=Object.assign(snap()
 const NV={os:{},loja:null};
 function nvQuem(){return S.pessoa?S.pessoa[1]:(S.ger?S.ger[1]||null:null);}
 function nvLoja(){return {fila:S.fila,st:S.st,log:S.log.slice(0,300)};}
-function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;
+function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;vaAgenda();
   try{for(const r of S.regs){if(r.ex)continue;const j=JSON.stringify(r);if(NV.os[r.os]!==j){NV.os[r.os]=j;
       if(j.includes('"idb:')){const c=JSON.parse(j),q=nvQuem();fotosResolve(c).then(()=>{const cj=JSON.stringify(c);if(!cj.includes('"idb:'))NaveNuvem.salvarOS(r.os,c,q);else{NV.os[r.os]=null;console.error('nuvem: foto não encontrada no aparelho',r.os);}});}
       else NaveNuvem.salvarOS(r.os,JSON.parse(j),nvQuem());}}
@@ -3397,7 +3445,7 @@ function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;
 function nuvemRecebe(tipo,k,d){if(!d)return;S.nvAplicando=true;try{
   if(tipo==='os'){if(NV.os[k]===JSON.stringify(d))return;migra(d);const i=S.regs.findIndex(r=>r.os===k);
     if(i>=0)S.regs[i]=d;else{S.regs.push(d);S.regs.sort((a,b)=>(b.data||0)-(a.data||0));}
-    NV.os[k]=JSON.stringify(d);delete S.salvas[k];
+    NV.os[k]=JSON.stringify(d);delete S.salvas[k];VA.rem[k]={fim:true};if(temVenda()&&S.os===k)vaSaiDaTela(k,d.cancelada?'Venda cancelada':'Venda concluída','A '+k+' já foi '+(d.cancelada?'cancelada':'concluída')+' em outro aparelho.');
     const e=EQUIPE.find(x=>k.startsWith('OS'+x[3]));if(e){const n=parseInt(k.slice(2+e[3].length,6+e[3].length),10);if(n>(S.seq[e[0]]||0))S.seq[e[0]]=n;}
     atualizaPend();if(S.tela==='os')renderOS();
     else if(S.tela==='osd'&&S.osAberta===k&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('input,textarea,select,#edFaltas')))abrirOS(k);}
@@ -3405,6 +3453,8 @@ function nuvemRecebe(tipo,k,d){if(!d)return;S.nvAplicando=true;try{
     if(d.fila&&d.fila.length===EQUIPE.length)S.fila=d.fila;S.st=d.st||{};
     const vis=new Set(),log=[];for(const x of [...(d.log||[]),...S.log]){const c=x[0]+'|'+x[1]+'|'+x[2];if(!vis.has(c)){vis.add(c);log.push(x);}}
     S.log=log.sort((a,b)=>b[0]-a[0]).slice(0,400);NV.loja=JSON.stringify(nvLoja());if(S.tela==='fila')renderFila();}
+  else if(tipo==='estado'&&String(k).startsWith('venda:'))vaRecebe(String(k).slice(6),d);
+  else if(tipo==='estado'&&String(k).startsWith('foto:')){const id=String(k).slice(5);if(d.u){VA.fot[id]=1;FOTOS.set(id,d.u);FOTO_ID.set(d.u,id);idbPut(id,d.u).catch(()=>{});Object.values(S.salvas).forEach(x=>{if(JSON.stringify(x).includes(id))fotosResolve(x).catch(()=>{});});}}
   else if(tipo==='estado'&&String(k).startsWith('orc:')){const id=String(k).slice(4);if(!(S.orc&&S.orc.id===id)){S.orcs[id]=d;orcGrava(false);if(S.tela==='prod')renderOrcs();}}
   else if(tipo==='estado'&&k==='prazos'){S.prazo=d;try{localStorage.setItem('nave-prazos-v1',JSON.stringify(d));}catch(_){}}
   grava();}catch(e){console.error('nuvem',e);}finally{S.nvAplicando=false;}}
@@ -3553,6 +3603,7 @@ function registraVenda(semPag,entReg){setTimeout(grava,0);
     fotos:[...(S.oculos||[]).flatMap(o=>o.fotos||[]),...(S.fotos?.[1]||[]),...(promoAtiva()?S.fotos?.[2]||[]:[])],
     fichas:fichasTodas,recFotos:[...(S.recFotos||[])]});
   try{S.regs[0].fiscal=fiscalVenda(lista,R);}catch(e){console.error('fiscal',e);S.regs[0].fiscal={v:1,itens:[],erro:String(e&&e.message||e),pend:['Itens da nota não montados: conferir esta venda']};}
+  vaFim(S.os);
   if(S.cats.has('acessorios')&&acLinhas().length)S.regs[0].acs=acLinhas().map(i=>({ref:i.ref,d:i.d,q:i.q,p:i.p,pt:i.pt,un:i.un}));
   if(entReg){const r0=S.regs[0];r0.entBaixa=entReg;r0.eventos.push([Date.now(),`Entrada de ${entReg.pct}% (abaixo de 30%) · fechada por ${S.pessoa[1]} · comissão só conta quando o cliente pagar`]);}
   if(semPag){const r0=S.regs[0];r0.semPag=true;r0.semPagDesde=Date.now();r0.semPagMotivo=semPag;r0.eventos.push([Date.now(),'Cliente ainda não pagou ('+semPag+') · venda guardada por '+S.pessoa[1]]);}
@@ -4919,7 +4970,7 @@ function renderMais(){
     .map(([t,d])=>`<div class="osrow" style="--ec:var(--blue)"><div><b>${t}</b><small>${d}</small></div></div>`).join('')
     +`<div class="osrow" style="--ec:var(--red)"><div><b>Base de teste</b><small>${S.regs.length} OS · Zerar limpa só este aparelho e baixa de novo do banco</small></div><span class="r"><button class="chip" type="button" id="zera">Zerar</button> <button class="chip" type="button" id="exemplo">Carregar exemplos</button></span></div>`;
   $('zera').onclick=()=>{if(!confirmaZera.ok){confirmaZera.ok=true;$('zera').textContent='Toque de novo para apagar tudo';setTimeout(()=>{confirmaZera.ok=false},4000);return}
-    confirmaZera.ok=false;S.regs=[];S.seq={};S.salvas={};S.log=[];S.st={};S.fila=EQUIPE.map(e=>e[0]);try{localStorage.removeItem(BASE)}catch(_){}NV.os={};S.nvAplicando=true;grava();S.nvAplicando=false;if(window.NaveNuvem)NaveNuvem.repuxar();renderMais();};
+    confirmaZera.ok=false;Object.values(S.salvas).forEach(x=>vaFim(x.os,x));if(temVenda())vaFim(S.os);S.regs=[];S.seq={};S.salvas={};S.log=[];S.st={};S.fila=EQUIPE.map(e=>e[0]);try{localStorage.removeItem(BASE)}catch(_){}NV.os={};S.nvAplicando=true;grava();S.nvAplicando=false;if(window.NaveNuvem)NaveNuvem.repuxar();renderMais();};
   $('exemplo').onclick=()=>{seedExemplo();grava();renderMais();};
 }
 
@@ -5023,14 +5074,14 @@ function ocAtual(){ // o óculos que está na tela, pronto para guardar
   return {linhas:LG.map(r=>[r[0],r[1],r[2]]),fi,nome:nomeOcAtual(),paraQuem:{...S.paraQuem},fab:a?a.fab:null,dobro:dob,familia:familia(),total:Math.round(tot*100)/100,desc,promo,
     descr:a?`${FAB[a.fab].nome} ${a.produto}${dob?' · em dobro (2 pares)':''}`:'Óculos sem lente',
     fichas:[a?fichaDaVenda(1,''):null,dob?fichaDaVenda(2,''):null].filter(Boolean),fotos:[...(S.fotos[1]||[]),...(dob?S.fotos[2]||[]:[])],
-    g:{inputs,promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,desc:L.desc??null})),armModo:{1:S.armModo[1],2:S.armModo[2]},dot:{1:S.dot[1],2:S.dot[2]},
+    g:{inputs,promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,k:L.sel?lensK(L.sel):null,desc:L.desc??null})),armModo:{1:S.armModo[1],2:S.armModo[2]},dot:{1:S.dot[1],2:S.dot[2]},
       sinal:Object.fromEntries(Object.entries(S.sinal).filter(([k])=>/^rx[12]-/.test(k))),fotos:{1:[...(S.fotos[1]||[])],2:[...(S.fotos[2]||[])]}}};
 }
 function ocCarrega(g,copiaRx){ // põe um óculos na tela (ou limpa para um novo)
   const keep={};if(copiaRx)GRAU_IDS().filter(id=>/^rx1-|^m1-(dnp|perto|alt)/.test(id)).forEach(id=>keep[id]=$(id).value);
   const sinKeep=copiaRx?Object.fromEntries(Object.entries(S.sinal).filter(([k])=>/^rx1-/.test(k))):{};
   GRAU_IDS().forEach(id=>{const e=$(id);e.value=g?(g.inputs[id]||''):(keep[id]||'');e.disabled=false;e.dataset.ant=e.value;e.classList.remove('ia','sug');});
-  S.promo=g?g.promo:'nao';S.lens=g?g.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null})):[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];
+  S.promo=g?g.promo:'nao';S.lens=g?g.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:lensAcha(L.sel,L.k),desc:L.desc??null})):[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];
   S.armModo[1]=g?g.armModo[1]:'cat';S.armModo[2]=g?g.armModo[2]:'cat';S.dot[1]=g?g.dot[1]:null;S.dot[2]=g?g.dot[2]:null;
   Object.keys(S.sinal).filter(k=>/^rx[12]-/.test(k)).forEach(k=>delete S.sinal[k]);Object.assign(S.sinal,g?g.sinal:sinKeep);
   document.querySelectorAll('[data-sg]').forEach(b=>{const p=S.sinal[b.dataset.sg]==='+';b.textContent=p?'+':'−';b.classList.toggle('pos',p)});
