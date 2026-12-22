@@ -3,10 +3,10 @@
 // nota na ENTREGA dos óculos com o valor total; NFC-e 5.102 no balcão (inclusive cliente de outro estado);
 // Simples Nacional, CSOSN 102; uma nota ativa por OS (a referência da Focus é fixa por OS, então não duplica).
 // O token da Focus fica só aqui (cofre do Supabase: FOCUS_TOKEN_HOMOLOGACAO / FOCUS_TOKEN_PRODUCAO).
-// Ações: previa (não envia nada), status, emitir, consultar, cancelar (PIN da gerência, até 24 h),
+// Ações: previa (não envia nada), status, emitir, consultar, cancelar (PIN da gerência, até 30 min da autorização),
 // pendentes (fila: reenvia o que ficou sem resposta da Focus/Sefaz, sem duplicar).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { montaNFCe } from "./monta.ts";
+import { dentroDoPrazoCancelar, montaNFCe } from "./monta.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -166,8 +166,9 @@ Deno.serve(async (req) => {
     if (motivo.length < 15) return json({ erro: "motivo", msg: "O motivo precisa ter pelo menos 15 letras." }, 400);
     const { data: pinOk } = await adm.rpc("_ger_pin_ok", { p_por: String(b.por || ""), p_pin: String(b.pin || "") });
     if (pinOk !== true) return json({ erro: "pin", msg: "PIN da gerência não confere." }, 403);
-    if (Date.now() - new Date(nota.criado_em).getTime() > 24 * 3600e3)
-      return json({ erro: "prazo", msg: "Passou de 24 h: o cupom não pode mais ser cancelado. Fazer a regularização (NPF 147/2022 / NPF DRE 38/2022) com a contadora." }, 409);
+    /* 22/12/2026: no Paraná a NFC-e só pode ser cancelada em até 30 min da AUTORIZAÇÃO (RICMS/PR, Decreto 10.858/2018), não 24 h da criação */
+    if (!dentroDoPrazoCancelar(nota.resposta?.danfe?.dh_recbto, nota.criado_em, new Date()))
+      return json({ erro: "prazo", msg: "Passou de 30 minutos da autorização: o cupom não pode mais ser cancelado. Falar com a contadora para regularizar." }, 409);
     if (!token) return json({ erro: "sem_token" }, 503);
     const r = await focus("DELETE", `/v2/nfce/${encodeURIComponent(nota.ref)}`, { justificativa: motivo.slice(0, 255) });
     if (r.j?.status === "cancelado") {

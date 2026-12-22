@@ -186,7 +186,7 @@
     return form(O.prev, esc(j.msg || 'Não deu certo agora (' + (j.erro || j._http) + '). Tente de novo.'));
   }
   function telaCancelar() {
-    modal('<h2>Cancelar o cupom</h2><p class="sub">NFC-e nº ' + esc(O.nota.numero) + ' · OS ' + esc(O.os) + ' · só até 24 h depois de emitido</p>' +
+    modal('<h2>Cancelar o cupom</h2><p class="sub">NFC-e nº ' + esc(O.nota.numero) + ' · OS ' + esc(O.os) + ' · só até 30 minutos depois de emitido</p>' +
       '<label for="cfMot">Motivo (mínimo 15 letras)</label><input type="text" id="cfMot" placeholder="Ex.: cliente desistiu da compra na hora">' +
       '<label>Quem autoriza</label><div style="display:flex;gap:8px"><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="pai" checked> Synnuhê</label><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="mae"> Rubia</label></div>' +
       '<label for="cfPin">PIN da gerência</label><input type="text" id="cfPin" inputmode="numeric" autocomplete="off" maxlength="4" style="-webkit-text-security:disc">' +
