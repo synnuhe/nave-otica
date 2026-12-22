@@ -138,12 +138,12 @@
     setTimeout(ve, 1200); }
   function vistaNota(n, extra) {
     var hom = n.ambiente !== 'producao', ehPc = !(/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-    var pode24 = Date.now() - new Date(n.criado_em).getTime() < 24 * 3600e3;
+    var aut = new Date(((n.resposta || {}).danfe || {}).dh_recbto || n.criado_em).getTime(), pode30 = Date.now() - aut < 30 * 60e3; /* PR: 30 min da autorização */
     modal('<h2>Cupom fiscal emitido' + (hom ? '<span class="hm">TESTE</span>' : '') + '</h2><p class="sub">OS ' + esc(n.os) + (O.nome ? ' · ' + esc(O.nome) : '') + '</p>' +
       '<div class="ok">✓ NFC-e nº ' + esc(n.numero || '') + ' · série ' + esc(n.serie || '') + '<br><span style="font-weight:600">R$ ' + brl(n.valor) + (n.cpf_cnpj ? ' · CPF ' + esc(fmtCpf(n.cpf_cnpj)) : ' · sem CPF') + '</span></div>' + (extra || '') +
       '<button class="bt p" data-cf="bema">🖨 Imprimir na Bematech</button>' + (ehPc ? '<button class="bt" data-cf="aqui">Imprimir neste computador</button>' : '') +
       (O.tel ? '<button class="bt v" data-cf="zap">💬 Mandar o cupom no WhatsApp do cliente</button>' : '') + (linkCupom(n) ? '<button class="bt" data-cf="link">🔗 Abrir o cupom</button>' : '') +
-      (O.podeCancelar && pode24 ? '<button class="bt r" data-cf="cancelar">Cancelar este cupom</button>' : '') + bFechar);
+      (O.podeCancelar && pode30 ? '<button class="bt r" data-cf="cancelar">Cancelar este cupom</button>' : '') + bFechar);
     liga(document.getElementById('cfM'));
   }
   function form(prev, msgErro) {
@@ -170,8 +170,16 @@
     carregando('Conferindo se a venda já está salva…');
     if (O.antes) { try { var okS = await O.antes(); if (okS === false) return form(O.prev, 'Esta venda ainda não foi salva na nuvem (sem internet?). Confira a internet e tente de novo.'); } catch (e) {} }
     carregando('Enviando para a Sefaz… (até 30 segundos)');
-    var j; try { j = await chama({ acao: 'emitir', os: O.os, cpf: O.cpf, pix_chave: pix, quem: O.quem || '' }); } catch (e) { return form(O.prev, 'Sem internet agora. Nada foi emitido. Confira a internet e tente de novo.'); }
+    var j; try { j = await chama({ acao: 'emitir', os: O.os, cpf: O.cpf, pix_chave: pix, quem: O.quem || '' }); } catch (e) { return semResposta(); }
     tratar(j);
+  }
+  /* a internet caiu depois do envio: o cupom PODE ter saído. Nunca dizer que nada foi emitido; perguntar ao servidor antes. */
+  async function semResposta() {
+    carregando('A internet falhou. Vendo se o cupom saiu…');
+    for (var i = 0; i < 3; i++) { await new Promise(function (r) { setTimeout(r, 1500); });
+      try { var s = await chama({ acao: 'status', os: O.os }); if (s && !s.erro) { if (!s.nota || s.nota.status === 'cancelado') return form(O.prev, 'A internet falhou e o cupom não chegou a ser enviado. Pode tentar de novo.'); return tratar({ status: s.nota.status, nota: s.nota }); } } catch (e) {} }
+    modal('<h2>Não sei ainda se o cupom saiu</h2><p class="sub">OS ' + esc(O.os) + '</p><div class="av"><b>A internet caiu durante a emissão.</b> O cupom pode ter saído. Quando a internet voltar, toque em Conferir: o sistema mostra o que aconteceu e não faz outro cupom.</div><button class="bt p" data-cf="voltar">Conferir agora</button>' + bFechar);
+    liga(document.getElementById('cfM'));
   }
   function tratar(j) {
     if (j.nota) O.nota = j.nota;
