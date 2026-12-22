@@ -243,12 +243,12 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 | ID | Item | Estado | Observação |
 |---|---|---|---|
 | FIS-010 | Conta na Focus NFe e empresa emitente cadastradas (21/12/2026); contratar o plano Retail antes do fim do teste grátis | Parcial · configuração de painel, não testada pela NAVE | Synnuhê |
-| FIS-011 | Ambientes separados (homologação × produção) e tokens separados no cofre do Supabase | Implementado no código · não testado | Tokens: só o Synnuhê cadastra |
+| FIS-011 | Ambientes separados (homologação × produção) e tokens separados no cofre do Supabase | Implementado no código · trava de produção com duas chaves na branch `fiscal/homologacao` (22/12/2026, [L], não publicada) | Tokens: só o Synnuhê cadastra. Produção exige também o segredo `FISCAL_PRODUCAO_LIBERADA` |
 | FIS-012 | Certificado A1 enviado direto à Focus | Concluído no painel (21/12/2026) · não testado pela NAVE | Vencimento e renovação: privado |
 | FIS-013 | Controle de vencimento do certificado + procedimento de renovação | Não implementado | Lembrete antes do vencimento |
 | FIS-014 | CSC de homologação e de produção (sem derrubar o do SS) | CSCs e identificadores recebidos da contadora e cadastrados na Focus pelo Synnuhê (21/12/2026) · confirmar que coexistem com o do SS | Valores nunca no repositório |
 | FIS-015 | Requisitos do PR e credenciamento do emitente | Aguardando recurso externo | Contadora |
-| FIS-016 | Autorização de Uso de Sistema (UPD/Receita PR) para os modelos 65 e 55, sem encerrar a do SS Ótica | Solicitada (21/12/2026) · aguardando o reconhecimento pelo fornecedor (chamado na Focus em andamento) | Synnuhê / Focus |
+| FIS-016 | Autorização de Uso de Sistema (UPD/Receita PR) para os modelos 65 e 55, sem encerrar a do SS Ótica | Reconhecida pela Focus em 21/12/2026 (chamado respondido "processo realizado com sucesso") · falta provar com a 1ª nota de homologação | Synnuhê / Focus |
 | FIS-017 | Tokens da API da Focus: gerar novos antes do primeiro uso e guardar só no cofre do ambiente onde a função roda | Pendente | Synnuhê |
 
 ### E.3 Configuração tributária (nada presumido; tudo com [C])
@@ -279,7 +279,7 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 ### E.5 Cancelamentos e eventos
 | ID | Item | Estado |
 |---|---|---|
-| FIS-040 | Cancelamento até 24 h (PIN da gerência) | Implementado no código · não homologado |
+| FIS-040 | Cancelamento até 30 min da autorização da Sefaz (regra do PR; era 24 h da criação) com PIN da gerência | Corrigido na branch `fiscal/homologacao` em 22/12/2026 · [L] · não publicado nem homologado |
 | FIS-041 | Fora do prazo: regularização (NPF 147/2022 e NPF DRE 38/2022), CFOP exato em aberto | Aguardando [C] |
 | FIS-042 | Inutilização de numeração | Não implementado |
 | FIS-043 | Carta de correção (só NF-e) | Não implementado |

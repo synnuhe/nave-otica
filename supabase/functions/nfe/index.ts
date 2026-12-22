@@ -6,7 +6,7 @@
 // Ações: previa (não envia nada), status, emitir, consultar, cancelar (PIN da gerência, até 30 min da autorização),
 // pendentes (fila: reenvia o que ficou sem resposta da Focus/Sefaz, sem duplicar).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { dentroDoPrazoCancelar, montaNFCe } from "./monta.ts";
+import { ambienteFiscal, dentroDoPrazoCancelar, montaNFCe } from "./monta.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -39,7 +39,8 @@ Deno.serve(async (req) => {
 
   const { data: cfgRow } = await adm.from("nave_config").select("valor").eq("chave", "fiscal").maybeSingle();
   const cfg: any = cfgRow?.valor || {};
-  const amb = cfg.ambiente === "producao" ? "producao" : "homologacao";
+  const { amb, bloqueado } = ambienteFiscal(cfg.ambiente, Deno.env.get("FISCAL_PRODUCAO_LIBERADA"));
+  if (bloqueado) return json({ erro: "producao_bloqueada", msg: "Produção fiscal bloqueada neste ambiente: só homologação." }, 423);
   const token = Deno.env.get(amb === "producao" ? "FOCUS_TOKEN_PRODUCAO" : "FOCUS_TOKEN_HOMOLOGACAO");
 
   const focus = async (metodo: string, caminho: string, corpo?: unknown) => {

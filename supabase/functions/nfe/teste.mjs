@@ -1,5 +1,5 @@
 // Teste do montador da NFC-e: node --experimental-strip-types teste.mjs <venda.json> ...
-import { montaNFCe, cpfValido, codPag, dentroDoPrazoCancelar } from './monta.ts';
+import { montaNFCe, cpfValido, codPag, dentroDoPrazoCancelar, ambienteFiscal } from './monta.ts';
 import fs from 'node:fs';
 const cfg={cnpj:'19889796000103',csosn:'102',cfop_dentro:'5102',texto_simples:'Documento emitido por ME ou EPP optante pelo Simples Nacional.',ncm_padrao:{lente_contato:'90013000'},cest_lente_contato:'2805700'};
 let falhas=0;const ok=(c,m)=>{if(!c){falhas++;console.log('FALHOU:',m);}};
@@ -29,6 +29,10 @@ for(const arq of process.argv.slice(2)){const r=JSON.parse(fs.readFileSync(arq,'
  const v2=JSON.parse(JSON.stringify(v));delete v2.pags[0].aut;m=montaNFCe(v2,{...cfg,pag_integracao:'integrado',credenciadora:{cnpj:'01027058000191'}},{},{});ok(m.problemas.some(x=>/autoriza/.test(x)),'integrado sem codigo bloqueia');}
 /* venda antiga sem itens */
 const v=montaNFCe({os:'X',total:100,pags:[]},cfg,{});ok(v.problemas.length&&!v.payload,'venda antiga bloqueia');
+/* trava de produção */
+{const a=(c,l)=>{const x=ambienteFiscal(c,l);return x.amb+'/'+x.bloqueado;};
+ ok(a('homologacao')==='homologacao/false'&&a(undefined)==='homologacao/false','homologacao livre');ok(a('producao')==='homologacao/true'&&a('producao','true')==='homologacao/true','producao sem segredo bloqueia');
+ ok(a('homologacao','sim')==='homologacao/false','segredo sozinho nao liga producao');ok(a('producao','sim')==='producao/false','as duas chaves ligam');}
 /* cancelamento: 30 min contados da autorização da Sefaz */
 {const A='2026-12-22T14:00:00-03:00',c='2026-12-22T13:00:00-03:00',em=(h)=>new Date('2026-12-22T'+h+'-03:00');
  ok(dentroDoPrazoCancelar(A,c,em('14:29:59')),'29m59 da autorizacao cancela');ok(dentroDoPrazoCancelar(A,c,em('14:30:00')),'30 min cancela');ok(!dentroDoPrazoCancelar(A,c,em('14:30:01')),'30m01 bloqueia');

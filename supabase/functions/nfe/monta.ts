@@ -36,6 +36,12 @@ export function ncmCoerente(tipo: string, ncm: string) {
   if (tipo === "solar") return /^9004/.test(ncm);
   return true;
 }
+/* trava de produção (homologação fiscal, 22/12/2026): produção só vale com as DUAS chaves — ambiente "producao" na configuração
+   E o segredo FISCAL_PRODUCAO_LIBERADA = "sim" no cofre daquele projeto. Só com a configuração, fica bloqueada: não cai calada em homologação. */
+export function ambienteFiscal(ambienteCfg: any, liberada: any) {
+  const pedeProducao = ambienteCfg === "producao", ok = pedeProducao && liberada === "sim";
+  return { amb: ok ? "producao" : "homologacao", bloqueado: pedeProducao && !ok };
+}
 /* prazo de cancelamento da NFC-e no Paraná: 30 min da autorização da Sefaz (dhRecbto do protocolo).
    Sem essa data, conta da criação da nota, que é sempre anterior: nunca libera além do prazo. */
 export function dentroDoPrazoCancelar(autorizadaEm: any, criadoEm: any, agora: Date) {
