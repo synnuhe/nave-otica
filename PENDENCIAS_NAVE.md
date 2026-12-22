@@ -213,7 +213,7 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 ---
 
 ### VEN-020 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação das telas · 22/12/2026
-Acessórios por código (toque, busca, `25x138`), quantidade e preço por peça, itens com código na nota e no comprovante; cliente sem identificação; tela final com o cupom em primeiro; sem cartão de retirada quando levou na hora. O botão antigo "Nota fiscal pendente › Emitir" só marcava como emitida: agora abre o cupom de verdade. Teste: `testes/acessorios.py`. Ao implantar, aplicar antes `supabase/propostas/PROPOSTA_20261222_ss_acessorios.sql`.
+Acessórios por código ou nome (a lista só aparece ao digitar; `25x138` também vale), quantidade e preço por peça, itens com código na nota e no comprovante; cliente sem identificação; tela final com o cupom em primeiro; sem cartão de retirada quando levou na hora. Três papéis com nomes separados: Comprovante de compra (sem lente, pago, levado na hora), Via do cliente (óculos a retirar) e Cupom fiscal. O botão antigo "Nota fiscal pendente › Emitir" só marcava como emitida: agora abre o cupom de verdade. Teste: `testes/acessorios.py`. Ao implantar, aplicar antes `supabase/propostas/PROPOSTA_20261222_ss_acessorios.sql`.
 
 ### VEN-021 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
 Venda aberta e abandonada sem preencher nada: não fica em aberto, o número volta para a próxima venda do aparelho e a vez na fila é devolvida. O número (e as sub-OS) continua nascendo no começo da venda. Venda zerada não diz mais "quitada". Atacado abre com as bolinhas e o preço. PIN pelo teclado do computador.
@@ -226,6 +226,9 @@ Catálogo atualizado com a exportação do SS: 99 produtos novos e 10 com preço
 
 ### FIS-072 · Fiscal · P1 · [C] · Pendente · 22/12/2026
 Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2005, cl. 3ª, § 9º; exceção: complementar). "Transformar cupom em nota" (CFOP 5.929) não deve ser implementado. CPF ou CNPJ e o modelo da nota se decidem antes de emitir. Confirmar com a contadora: CNPJ na NFC-e e caminho quando o cliente pede depois.
+
+### FIS-074 · Fiscal · P2 · [C] · Pendente · 22/12/2026
+Venda mista: óculos com lente para retirar depois e item levado na hora na mesma OS. Hoje sai um cupom só, na entrega. Confirmar com a contadora se o item levado na hora precisa de cupom no dia.
 
 ### FIS-073 · Fiscal · P1 · [C] · Pendente · 22/12/2026
 NCM 9003.90.90 (partes de armação) em 128 acessórios do catálogo, inclusive sacola, estojo, flanela e limpa-lentes. Há serviços no mesmo grupo (Montagem, Conserto Mola), que podem não caber em NFC-e. Nada alterado.

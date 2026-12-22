@@ -357,8 +357,6 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .acres{display:grid;gap:6px}.acres:empty{display:none}
 .acres button{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid rgba(34,229,255,.35);background:rgba(34,229,255,.07);color:var(--ink);font:inherit;cursor:pointer}
 .acres i{font-style:normal;font-weight:800;color:var(--cyan2);min-width:42px}.acres em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
-.acnq{font-weight:800;font-size:15px;color:var(--cyan2);line-height:1}
-#acTop .dchip{min-height:64px;justify-content:center;min-width:0}#acTop .dchip b{max-width:100%;overflow-wrap:anywhere}
 .accar{display:grid;gap:8px}.accar:empty{display:none}
 .acl{display:grid;grid-template-columns:1fr auto auto auto;gap:6px 14px;align-items:center;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
 .acl .nm b{display:block;font-size:16px}.acl .nm small{color:var(--muted);font-size:13px}
@@ -366,7 +364,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .acl .x{font-size:15px;color:var(--muted);background:transparent}
 .acl .qt input{width:64px;text-align:center;font-weight:800;padding:0 4px}.acl .pu{width:104px;text-align:right}
 .acl .tt{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--muted);font-size:14px}.acl .tt b{color:var(--ink);font-variant-numeric:tabular-nums}
-@media (max-width:620px){.acl{grid-template-columns:1fr auto}.acl .nm{grid-column:1}.acl .x{grid-column:2;grid-row:1}}
+@media (max-width:620px){.acl{grid-template-columns:1fr auto}.acl .nm{grid-column:1}.acl .x{grid-column:2;grid-row:1;justify-self:end}}
 .cartl{margin:-4px 0 8px;padding:4px 0 6px 10px;border-left:2px solid rgba(120,170,255,.2)}
 .sum .cartl .cr{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:6px 0;font-size:14px}
 .cartl .cn{color:var(--muted)}.cartl em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
@@ -1224,10 +1222,8 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 
     <section class="sec avulsa" id="sec-acessorios" hidden>
       <header><h2>Acessórios</h2><span class="tag" id="st-acessorios"></span></header>
-      <div class="f"><label for="acQ">Código ou nome</label><input class="in code" id="acQ" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="138, sacola ou 25x138"></div>
+      <div class="f"><label for="acQ">Código ou nome</label><input class="in code" id="acQ" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="sacola ou 138"></div>
       <div id="acRes" class="acres"></div>
-      <div class="lbl" id="acTopL">Mais vendidos · toque para pôr 1</div>
-      <div class="dgrid" id="acTop"></div>
       <div class="accar" id="acCar"></div>
       <div class="chips"><button class="chip" type="button" id="acOutro">+ Outro item, sem código</button></div>
       <input type="hidden" id="acDesc"><input type="hidden" id="acPreco">
@@ -1935,15 +1931,13 @@ async function acCarrega(){if(AC.L.length&&Date.now()-AC.t<3600e3)return;if(!win
   try{const r=await NaveNuvem.api('POST','rpc/ss_acessorios',{});if(!Array.isArray(r)||!r.length)return;AC.L=r.map(x=>({ref:String(x.ref),d:x.descricao,p:+x.preco||0,un:x.un||'UN',g:x.grupo||null}));AC.t=Date.now();
     try{localStorage.setItem('nave-acessorios',JSON.stringify(AC));}catch(_){}if(S.cats.has('acessorios'))acUI();}catch(_){}}
 function acBusca(q){q=norm(String(q||'')).trim();if(!q)return [];const W=q.split(/\s+/),ex=AC.L.filter(x=>norm(x.ref)===q||(/^\d+$/.test(q)&&/^\d+$/.test(x.ref)&&+x.ref===+q));
-  return ex.concat(AC.L.filter(x=>!ex.includes(x)&&W.every(w=>norm(x.ref+' '+x.d).includes(w)))).slice(0,6);}
+  return ex.concat(AC.L.filter(x=>!ex.includes(x)&&W.every(w=>norm(x.ref+' '+x.d).includes(w)))).slice(0,10);}
 function acSepara(v){const m=String(v||'').trim().match(/^(\d{1,4})\s*[x*×]\s*(.+)$/i);return m?{q:Math.max(1,+m[1]),t:m[2].trim()}:{q:1,t:String(v||'').trim()};}
 function acPoe(x,q){S.acs=S.acs||[];const a=S.acs.find(i=>i.ref&&i.ref===x.ref);if(a)a.q=Math.min(9999,a.q+q);else S.acs.push({ref:x.ref,d:x.d,q,p:x.p,pt:x.p,un:x.un,g:x.g});acMudou();}
 function acLinhas(){return (S.acs||[]).filter(i=>i.q>0);}
 function acSoma(){const L=acLinhas();$('acDesc').value=L.map(i=>i.q+'× '+(i.d||'Outro item')).join(' + ');const v=r2(L.reduce((t,i)=>t+r2(i.q*i.p),0));$('acPreco').value=v?fmtP(v):'';
   $('acDescBox').hidden=!L.length;if(!L.length)$('acDescP').value='';
-  document.querySelectorAll('[data-actot]').forEach(e=>{const i=S.acs[+e.dataset.actot];if(i){e.textContent=brl(r2(i.q*i.p));e.previousElementSibling.textContent=i.q+' × '+brl(i.p);}});acTopUI();status();}
-function acTopUI(){const Q={};acLinhas().forEach(i=>{if(i.ref)Q[i.ref]=i.q;});const T=AC.L.slice(0,12);$('acTopL').hidden=!T.length;
-  $('acTop').innerHTML=T.map(x=>`<button class="dchip${Q[x.ref]?' on':''}" type="button" data-acref="${esc(x.ref)}">${Q[x.ref]?`<span class="acnq">${Q[x.ref]}×</span>`:''}<b>${esc(x.d)}</b><small>${brl(x.p)}</small></button>`).join('');}
+  document.querySelectorAll('[data-actot]').forEach(e=>{const i=S.acs[+e.dataset.actot];if(i){e.textContent=brl(r2(i.q*i.p));e.previousElementSibling.textContent=i.q+' × '+brl(i.p);}});status();}
 function acUI(){const L=S.acs||[];
   $('acCar').innerHTML=L.map((i,n)=>`<div class="acl"><div class="nm">${i.ref?`<b>${esc(i.d)}</b><small>código ${esc(i.ref)}${i.pt!==i.p?' · tabela '+brl(i.pt):''}</small>`:`<input class="in" data-acd="${n}" autocomplete="off" placeholder="O que é?" aria-label="Descrição" value="${esc(i.d||'')}">`}</div>
     <div class="qt"><button type="button" data-acm="${n}" aria-label="Tirar um">−</button><input class="in" data-acq="${n}" inputmode="numeric" aria-label="Quantidade" value="${i.q}"><button type="button" data-acp="${n}" aria-label="Pôr mais um">+</button></div>
@@ -2789,7 +2783,7 @@ $('fim').onclick=()=>{const {saldo}=totais();
   const pg=S.pags.map(p=>`${p.meio}${p.meio==='Crédito'?' '+p.parc+'x':''} ${brl(p.valor)}`).join(' + ')||'sem entrada';
   $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>${(()=>{const pv=viaPrevisao(r0);return pv?`<div class="pvbox">📅 Previsão de entrega: <b>${fmtPv(pv)}</b><small>conta só dias úteis (sem sábado, domingo e feriado) + ${cfgPrazo().montagem||0} de montagem</small></div>`:'';})()}Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
     ${faltasOS(r0).length?`<div class="faltabox"><b>⚠ Faltam dados para o laboratório</b>${faltasOS(r0).map(x=>`<div><span>${x.sub}</span><em>${x.itens.join(' · ')}</em></div>`).join('')}<button type="button" class="chip on" id="feitoCompletar">Completar agora</button></div>`:''}
-    ${r0.semPag?`<div class="faltabox"><b>⏳ Cliente ainda não pagou · ${esc(r0.semPagMotivo||'')}</b><div><span>A ficha do laboratório e a via do cliente liberam quando o cliente pagar.</span></div><div><span>Quando ele voltar: abra a OS e registre o pagamento.</span></div></div><div class="chips" style="margin-top:12px"><button class="chip on" type="button" id="feitoOS">Abrir a OS</button></div>`:''}<div class="chips" style="margin-top:12px${r0.semPag?';display:none':''}">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}${levouNaHora(r0)?'<button class="chip on" type="button" id="feitoCupom">🧾 Emitir cupom fiscal</button><button class="chip" type="button" id="feitoVia">Imprimir comprovante</button>':'<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button>'}${r0.semPag?'':'<button class="chip" type="button" id="feitoOS">Abrir a OS</button>'}</div>`;status();
+    ${r0.semPag?`<div class="faltabox"><b>⏳ Cliente ainda não pagou · ${esc(r0.semPagMotivo||'')}</b><div><span>A ficha do laboratório e a via do cliente liberam quando o cliente pagar.</span></div><div><span>Quando ele voltar: abra a OS e registre o pagamento.</span></div></div><div class="chips" style="margin-top:12px"><button class="chip on" type="button" id="feitoOS">Abrir a OS</button></div>`:''}<div class="chips" style="margin-top:12px${r0.semPag?';display:none':''}">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}${levouNaHora(r0)?'<button class="chip on" type="button" id="feitoCupom">🧾 Emitir cupom fiscal</button><button class="chip" type="button" id="feitoVia">Imprimir comprovante de compra</button>':'<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button>'}${r0.semPag?'':'<button class="chip" type="button" id="feitoOS">Abrir a OS</button>'}</div>`;status();
   const os=S.os;hstUI();$('feitoCompletar')&&($('feitoCompletar').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),80);});$('feitoFicha')&&($('feitoFicha').onclick=()=>imprimirFicha(os));$('feitoOS').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);};$('feitoVia').onclick=()=>imprimirVia(os);$('feitoCupom')&&($('feitoCupom').onclick=()=>abrirCupom(r0,S.pessoa));};
 /* sem lente, sem saldo e pago: a mercadoria sai agora, então o cupom é o passo principal */
 function levouNaHora(r){return !!r&&!!window.NaveCupom&&!r.semPag&&r.etapa===4&&!fichasDe(r).length&&saldoDe(r)<=0.004;}
@@ -4087,12 +4081,12 @@ function abrirOS(os){
     <div class="fprevs" id="fprevs">${fichasDe(r).map(f=>`<div class="fprev"><div class="fpi">${fichaCorpo(f)}</div></div>`).join('')}</div>
     <button class="btn alt" type="button" id="fImp">🖨 Imprimir ficha · meia folha A4</button>
     <p class="note">${fichasDe(r).length>1?'As duas fichas (1º e 2º par) saem na mesma folha A4: corte na linha do meio.':'Sai na metade de cima da folha A4: corte na linha pontilhada.'}</p></div>`:''}
-  <div class="sec"><header><h2>Via do cliente</h2><span class="tag t-mute">via + cartão de cada óculos</span></header>
-    <button class="btn alt" type="button" id="fVia">🧾 Imprimir via do cliente</button>
-    <p class="note">Em cima, o pedido: o que comprou, como pagou e o que falta pagar. Embaixo, um cartão com QR para cada óculos.</p></div>
+  <div class="sec"><header><h2>${viaNome(r)}</h2><span class="tag t-mute">${soCompra(r)?'não é o cupom fiscal':'via + cartão de cada óculos'}</span></header>
+    <button class="btn alt" type="button" id="fVia">🧾 Imprimir ${soCompra(r)?'comprovante de compra':'via do cliente'}</button>
+    <p class="note">${soCompra(r)?'O que comprou, quantidade, preço e como pagou.':'Em cima, o pedido: o que comprou, como pagou e o que falta pagar. Embaixo, um cartão com QR para cada óculos.'}</p></div>
   ${r.fiscal&&!r.semPag&&!r.ex?`<div class="sec"><header><h2>Cupom fiscal</h2><span class="tag ${cupomDe(r).numero&&!cupomDe(r).cancelado?'t-green':'t-mute'}">${cupomTxt(r)}</span></header>
     <button class="btn alt" type="button" id="fCupom">🧾 ${cupomDe(r).numero&&!cupomDe(r).cancelado?'Ver, imprimir ou mandar o cupom':'Emitir cupom fiscal'}</button>
-    <p class="note">O cupom sai na entrega dos óculos, com o valor total da venda. O sinal não leva cupom.</p></div>`:''}
+    <p class="note">${soCompra(r)?'O cliente já levou: o cupom sai agora, com ou sem CPF.':'O cupom sai na entrega dos óculos, com o valor total da venda. O sinal não leva cupom.'}</p></div>`:''}
   <div class="sec"><header><h2>Cliente</h2></header>
     <div class="kv"><span>Nome</span><b>${esc(r.cli.nome||'—')}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
   </div>
@@ -4237,7 +4231,7 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   // ===== lado esquerdo =====
   const L=7,R=100;
   if(logo){const h=13,w=logo.width*h/logo.height;c.drawImage(logo,mm(L),mm(6),mm(w),mm(h));}
-  F(6.5,700);T('VIA DO CLIENTE',R,9,'#666','right');F(14,800);T(r.os,R,15.5,'#111','right');
+  F(6.5,700);T(viaNome(r).toUpperCase(),R,9,'#666','right');F(14,800);T(r.os,R,15.5,'#111','right');
   F(6.5);T('Data da compra: '+new Date(r.data).toLocaleDateString('pt-BR'),R,19.5,'#444','right');
   c.fillStyle='#111';c.fillRect(mm(L),mm(22),mm(R-L),mm(.5));
   F(6.5,700);T('CLIENTE',L,27,'#666');F(10,700);T(corta(r.cli.nome||'—',R-L),L,31.5);
@@ -4252,13 +4246,13 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T('Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
   // lista dos óculos (o QR de cada um fica no cartão embaixo, nunca na via)
   {const FS=viaCartoes(r),dois=FS.length>4,cw=dois?(R-L)/2:R-L,rows=dois?Math.ceil(FS.length/2):FS.length,lh=Math.min(4.6,20/rows);
-    F(6.5,700);T(FS[0].semLente?'SEU PEDIDO':FS.length===1?'SEU ÓCULOS':'SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T(FS.length===1?'O QR está no cartão abaixo':'O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
+    F(6.5,700);T(FS[0].semLente?'SEU PEDIDO':FS.length===1?'SEU ÓCULOS':'SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T(soCompra(r)?'':FS.length===1?'O QR está no cartão abaixo':'O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
     c.fillStyle='#111';c.fillRect(mm(L),mm(64.6),mm(R-L),mm(.3));
     FS.forEach((f,i)=>{const col=dois?Math.floor(i/rows):0,row=dois?i%rows:i,x=L+col*cw,y=68.4+row*lh,pv=prevFicha(r,f);
       F(dois?6:7,800);T(String(i+1),x,y,'#111');F(dois?6:7,700);T(corta(f.sub,dois?24:30),x+3.5,y,'#111');F(dois?5.6:6.6);
       const dt=pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—';const wd=c.measureText(dt).width/s;
       T(f.semLente?(saldoDe(r)>0.004?'ao pagar o restante':'levou na hora'):dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
-  F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
+  F(6.5,700);T(soCompra(r)?'Obrigado pela compra!':'Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
   F(5.6);T('Litz Armações · R. Desembargador Westphalen, 295, 5º andar, sala 55',(L+R)/2,92.4,'#555','center');T('Centro · Curitiba/PR · WhatsApp (41) 99604-1359',(L+R)/2,95,'#555','center');
   // ===== lado direito =====
   const L2=110,R2=203;F(6.5,700);T('O QUE VOCÊ COMPROU',L2,9,'#666');
@@ -4299,7 +4293,7 @@ function desenhaCartoes(c,r,W,Y0){const s=W/210,mm=x=>x*s;const F=(pt,w)=>c.font
     F(5.6,700);T('Apresente este cartão para retirar.',x+cw/2,y+45,'#111','center');});}
 async function viaCanvas(r){const W=2480,h3=Math.round(W*99/210),lin=Math.ceil(viaCartoes(r).length/4),H=Math.round(W*Math.min(297,99+3+lin*49.5+1)/210);
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
-  desenhaVia(c,r,W,h3,await fichaImg(LOGO));desenhaCartoes(c,r,W,99+3);return cv;}
+  desenhaVia(c,r,W,h3,await fichaImg(LOGO));if(!soCompra(r))desenhaCartoes(c,r,W,99+3);return cv;}
 function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=0;const add=x=>{const u=typeof x==='string'?enc.encode(x):x;partes.push(u);tam+=u.length;};
   const obj=(id,f)=>{offs[id]=tam;add(id+' 0 obj\n');f();add('\nendobj\n');};const hpt=Math.min(841.89,595.28*ph/pw).toFixed(2),cs='q 595.28 0 0 '+hpt+' 0 '+(841.89-hpt).toFixed(2)+' cm /Im0 Do Q';
   add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');obj(1,()=>add('<</Type/Catalog/Pages 2 0 R>>'));obj(2,()=>add('<</Type/Pages/Count 1/Kids[3 0 R]>>'));
@@ -4326,26 +4320,30 @@ function abrirCupom(r,p){const nv=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.
     aoNota:n=>cupomGuarda(r.os,n),
     aoEmitir:n=>{r.nf=true;r.cupom={numero:n.numero,serie:n.serie,amb:n.ambiente,t:Date.now(),por:q[0]||null};ev2(r,'🧾 Cupom fiscal nº '+n.numero+' emitido'+(n.ambiente!=='producao'?' (teste)':'')+(q[1]?' por '+q[1]:''));grava();},
     aoMudar:()=>{if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);}});}
+/* 22/12/2026: três papéis, três nomes. Comprovante de compra = sem lente, pago e levado na hora. Via do cliente = tem óculos a retirar (receita, prazo, QR).
+   Cupom fiscal = a nota da Receita (NFC-e). Os dois primeiros não são documento fiscal. */
+const soCompra=r=>!fichasDe(r).length&&saldoDe(r)<=0.004;
+const viaNome=r=>soCompra(r)?'Comprovante de compra':'Via do cliente';
 function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;if(semPagBloqueia(os,'a via do cliente'))return;
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado,ops=[];
-  if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Bematech MP-4200 TH</b><small>Via do cliente, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
+  if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Bematech MP-4200 TH</b><small>'+viaNome(r)+', de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(!ios)ops.push({html:'<div class="av">🖨</div><div><b>Térmica ligada neste computador</b><small>Escolha MP-4200 TH · papel Print width 80mm</small></div>',on:async()=>{fechaSheet();registraImpressao(r,'via','térmica deste computador');try{imprimirTermicaAqui(await viaTermica(r,8),r.os);}catch(e){console.error(e);}}});
   ops.push({html:'<div class="av">📄</div><div><b>Folha A4</b><small>Via do pedido e cartões com QR</small></div>',on:()=>{fechaSheet();registraImpressao(r,'via','folha A4');imprimirViaA4(os);}});
-  folha('Via do cliente '+r.os,'Onde imprimir?',ops);}
+  folha(viaNome(r)+' '+r.os,soCompra(r)?'Não é o cupom fiscal. Onde imprimir?':'Onde imprimir?',ops);}
 async function imprimirViaA4(os){const r=S.regs.find(x=>x.os===os);if(!r)return;if(semPagBloqueia(os,'a via do cliente'))return;
   let cv;try{cv=await viaCanvas(r);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const url=cv.toDataURL('image/jpeg',0.92);
-  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Via do cliente ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${(cv.height/cv.width*210).toFixed(1)}mm}</style></head><body><img src="${url}" alt="Via do cliente ${r.os}"></body></html>`;
+  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${viaNome(r)} ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${(cv.height/cv.width*210).toFixed(1)}mm}</style></head><body><img src="${url}" alt="${viaNome(r)} ${r.os}"></body></html>`;
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
-  if(ios||window.NAVE_PRINT_SAFARI){let arq=null;try{const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));arq=new File([viaPDF(new Uint8Array(await b.arrayBuffer()),cv.width,cv.height)],'Via do cliente '+r.os+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
+  if(ios||window.NAVE_PRINT_SAFARI){let arq=null;try{const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));arq=new File([viaPDF(new Uint8Array(await b.arrayBuffer()),cv.width,cv.height)],viaNome(r)+' '+r.os+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
     const pode=arq&&navigator.canShare&&navigator.canShare({files:[arq]});const ops=[];
-    if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a via</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:'Via do cliente '+r.os}).catch(()=>{});}});
+    if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a via</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:viaNome(r)+' '+r.os}).catch(()=>{});}});
     if(!tela)ops.push({html:'<div class="av">↗</div><div><b>Imprimir por esta página</b><small>Outra forma de imprimir</small></div>',on:()=>{fechaSheet();imprimirNaPagina(html);}});
     if(arq&&!pode)ops.push({html:'<div class="av">↗</div><div><b>Abrir o PDF</b><small>Depois toque em Compartilhar → Imprimir</small></div>',on:()=>{fechaSheet();window.open(URL.createObjectURL(arq),'_blank');}});
-    folha('Via do cliente '+r.os+' pronta','Em cima a via do pedido (dobre no meio); embaixo um cartão com QR para cada óculos. Corte nas linhas pontilhadas.',ops);return;}
+    folha(viaNome(r)+' '+r.os+(soCompra(r)?' pronto':' pronta'),soCompra(r)?'Não é o cupom fiscal.':'Em cima a via do pedido (dobre no meio); embaixo um cartão com QR para cada óculos. Corte nas linhas pontilhadas.',ops);return;}
   if(window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
@@ -4366,7 +4364,7 @@ async function viaTermica(r,pxmm){pxmm=pxmm||8;const W=72,cv=document.createElem
     const d=t.getImageData(0,0,tc.width,tc.height),p=d.data;for(let i=0;i<p.length;i+=4){const a=p[i+3],lum=.3*p[i]+.59*p[i+1]+.11*p[i+2];const preto=a>110&&lum<235;p[i]=p[i+1]=p[i+2]=preto?0:255;p[i+3]=255;}t.putImageData(d,0,0);c.drawImage(tc,mm(W/2-w/2),mm(y));y+=h+3.5;}
   F(7.5,700);T('Litz Armações · (41) 99604-1359',W/2,y,'#000','center');y+=3.6;F(6.8);T('R. Des. Westphalen, 295, 5º andar, sala 55',W/2,y,'#000','center');y+=3.2;T('Centro · Curitiba/PR',W/2,y,'#000','center');y+=3;
   linha(y,.5);y+=5;
-  F(7.5,800);T('VIA DO CLIENTE',W/2,y,'#000','center');y+=7;F(20,900);T(r.os,W/2,y,'#000','center');y+=4.6;
+  F(7.5,800);T(viaNome(r).toUpperCase(),W/2,y,'#000','center');if(soCompra(r)){y+=3.4;F(7,700);T('NÃO É DOCUMENTO FISCAL',W/2,y,'#000','center');}y+=7;F(20,900);T(r.os,W/2,y,'#000','center');y+=4.6;
   F(7.5);T(new Date(r.data).toLocaleDateString('pt-BR')+' · Atendido por '+(pessoa(r.dona)||['',''])[1],W/2,y,'#000','center');y+=3;linha(y);y+=4.6;
   F(7,700);T('CLIENTE',0,y);y+=4.6;F(11,800);quebra(r.cli.nome||'—',W).forEach(l=>{T(l,0,y);y+=4.6;});if(r.cli.tel){F(8);T(r.cli.tel,0,y);y+=3.8;}y+=1.4;
   // retirada (caixa preta)
@@ -4406,18 +4404,18 @@ function htmlTermica(url,os){return `<!doctype html><html><head><meta charset="u
 
 /* registro das impressões no histórico da OS (conta 1ª via, 2ª via...) */
 function registraImpressao(r,tipo,onde,subs){const quem=(S.pessoa||[])[1]||'';r.impressoes=r.impressoes||[];
-  const n=r.impressoes.filter(x=>x.tipo===tipo).length+1;const nome=tipo==='ficha'?'Ficha do laboratório'+(subs&&subs.length?' '+subs.join(', '):''):'Via do cliente';
+  const n=r.impressoes.filter(x=>x.tipo===tipo).length+1;const nome=tipo==='ficha'?'Ficha do laboratório'+(subs&&subs.length?' '+subs.join(', '):''):viaNome(r);
   const reg={t:Date.now(),tipo,onde,por:(S.pessoa||[])[0]||null,subs:subs||[],via:n,ok:false};r.impressoes.push(reg);
   ev2(r,`${nome} · ${n}ª via · ${onde}`+(quem?` · pedida por ${quem}`:''));try{sinc(r);grava();}catch(_){}return reg;}
-function confirmaImpressao(r,reg,onde){if(!reg||reg.ok)return;reg.ok=Date.now();ev2(r,`✓ ${reg.tipo==='ficha'?'Ficha do laboratório':'Via do cliente'} (${reg.via}ª via) impressa na ${onde}`);try{sinc(r);grava();}catch(_){}}
+function confirmaImpressao(r,reg,onde){if(!reg||reg.ok)return;reg.ok=Date.now();ev2(r,`✓ ${reg.tipo==='ficha'?'Ficha do laboratório':viaNome(r)} (${reg.via}ª via) impressa na ${onde}`);try{sinc(r);grava();}catch(_){}}
 async function viaParaTermica(r){
-  folha('Enviando para a impressora…','Via do cliente '+r.os+' · Bematech MP-4200 TH',[]);
+  folha('Enviando para a impressora…',viaNome(r)+' '+r.os+' · Bematech MP-4200 TH',[]);
   let cv;try{cv=await viaTermica(r,8);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const img=cv.toDataURL('image/png'),alt=Math.round(cv.height/8);
   const reg=registraImpressao(r,'via','Bematech MP-4200 TH');
   let job;try{job=await NaveNuvem.imprimirTermica({os:r.os,tipo:'via-cliente',por:(S.pessoa||[])[0]||null,imagem:img,altura_mm:alt});}
-  catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em Imprimir via do cliente.',[]);return;}
-  acompanhaImpressao(job,'termica','Via do cliente '+r.os,'saiu na Bematech MP-4200 TH.',()=>confirmaImpressao(r,reg,'Bematech MP-4200 TH'));}
+  catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em imprimir.',[]);return;}
+  acompanhaImpressao(job,'termica',viaNome(r)+' '+r.os,'saiu na Bematech MP-4200 TH.',()=>confirmaImpressao(r,reg,'Bematech MP-4200 TH'));}
 function acompanhaImpressao(job,imp,nome,saiu,aoImprimir){const t0=Date.now(),ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}],qual=imp==='ficha'?'Brother DCP-8157DN':'Bematech MP-4200 TH';
   const ve=async()=>{let st=null;try{st=await NaveNuvem.situacaoImpressao(job.id);}catch(_){}
     if(st&&st.status==='impresso'){aoImprimir&&aoImprimir();folha('✓ Impresso',nome+' '+saiu,ok);return;}
