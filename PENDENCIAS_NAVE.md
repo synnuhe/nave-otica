@@ -218,6 +218,10 @@ Acessórios por código ou nome (a lista só aparece ao digitar; `25x138` també
 ### VEN-021 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
 Venda aberta e abandonada sem preencher nada: não fica em aberto, o número volta para a próxima venda do aparelho e a vez na fila é devolvida. O número (e as sub-OS) continua nascendo no começo da venda. Venda zerada não diz mais "quitada". Atacado abre com as bolinhas e o preço. PIN pelo teclado do computador.
 
+### VEN-022 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
+Regra do Synnuhê: a OS (e as sub-OS) nasce ao abrir a venda e só vale depois de "Concluir venda". Desistiu ou ficou 24 h sem ninguém mexer (`VENDA_ABERTA_H`): vira "venda cancelada", com cliente, itens, sub-OS, quem atendeu e motivo; vai para o banco, aparece em OS › Vendas canceladas e na Gestão, e não conta em venda, meta, comissão, pendência nem nota. Dá para retomar em uma OS nova já preenchida (sem fotos). Venda com pagamento registrado não é cancelada sozinha nem por desistência. Teste: `testes/venda_cancelada.py`.
+Limite conhecido: enquanto está aberta, a venda fica guardada só no aparelho em que começou; vai para o banco ao concluir ou cancelar.
+
 ### GES-010 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente (aguarda vídeos do SS Ótica e decisão) · 22/12/2026
 Cadastro de produtos, que hoje só existe no SS Ótica. Proposta: permissão "pode cadastrar produto" por pessoa, com o PIN dela, sem dar acesso à gerência; cada cadastro e mudança de preço registrados com nome e hora.
 

@@ -568,18 +568,18 @@
   function etapaDe(o) { if (o.entregue) return 3; var ev = (o.eventos || []).map(function (e) { return String(e[1]); }); var ult = ev.filter(function (t) { return /enviado ao laboratório|recebido do laboratório|entregue ao cliente/.test(t); }).pop() || '';
     if (/entregue ao cliente/.test(ult)) return 3; if (/recebido do laboratório/.test(ult)) return 2; if (/enviado ao laboratório/.test(ult)) return 1; return 0; }
   function tOS() {
-    var fs = [['todas', 'Todas'], ['0', 'Na loja'], ['1', 'No laboratório'], ['2', 'Prontas'], ['atr', 'Atrasadas'], ['3', 'Entregues']];
+    var fs = [['todas', 'Todas'], ['0', 'Na loja'], ['1', 'No laboratório'], ['2', 'Prontas'], ['atr', 'Atrasadas'], ['3', 'Entregues'], ['4', 'Vendas canceladas']];
     $('fxTop').innerHTML = '';
     regsNave().then(function (R0) {
-      var L = R0.filter(function (o) { return !o.ex; }).map(function (o) { var et = etapaDe(o), ev = o.eventos || [], ult = ev[ev.length - 1] || [o.data, 'Venda concluída'];
+      var L = R0.filter(function (o) { return !o.ex; }).map(function (o) { var et = o.cancelada ? 4 : etapaDe(o), ev = o.eventos || [], ult = ev[ev.length - 1] || [o.data, 'Venda concluída'];
         var desde = ev.filter(function (e) { return /enviado ao laboratório/.test(e[1]); }).pop(); var dias = Math.floor((Date.now() - (desde ? desde[0] : o.data)) / 864e5);
         return { o: o, et: et, ult: ult, dias: dias, atr: et === 1 && dias > 10, p: pessoa(o.dona) }; });
-      var c = { todas: L.length, atr: L.filter(function (x) { return x.atr; }).length }; [0, 1, 2, 3].forEach(function (k) { c[k] = L.filter(function (x) { return x.et === k; }).length; });
-      var fil = L.filter(function (x) { return F.osf === 'todas' || (F.osf === 'atr' ? x.atr : String(x.et) === F.osf); }).sort(function (a, b) { return +b.o.data - +a.o.data; });
-      var cor = ['x', 'y', 'g', 'b'];
+      var c = { todas: L.filter(function (x) { return x.et !== 4; }).length, atr: L.filter(function (x) { return x.atr; }).length }; [0, 1, 2, 3, 4].forEach(function (k) { c[k] = L.filter(function (x) { return x.et === k; }).length; });
+      var fil = L.filter(function (x) { return F.osf === 'todas' ? x.et !== 4 : (F.osf === 'atr' ? x.atr : String(x.et) === F.osf); }).sort(function (a, b) { return +b.o.data - +a.o.data; });
+      var cor = ['x', 'y', 'g', 'b', 'r'];
       M('<div class="c"><div class="bar" style="margin-bottom:12px">' + fs.map(function (f) { return '<button class="ch' + (F.osf === f[0] ? ' on' : '') + '" data-osf="' + f[0] + '">' + f[1] + ' · ' + c[f[0]] + '</button>'; }).join('') + '</div>' +
         '<div style="overflow-x:auto"><table><thead><tr><th>OS</th><th>Cliente</th><th>Atendente</th><th>Fase</th><th class="hide-m">Última ação (quem mexeu)</th></tr></thead><tbody>' +
-        (fil.length ? fil.map(function (x) { return '<tr data-osx="' + esc(x.o.os) + '" style="cursor:pointer"><td><b>' + esc(x.o.os) + '</b><br><small style="color:#8A95AB">' + dia(new Date(+x.o.data)) + '</small></td><td>' + esc((x.o.cli && x.o.cli.nome) || '—') + '</td><td>' + avatar(x.p) + esc(x.p.nome) + '</td><td><span class="pl ' + (x.atr ? 'r' : cor[x.et]) + '">' + ETAPA[x.et] + (x.et === 1 ? ' · ' + x.dias + ' d' : '') + '</span></td><td class="hide-m" style="color:#4A5670">' + hm(x.ult[0]) + ' ' + dia(new Date(x.ult[0])) + ' · ' + esc(x.ult[1]) + '</td></tr>' +
+        (fil.length ? fil.map(function (x) { return '<tr data-osx="' + esc(x.o.os) + '" style="cursor:pointer"><td><b>' + esc(x.o.os) + '</b><br><small style="color:#8A95AB">' + dia(new Date(+x.o.data)) + '</small></td><td>' + esc((x.o.cli && x.o.cli.nome) || '—') + '</td><td>' + avatar(x.p) + esc(x.p.nome) + '</td><td><span class="pl ' + (x.atr ? 'r' : cor[x.et]) + '">' + (x.et === 4 ? 'Cancelada' : ETAPA[x.et]) + (x.et === 1 ? ' · ' + x.dias + ' d' : '') + '</span></td><td class="hide-m" style="color:#4A5670">' + hm(x.ult[0]) + ' ' + dia(new Date(x.ult[0])) + ' · ' + esc(x.ult[1]) + '</td></tr>' +
           '<tr data-osd="' + esc(x.o.os) + '" hidden><td colspan="5"><div style="padding:4px 0 8px">' + (x.o.eventos || []).slice().reverse().map(function (e) { return '<div class="ev"><time>' + hm(e[0]) + ' ' + dia(new Date(e[0])) + '</time><div>' + esc(e[1]) + '</div></div>'; }).join('') + '</div></td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhuma OS aqui.</td></tr>') + '</tbody></table></div>' +
         '<p class="sub" style="margin-top:12px">OS feitas no app NAVE. Toque numa OS para ver tudo o que aconteceu com ela e quem fez. As OS antigas do SS entram aqui quando a cópia do SS passar a atualizar sozinha.</p></div>');
       document.querySelectorAll('#fx [data-osf]').forEach(function (b) { b.onclick = function () { F.osf = b.dataset.osf; tOS(); }; });
