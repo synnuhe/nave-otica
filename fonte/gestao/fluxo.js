@@ -1225,6 +1225,27 @@
         .then(function (r) { return r.json().catch(function () { return { erro: 'resposta' }; }).then(function (j) { j._http = r.status; return j; }); });
     });
   }
+  /* 22/12/2026 (FIS-034): ZIP com os XML do mês (notas e cancelamentos), para guardar ou mandar à contadora. Montado no aparelho, sem compressão e sem biblioteca. */
+  function zipSimples(arqs) {
+    var T = zipSimples.t || (zipSimples.t = Array.from({ length: 256 }, function (_, n) { for (var k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; }));
+    var enc = new TextEncoder(), partes = [], dir = [], pos = 0, d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), hr = (d.getHours() << 11) | (d.getMinutes() << 5);
+    arqs.forEach(function (a) { var nome = enc.encode(a[0]), b = enc.encode(a[1]), c = -1; for (var i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); c = (c ^ -1) >>> 0;
+      var cab = function (central) { var v = new DataView(new ArrayBuffer(central ? 46 : 30)), o = 4; v.setUint32(0, central ? 0x02014b50 : 0x04034b50, true); if (central) { v.setUint16(4, 20, true); o = 6; }
+        v.setUint16(o, 20, true); v.setUint16(o + 2, 0x0800, true); v.setUint16(o + 6, hr, true); v.setUint16(o + 8, dt, true); v.setUint32(o + 10, c, true); v.setUint32(o + 14, b.length, true); v.setUint32(o + 18, b.length, true); v.setUint16(o + 22, nome.length, true);
+        if (central) v.setUint32(42, pos, true); return new Uint8Array(v.buffer); };
+      dir.push(cab(true), nome); partes.push(cab(false), nome, b); pos += 30 + nome.length + b.length; });
+    var tam = dir.reduce(function (t, x) { return t + x.length; }, 0), f = new DataView(new ArrayBuffer(22)); f.setUint32(0, 0x06054b50, true); f.setUint16(8, arqs.length, true); f.setUint16(10, arqs.length, true); f.setUint32(12, tam, true); f.setUint32(16, pos, true);
+    return new Blob(partes.concat(dir, [new Uint8Array(f.buffer)]), { type: 'application/zip' });
+  }
+  async function baixaXmlMes(mes, diz) {
+    var N = [], F2 = [], apos = 0, amb = '';
+    do { diz('Buscando… ' + N.length + ' notas'); var j = await nfeChama({ acao: 'xml_mes', mes: mes, apos: apos }); if (j.erro || j._http !== 200) throw new Error(j.msg || 'Não deu certo agora.'); N = N.concat(j.notas); F2 = F2.concat(j.faltando); amb = j.ambiente; apos = j.proximo; } while (apos);
+    if (!N.length && !F2.length) return diz('Nenhuma nota nesse mês.');
+    var A = []; N.forEach(function (n) { var c = String(n.chave || n.os).replace(/\D/g, '') || n.os; A.push([c + '-nfe.xml', n.xml]); if (n.xml_cancelamento) A.push([c + '-cancelamento.xml', n.xml_cancelamento]); });
+    if (F2.length) A.push(['FALTANDO.txt', 'XML que não vieram:\r\n' + F2.map(function (x) { return 'Nota ' + (x.numero || '?') + ' (OS ' + x.os + '): falta o XML ' + (x.falta === 'nota' ? 'da nota' : 'do cancelamento'); }).join('\r\n')]);
+    var u = URL.createObjectURL(zipSimples(A)), a = document.createElement('a'); a.href = u; a.download = 'XML-Litz-' + mes + (amb !== 'producao' ? '-TESTE' : '') + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    diz(N.length + (N.length === 1 ? ' nota' : ' notas') + ' no arquivo' + (F2.length ? ' · ATENÇÃO: faltam ' + F2.length + ' XML' : '') + '.');
+  }
   function tNotas() { F.nfP = F.nfP || {};
     if (!$('nfQ')) { $('fxTop').innerHTML = '<input class="q" id="nfQ" placeholder="Buscar OS ou cliente" aria-label="Buscar OS ou cliente">'; $('nfQ').value = F.nfq || ''; $('nfQ').oninput = function () { F.nfq = this.value; clearTimeout(F.nfT); F.nfT = setTimeout(tNotas, 250); }; }
     if (!F.nfFila || Date.now() - F.nfFila > 60000) { F.nfFila = Date.now(); if (window.NaveCupom) window.NaveCupom.fila(true).then(function (r) { if (r && r.processadas && F.tela === 'notas') tNotas(); }); }
@@ -1246,8 +1267,10 @@
         (RGV.length ? RGV.slice(0, 80).map(function (x) { var p = (x.fiscal.pend || []).length + (x.fiscal.alerta ? 1 : 0), P = F.nfP[x.os];
           return '<tr><td><b>' + esc(x.os) + '</b><br><small style="color:#5B6478">' + dia(new Date(x.data)) + (x.entregue || x.etapa === 4 ? ' · entregue' : '') + '</small></td><td class="hide-m">' + esc((x.cli && x.cli.nome) || '—') + '</td><td class="n">' + R(x.total, 1) + '</td><td>' + (x.fiscal.itens || []).length + (p ? ' <span class="pl y">' + p + ' pendência' + (p > 1 ? 's' : '') + '</span>' : ' <span class="pl g">ok</span>') + '</td><td>' + stN(porOS[x.os]) + '</td><td style="white-space:nowrap"><button type="button" class="ch" data-nfc="' + esc(x.os) + '" style="background:#2563EB;color:#fff;border-color:#2563EB">🧾 Cupom</button> <button type="button" class="ch" data-nfp="' + esc(x.os) + '">' + (P && P.carregando ? '…' : 'Prévia') + '</button></td></tr>' +
             (P && !P.carregando ? '<tr><td colspan="6" style="background:#F6F8FC">' + nfPrevia(P) + '</td></tr>' : ''); }).join('') : '<tr><td colspan="6" class="vz">' + (qn ? 'Nada encontrado para essa busca.' : 'Nenhuma venda da NAVE com itens para a nota ainda (as vendas passam a guardar os itens desde 18/12/2026).') + '</td></tr>') + '</tbody></table></div></div>';
+      if (!eqMode()) h += '<div class="c"><h2>XML do mês</h2><p class="sub">Baixa os XML das notas e dos cancelamentos num arquivo só, para guardar ou mandar à contadora.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="month" class="q" id="nfMes" aria-label="Mês" style="max-width:200px" value="' + (F.nfMes || iso(new Date()).slice(0, 7)) + '"><button type="button" class="btn" id="nfXml">Baixar XML</button><span id="nfXmlM" role="status" style="font-weight:700"></span></div></div>';
       if (N.length) h += '<div class="c"><h2>Notas emitidas</h2><div style="overflow-x:auto"><table class="tpc"><thead><tr><th>Quando</th><th>OS</th><th>Nota</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>' + N.map(function (n) { return '<tr><td>' + dia(new Date(n.criado_em)) + ' ' + hm(n.criado_em) + '</td><td>' + esc(n.os) + '</td><td>' + (n.numero ? 'nº ' + n.numero + ' série ' + (n.serie || '') : '—') + (n.ambiente !== 'producao' ? ' <small>(teste)</small>' : '') + '</td><td class="n">' + R(n.valor, 1) + '</td><td>' + stN(n) + (n.mensagem ? '<br><small style="color:#5B6478">' + esc(n.mensagem) + '</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
       M(h);
+      if ($('nfXml')) { $('nfMes').onchange = function () { F.nfMes = this.value; }; $('nfXml').onclick = function () { var b = this; b.disabled = true; baixaXmlMes($('nfMes').value, function (t) { if ($('nfXmlM')) $('nfXmlM').textContent = t; }).catch(function (e) { if ($('nfXmlM')) $('nfXmlM').textContent = e.message; }).then(function () { b.disabled = false; }); }; }
       document.querySelectorAll('#fx [data-nfc]').forEach(function (b) { b.onclick = function () { var x = RG.find(function (y) { return y.os === b.dataset.nfc; }); if (!x || !window.NaveCupom) return;
         var q = ''; try { q = sessionStorage.getItem('ges-quem') || ''; } catch (e) {}
         window.NaveCupom.abrir({ os: x.os, nome: x.cli && x.cli.nome, cpf: x.cli && x.cli.cpf, tel: x.cli && x.cli.tel, total: x.total, pags: x.pags, quem: q, podeCancelar: true, aoMudar: function () { if (F.tela === 'notas') tNotas(); } }); }; });

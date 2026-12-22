@@ -270,7 +270,7 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 | FIS-031 | Geração e validação do XML contra o schema | Focus | Aceito pela Sefaz em homologação (22/12/2026) |
 | FIS-032 | Assinatura digital e transmissão | Focus | Funcionando em homologação (22/12/2026) |
 | FIS-033 | Protocolo, autorização, rejeição, consulta de situação | Focus + NAVE guarda | Homologado (22/12/2026) |
-| FIS-034 | Armazenamento do XML autorizado e envio mensal à contadora | NAVE + Focus | Guarda do XML da nota e do cancelamento implementada na branch (22/12/2026, testada em homologação) · falta o envio mensal |
+| FIS-034 | Armazenamento do XML autorizado e envio mensal à contadora | NAVE + Focus | XML da nota e do cancelamento guardados; botão "XML do mês" na Gestão (só gerência) implementado e testado em homologação (22/12/2026) · tela aguardando aprovação do Synnuhê; envio automático não existe |
 | FIS-035 | DANFE NFC-e, QR Code, impressão e reimpressão | Focus gera · NAVE imprime | Imagem do cupom conferida e QR Code lido em 10 cupons (22/12/2026) · falta imprimir em papel na Bematech |
 | FIS-036 | Entrega do documento ao consumidor (impresso/link) | NAVE | Não implementado |
 | FIS-037 | Botão "Emitir cupom" na entrega da OS (com CPF na nota) | NAVE | Implementado; tela testada com a função real em homologação (22/12/2026) · falta teste no iPad |
@@ -296,10 +296,12 @@ e registra quem emitiu/cancelou. **Focus NFe** gera e assina o XML com o certifi
 | FIS-053 | Conciliação diária NAVE × Focus × caixa | Não implementado |
 | FIS-054 | Quem emitiu/cancelou identificado pela sessão do servidor | Implementado na branch · [L] · depende da migração |
 | FIS-055 | Preservação do histórico fiscal (sem apagar notas) | Implementado (tabela + eventos) · não homologado |
-| FIS-056 | Depois de cancelar, ou de emitir pela Gestão ou pela fila, a OS no app não atualiza o número do cupom | Achado em 22/12/2026 · não corrigido |
-| FIS-057 | Venda alterada depois da nota emitida não gera aviso de diferença | Achado em 22/12/2026 · não corrigido |
-| FIS-058 | Servidor aceita emitir sem sessão de PIN e com OS não entregue (só avisa) | Decidir antes da produção |
-| FIS-059 | Evento fiscal grava o nome certo, mas marcado como "não verificado", mesmo com sessão válida | Achado em 22/12/2026 · não corrigido |
+| FIS-056 | A OS no app não atualizava quando a nota era cancelada, ou emitida pela Gestão ou pela fila | Corrigido em 22/12/2026 na branch: a situação vem do servidor, sem gravar na OS · [L] `testes/fiscal_telas.py` |
+| FIS-057 | Venda alterada depois da nota não gerava aviso | Corrigido em 22/12/2026 na branch: só avisa, não decide o tratamento · [L] e homologação |
+| FIS-058 | Servidor aceita emitir sem sessão de PIN e com OS não entregue (só avisa) | Decisão do Synnuhê antes da produção |
+| FIS-059 | Evento fiscal saía como "não verificado" mesmo com sessão válida | Corrigido em 22/12/2026 na branch · homologação (evento marcado como verificado) |
+| FIS-059b | CPF digitado diferente do cadastro levava o nome de outra pessoa para a nota | Corrigido em 22/12/2026 na branch · [L] |
+| FIS-059c | Reenvio simultâneo de nota recusada podia guardar dados diferentes dos enviados | Corrigido em 22/12/2026 na branch · [L] (3 de 25 antes, 0 de 25 depois) |
 
 ### E.7 Regras da Litz que precisam de validação fiscal (não mudar regra comercial para caber no fiscal)
 | ID | Operação | Estado |

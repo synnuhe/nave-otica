@@ -136,6 +136,9 @@
       if (st && st.status === 'erro') { b.disabled = false; b.textContent = '🖨 A impressora deu erro: tentar de novo'; return; }
       if (Date.now() - t0 < 25000) { setTimeout(ve, 1500); return; } b.textContent = '🖨 Na fila da Bematech (sai quando o computador da loja estiver ligado)'; };
     setTimeout(ve, 1200); }
+  /* avisa quem abriu a tela da situação real da nota (o app usa para mostrar na OS), inclusive cancelada ou emitida em outro aparelho */
+  function conta(n) { if (O && O.aoNota) try { O.aoNota(n || null); } catch (e) {} }
+  var avisoMudou = function (d) { return d ? '<div class="av"><b>A venda foi alterada depois deste cupom.</b> Cupom: R$ ' + brl(d.nota) + ' · venda agora: R$ ' + brl(d.venda) + '. O cupom não muda sozinho. Chame a gerência.</div>' : ''; };
   function vistaNota(n, extra) {
     var hom = n.ambiente !== 'producao', ehPc = !(/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
     var aut = new Date(((n.resposta || {}).danfe || {}).dh_recbto || n.criado_em).getTime(), pode30 = Date.now() - aut < 30 * 60e3; /* PR: 30 min da autorização */
@@ -182,7 +185,7 @@
     liga(document.getElementById('cfM'));
   }
   function tratar(j) {
-    if (j.nota) O.nota = j.nota;
+    if (j.nota) { O.nota = j.nota; conta(j.nota); }
     var st = j.status || (j.nota && j.nota.status);
     if (st === 'autorizado' && !j.ja_existia && O.aoEmitir) try { O.aoEmitir(j.nota); } catch (e) {}
     if (st === 'autorizado') return vistaNota(j.nota, j.ja_existia ? '<div class="av">Este cupom já tinha sido emitido antes. Não foi feito outro.</div>' : '');
@@ -207,15 +210,15 @@
     if (pin.length !== 4) { er.innerHTML = '<div class="er">Digite o PIN de 4 números.</div>'; return; }
     carregando('Cancelando na Sefaz…');
     var j; try { j = await chama({ acao: 'cancelar', os: O.os, motivo: mot, por: por, pin: pin, quem: O.quem || por }); } catch (e) { j = { msg: 'Sem internet.' }; }
-    if (j.status === 'cancelado') { O.nota = j.nota; return modal('<h2>Cupom cancelado</h2><div class="ok">✓ O cupom nº ' + esc(O.nota.numero) + ' foi cancelado na Sefaz.</div><p class="sub" style="margin-top:10px">Se for refazer a venda, corrija a OS e emita um cupom novo.</p>' + bFechar), liga(document.getElementById('cfM')); }
+    if (j.status === 'cancelado') { O.nota = j.nota; conta(j.nota); return modal('<h2>Cupom cancelado</h2><div class="ok">✓ O cupom nº ' + esc(O.nota.numero) + ' foi cancelado na Sefaz.</div><p class="sub" style="margin-top:10px">Se for refazer a venda, corrija a OS e emita um cupom novo.</p>' + bFechar), liga(document.getElementById('cfM')); }
     telaCancelar(); document.getElementById('cfEr').innerHTML = '<div class="er">' + esc(j.msg || 'Não foi cancelado.') + '</div>';
   }
   async function inicio() {
     carregando('Abrindo…');
     var j; try { j = await chama({ acao: 'status', os: O.os }); } catch (e) { return modal('<h2>Cupom fiscal</h2><div class="er">Sem internet agora. Confira a conexão e tente de novo.</div>' + bFechar), liga(document.getElementById('cfM')); }
     if (j.erro) return tratar(j);
-    var n = j.nota; O.nota = n;
-    if (n && n.status === 'autorizado') return vistaNota(n);
+    var n = j.nota; O.nota = n; conta(n);
+    if (n && n.status === 'autorizado') return vistaNota(n, avisoMudou(j.venda_mudou));
     if (n && n.status === 'cancelado' && !O.emitirDeNovo) { O.emitirDeNovo = true; }
     if (n && ['erro_envio', 'enviando', 'processando_autorizacao'].indexOf(n.status) >= 0) return tratar({ status: n.status, nota: n });
     if (!j.ativo) return modal('<h2>Cupom fiscal</h2><p class="sub">OS ' + esc(O.os) + '</p><div class="av">A emissão de cupom ainda não foi ligada pela gerência. Por enquanto o cupom continua saindo pelo sistema antigo.</div>' + bFechar), liga(document.getElementById('cfM'));

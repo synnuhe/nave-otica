@@ -12,19 +12,19 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 let DB, ENV, F, handler;
 /* ---- banco de mentira: só o que a função usa, com as duas travas únicas da tabela notas_fiscais ---- */
 const VIVA = s => !['cancelado', 'erro_definitivo'].includes(s);
-function tabela(t) { const c = []; let op = 'select', val = null, lim = null;
+function tabela(t, via) { const c = []; let op = 'select', val = null, lim = null;
   const roda = async () => { await espera(1); const T = DB[t] = DB[t] || [];
-    if (op === 'insert') { const n = { id: T.length + 1, criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(), tentativa: 0, ...val };
+    if (op === 'insert') { const n = { id: T.length + 1, criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(), tentativa: 0, ...val, ...(t === 'eventos' ? { _via: via } : {}) }; if (t === 'eventos' && via === 'a' && DB.recusaEvento) return { data: null, error: { code: '42501' } };
       if (t === 'notas_fiscais' && T.some(x => x.ref === n.ref || (x.os === n.os && x.ambiente === n.ambiente && VIVA(x.status) && VIVA(n.status)))) return { data: null, error: { code: '23505' } };
       T.push(n); return { data: [structuredClone(n)], error: null }; }
     let L = T.filter(x => c.every(f => f(x)));
     if (op === 'update') L.forEach(x => Object.assign(x, structuredClone(val)));
     if (lim) L = L.slice(0, lim); return { data: structuredClone(L), error: null }; };
   const q = { select: () => q, insert: v => { op = 'insert'; val = v; return q; }, update: v => { op = 'update'; val = v; return q; },
-    eq: (k, v) => (c.push(x => x[k] === v), q), in: (k, v) => (c.push(x => v.includes(x[k])), q), lt: (k, v) => (c.push(x => x[k] < v), q), order: () => q, limit: n => (lim = n, q),
+    eq: (k, v) => (c.push(x => x[k] === v), q), in: (k, v) => (c.push(x => v.includes(x[k])), q), lt: (k, v) => (c.push(x => x[k] < v), q), gt: (k, v) => (c.push(x => x[k] > v), q), gte: (k, v) => (c.push(x => x[k] >= v), q), order: () => q, limit: n => (lim = n, q),
     maybeSingle: async () => { const r = await roda(); return { data: r.data ? r.data[0] || null : null, error: r.error }; }, then: (a, b) => roda().then(a, b) };
   return q; }
-globalThis.__createClient = () => ({ from: tabela, rpc: async (n, p) => ({ data: n === 'tem_acesso' ? DB.acesso !== false : n === 'sessao_quem' ? 'juliana' : n === '_ger_pin_ok' ? p.p_pin === '0000' : null, error: null }) });
+globalThis.__createClient = (_u, chave) => ({ from: t => tabela(t, chave), rpc: async (n, p) => ({ data: n === 'eh_gerencia' ? !!DB.gerencia : n === 'tem_acesso' ? DB.acesso !== false : n === 'sessao_quem' ? 'juliana' : n === '_ger_pin_ok' ? p.p_pin === '0000' : null, error: null }) });
 globalThis.Deno = { serve: h => { handler = h; }, env: { get: k => ENV[k] } };
 /* ---- Focus de mentira: guarda as notas por referência, como a de verdade ---- */
 const XML = '<nfeProc><NFe><infNFe><ide><dhEmi>2026-12-22T10:00:00-03:00</dhEmi><tpEmis>1</tpEmis><tpAmb>2</tpAmb></ide><emit><xNome>LOJA TESTE</xNome></emit></infNFe><infNFeSupl><qrCode><![CDATA[http://exemplo.invalid/qrcode?p=CHAVE|3|2]]></qrCode><urlChave>http://exemplo.invalid</urlChave></infNFeSupl></NFe><protNFe><infProt><dhRecbto>DHREC</dhRecbto><nProt>141</nProt></infProt></protNFe></nfeProc>';
@@ -70,5 +70,22 @@ zera(); { await ch('emitir'); N()[0].resposta.danfe.dh_recbto = new Date(Date.no
 zera(); { await ch('emitir'); F.recusaCanc = true; const j = await ch('cancelar', CANC); ok(j.http === 422 && N()[0].status === 'autorizado', 'cancelamento recusado pela Sefaz: a nota continua autorizada'); }
 zera({ ambiente: 'producao' }); { const j = await ch('emitir'); ok(j.http === 423 && !F.chamadas.length, 'configuração em produção sem a 2ª chave: bloqueada, nada sai'); }
 zera(); { DB.acesso = false; const j = await ch('emitir'); ok(j.http === 401 && !F.chamadas.length, 'sem acesso à loja: negado'); DB.acesso = true; await ch('emitir'); ok(F.chamadas.every(c => c.includes('homologacao.focusnfe.com.br')), 'só fala com o endereço de homologação'); }
+/* 22/12/2026, tarde: pendências FIS-034, FIS-056, FIS-057, FIS-059 */
+zera(); { await ch('emitir'); ok(DB.eventos.length === 1 && DB.eventos[0]._via === 'a', 'evento gravado com a sessão da pessoa (o banco consegue marcar como verificado)'); }
+zera(); { DB.recusaEvento = true; await ch('emitir'); ok(DB.eventos.length === 1 && DB.eventos[0]._via === 's', 'se a sessão não puder gravar o evento, ele não se perde'); }
+zera(); { await ch('emitir'); let j = await ch('status'); ok(!j.venda_mudou, 'venda igual à nota: sem aviso'); DB.registros[0].dados.fiscal.itens[0].vBruto = DB.registros[0].dados.fiscal.itens[0].vLiq = 120; DB.registros[0].dados.fiscal.total = DB.registros[0].dados.total = 120;
+  j = await ch('status'); ok(j.venda_mudou && j.venda_mudou.nota === 100 && j.venda_mudou.venda === 120, 'venda alterada depois da nota: avisa ' + JSON.stringify(j.venda_mudou));
+  await ch('cancelar', CANC); j = await ch('status'); ok(!j.venda_mudou, 'nota cancelada: sem aviso de diferença'); }
+zera(); { await ch('emitir'); DB.registros[0].dados.pags = [{ meio: 'Pix', valor: 100 }]; const j = await ch('status'); ok(!j.venda_mudou, 'só o pagamento mudou: não acusa os itens'); }
+zera(); { DB.registros[0].dados.cli = { nome: 'PESSOA A', cpf: '52998224725' }; await ch('emitir', { cpf: '11144477735' }); ok(N()[0].payload.cpf_destinatario === '11144477735' && !N()[0].payload.nome_destinatario, 'CPF digitado diferente do cadastro: não leva o nome de outra pessoa'); }
+zera(); { DB.registros[0].dados.cli = { nome: 'PESSOA A', cpf: '529.982.247-25' }; await ch('emitir', { cpf: '52998224725' }); ok(N()[0].payload.nome_destinatario === 'PESSOA A', 'CPF do cadastro: leva o nome'); }
+zera(); { await ch('emitir'); const mes = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 7); let j = await ch('xml_mes', { mes }); ok(j.http === 403, 'XML do mês: funcionária não baixa'); DB.gerencia = true; j = await ch('xml_mes', { mes: '2026-13' }); ok(j.http === 400, 'XML do mês: mês inválido é recusado');
+  await ch('cancelar', CANC); j = await ch('xml_mes', { mes }); ok(j.notas?.length === 1 && /<protNFe>/.test(j.notas[0].xml) && /procEvento/.test(j.notas[0].xml_cancelamento) && !j.proximo && !j.faltando.length, 'XML do mês: traz a nota e o cancelamento'); 
+  j = await ch('xml_mes', { mes: '2020-01' }); ok(j.notas.length === 0, 'XML do mês: mês sem nota vem vazio'); }
+{ let ruim = 0, erro5 = 0; for (let atraso = 0; atraso <= 24; atraso += 1) { zera(); DB.registros = [venda('OSTESTE1', '90039999')]; await ch('emitir'); DB.registros = [venda('OSTESTE1')]; let enviado; const f0 = globalThis.fetch;
+    globalThis.fetch = (u, o = {}) => { if (o.method === 'POST' && !enviado) enviado = JSON.parse(o.body); return f0(u, o); };
+    const L = await Promise.all([ch('emitir', { cpf: '52998224725' }), espera(atraso).then(() => ch('emitir', { cpf: '11144477735' }))]); globalThis.fetch = f0;
+    if (N()[0].payload.cpf_destinatario !== enviado.cpf_destinatario || N()[0].status !== 'autorizado') ruim++; if (L.some(j => j.http >= 500)) erro5++; }
+  ok(!ruim, `recusada e reenviada por 2 aparelhos: o guardado é o que foi enviado (${ruim} de 25 diferentes)`); ok(!erro5, 'sem erro interno no reenvio simultâneo'); }
 fs.rmSync(tmp, { recursive: true });
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTODOS OS TESTES OK'); process.exit(falhas ? 1 : 0);

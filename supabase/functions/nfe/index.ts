@@ -4,9 +4,9 @@
 // Simples Nacional, CSOSN 102; uma nota ativa por OS (a referência da Focus é fixa por OS, então não duplica).
 // O token da Focus fica só aqui (cofre do Supabase: FOCUS_TOKEN_HOMOLOGACAO / FOCUS_TOKEN_PRODUCAO).
 // Ações: previa (não envia nada), status, emitir, consultar, cancelar (PIN da gerência, até 30 min da autorização),
-// xml (devolve o XML guardado), pendentes (fila: reenvia o que ficou sem resposta da Focus/Sefaz, sem duplicar).
+// xml (devolve o XML guardado), xml_mes (gerência: todos os XML do mês), pendentes (fila: reenvia o que ficou sem resposta da Focus/Sefaz, sem duplicar).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { ambienteFiscal, dentroDoPrazoCancelar, montaNFCe } from "./monta.ts";
+import { ambienteFiscal, dentroDoPrazoCancelar, montaNFCe, vendaMudou } from "./monta.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -54,6 +54,8 @@ Deno.serve(async (req) => {
       return { http: r.status, j };
     } catch (e) { return { http: 0, j: { mensagem: "Sem resposta da Focus/Sefaz (" + String((e as Error)?.name || e) + ")" } }; }
   };
+  /* FIS-059: grava o evento com a sessão da pessoa, para o banco marcar quem foi validado; se não puder, grava pelo servidor (nunca se perde) */
+  const evento = async (ev: Record<string, unknown>) => { const { error } = await sb.from("eventos").insert(ev); if (error) await adm.from("eventos").insert(ev); };
   const baixaXml = async (caminho: any) => {
     if (!caminho) return null;
     try {
@@ -75,7 +77,7 @@ Deno.serve(async (req) => {
   /* grava situação que não é final (erro, processando) só se a nota ainda está em andamento: outro aparelho pode ter acabado de gravar a autorização */
   const marcaErro = async (ref: string, dados: Record<string, unknown>, os = "") => {
     const { data: mudou } = await adm.from("notas_fiscais").update({ ...dados, atualizado_em: new Date().toISOString() }).eq("ref", ref).in("status", EM_ANDAMENTO).select("id");
-    if (os && mudou?.length && dados.status !== "processando_autorizacao") await adm.from("eventos").insert({ acao: "nota_" + dados.status, os, quem: quem || null, detalhes: { ref, ambiente: amb, mensagem: dados.mensagem } });
+    if (os && mudou?.length && dados.status !== "processando_autorizacao") await evento({ acao: "nota_" + dados.status, os, quem: quem || null, detalhes: { ref, ambiente: amb, mensagem: dados.mensagem } });
     const { data: row } = await adm.from("notas_fiscais").select("*").eq("ref", ref).maybeSingle();
     return semXml(row);
   };
@@ -99,7 +101,7 @@ Deno.serve(async (req) => {
       atualizado_em: new Date().toISOString(), ...extra,
     }).eq("ref", ref).select("*").maybeSingle();
     /* só registra evento quando a situação muda (consultar de novo não polui a auditoria) */
-    if (antes?.status !== st) await adm.from("eventos").insert({ acao: "nota_" + st, os, quem: quem || null, detalhes: { ref, ambiente: amb, mensagem: j?.mensagem_sefaz || j?.mensagem || null } });
+    if (antes?.status !== st) await evento({ acao: "nota_" + st, os, quem: quem || null, detalhes: { ref, ambiente: amb, mensagem: j?.mensagem_sefaz || j?.mensagem || null } });
     return semXml(row);
   };
   /* pergunta à Focus como está a nota; se a Focus nunca recebeu (404), devolve null */
@@ -131,6 +133,24 @@ Deno.serve(async (req) => {
     return json({ ok: true, processadas: res.length, res });
   }
 
+  // ---------- XML do mês (FIS-034): só gerência, em páginas; o mês é o da criação da nota, no horário de Brasília ----------
+  if (acao === "xml_mes") {
+    const { data: ger } = await sb.rpc("eh_gerencia");
+    if (ger !== true) return json({ erro: "gerencia", msg: "Só a gerência baixa os XML do mês." }, 403);
+    const mes = String(b.mes || "");
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(mes)) return json({ erro: "mes", msg: "Mês inválido." }, 400);
+    const [a, m1] = mes.split("-").map(Number), ini = new Date(Date.UTC(a, m1 - 1, 1, 3)).toISOString(), fim = new Date(Date.UTC(a, m1, 1, 3)).toISOString(), POR = 100;
+    const { data: L, error } = await adm.from("notas_fiscais").select("*").eq("ambiente", amb).in("status", ["autorizado", "cancelado"]).gte("criado_em", ini).lt("criado_em", fim).gt("id", +b.apos || 0).order("id").limit(POR);
+    if (error) return json({ erro: "banco", msg: "Não deu para ler as notas agora." }, 502);
+    const notas: any[] = [], faltando: any[] = [];
+    for (const n of L || []) {
+      const xml = n.resposta?.xml || (token ? await baixaXml(n.resposta?.caminho_xml_nota_fiscal) : null);
+      if (xml) notas.push({ numero: n.numero, serie: n.serie, chave: n.chave, os: n.os, status: n.status, valor: n.valor, xml, xml_cancelamento: n.resposta?.xml_cancelamento || null });
+      if (!xml || (n.status === "cancelado" && !n.resposta?.xml_cancelamento)) faltando.push({ numero: n.numero, os: n.os, falta: xml ? "cancelamento" : "nota" });
+    }
+    return json({ mes, ambiente: amb, notas, faltando, proximo: (L || []).length === POR ? L![POR - 1].id : null });
+  }
+
   const os = String(b.os || "").trim();
   if (!/^[A-Z0-9-]{3,40}$/i.test(os)) return json({ erro: "os" }, 400);
   const base = `LITZ-${os}-venda${amb === "homologacao" ? "-h" : ""}`;
@@ -138,7 +158,11 @@ Deno.serve(async (req) => {
   const ativa = (notasOS || []).find((n: any) => !["cancelado", "erro_definitivo"].includes(n.status)) || null;
   const ultima = (notasOS || [])[0] || null;
 
-  if (acao === "status") return json({ ambiente: amb, ativo: !!cfg.ativo, nota: semXml(ativa || ultima || null) });
+  if (acao === "status") {
+    let mudou = null;
+    if (ativa?.status === "autorizado") { const { data: v } = await adm.from("registros").select("dados").eq("os", os).maybeSingle(); if (v?.dados) mudou = vendaMudou(ativa.payload, v.dados, cfg); }
+    return json({ ambiente: amb, ativo: !!cfg.ativo, nota: semXml(ativa || ultima || null), venda_mudou: mudou });
+  }
   if (acao === "xml") { /* XML autorizado (e o do cancelamento) para baixar, conferir e mandar à contadora */
     const n = ativa || ultima;
     if (!n || !["autorizado", "cancelado"].includes(n.status)) return json({ erro: "sem_xml", msg: "Esta OS não tem cupom autorizado." }, 404);
@@ -178,7 +202,8 @@ Deno.serve(async (req) => {
     if (m.problemas.length) return json({ erro: "problemas", problemas: m.problemas, avisos: m.avisos }, 422);
     let nota: any;
     if (ativa) { /* recusada pela Sefaz: corrige o conteúdo e reenvia com a mesma referência */
-      const { data } = await adm.from("notas_fiscais").update({ payload: m.payload, valor: m.total, cpf_cnpj: m.cpf || null, status: "enviando", quem, atualizado_em: new Date().toISOString() }).eq("ref", ativa.ref).select("*").maybeSingle();
+      const { data } = await adm.from("notas_fiscais").update({ payload: m.payload, valor: m.total, cpf_cnpj: m.cpf || null, status: "enviando", quem, atualizado_em: new Date().toISOString() }).eq("ref", ativa.ref).eq("status", ativa.status).select("*").maybeSingle();
+      if (!data) return json({ erro: "ja_em_andamento", msg: "Já tem um cupom sendo emitido para esta OS." }, 409); /* outro aparelho reenviou primeiro: não troca o conteúdo que já foi */
       nota = data;
     } else { /* nota nova; depois de um cancelamento a referência ganha um número (-r1, -r2…) */
       const ref = (notasOS || []).length ? `${base}-r${(notasOS || []).length}` : base;

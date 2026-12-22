@@ -48,6 +48,14 @@ export function dentroDoPrazoCancelar(autorizadaEm: any, criadoEm: any, agora: D
   const a = Date.parse(String(autorizadaEm || "")), t = isNaN(a) ? Date.parse(String(criadoEm || "")) : a;
   return !isNaN(t) && agora.getTime() - t <= 30 * 60e3;
 }
+/* FIS-057: a venda mudou depois da nota? Compara só itens e total (o pagamento pode mudar sem mexer na nota, ex.: saldo recebido depois).
+   Só avisa; não decide o que fazer (isso depende da contadora). */
+export function vendaMudou(payload: any, r: any, cfg: any) {
+  const novo = montaNFCe(r, cfg, {}).payload; if (!payload?.items || !novo) return null;
+  const linha = (x: any) => [x.descricao, +x.quantidade_comercial, r2(x.valor_bruto), r2(x.valor_desconto || 0)].join("|");
+  const soma = (p: any) => r2(p.items.reduce((t: number, x: any) => t + r2(x.valor_bruto) - r2(x.valor_desconto || 0), 0));
+  return payload.items.map(linha).join("\n") === novo.items.map(linha).join("\n") ? null : { nota: soma(payload), venda: soma(novo) };
+}
 function dataBR(d: Date) { // ISO com fuso de Brasília
   const t = new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 19);
   return t + "-03:00";
@@ -145,7 +153,7 @@ export function montaNFCe(r: any, cfg: any, cat: Record<string, any>, op: { cpf?
     items: itens, formas_pagamento: formas,
     informacoes_adicionais_contribuinte: [cfg.texto_simples, `OS ${r.os}`].filter(Boolean).join(" "),
   };
-  if (cpf) { if (cpfValido(cpf)) { payload.cpf_destinatario = cpf; if (r.cli?.nome) payload.nome_destinatario = String(r.cli.nome).slice(0, 60); } else avisos.push("CPF do cliente inválido: a nota sai sem CPF."); }
+  if (cpf) { if (cpfValido(cpf)) { payload.cpf_destinatario = cpf; if (r.cli?.nome && so(r.cli.cpf) === cpf) /* só com o CPF do cadastro: o digitado pode ser de outra pessoa */ payload.nome_destinatario = String(r.cli.nome).slice(0, 60); } else avisos.push("CPF do cliente inválido: a nota sai sem CPF."); }
   if (total >= 10000 && !payload.cpf_destinatario) problemas.push("Venda de R$ 10.000 ou mais: o CPF do cliente é obrigatório.");
   if (total >= 200000) problemas.push("Acima de R$ 200.000 só pode NF-e.");
   if (!cfg.cnpj) problemas.push("Falta o CNPJ da loja na configuração fiscal.");
