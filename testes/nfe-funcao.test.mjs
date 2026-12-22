@@ -38,7 +38,7 @@ globalThis.fetch = async (u, o = {}) => { const m = o.method || 'GET', url = new
     F.emitidas++; const p = JSON.parse(o.body); const rej = p.items[0].codigo_ncm === '90039999';
     F.notas[ref] = rej ? { ref, status: 'erro_autorizacao', status_sefaz: '778', mensagem_sefaz: 'NCM inexistente' } : { ref, status: 'autorizado', numero: String(++F.num), serie: '3', chave_nfe: 'NFe' + F.num, mensagem_sefaz: 'Autorizado', caminho_xml_nota_fiscal: '/x.xml', qrcode_url: 'http://q' };
     if (F.perdeResposta) { F.perdeResposta = false; throw timeout(); } return R(201, F.notas[ref]); }
-  const j = F.notas[ref]; if (!j) return R(404, { codigo: 'nao_encontrado' });
+  const j = F.notas[ref]; if (F.atrasada && j && m === 'GET') { F.atrasada = false; await espera(60); return R(200, { ref, status: 'processando_autorizacao' }); } if (!j) return R(404, { codigo: 'nao_encontrado' });
   if (m === 'DELETE') { if (F.recusaCanc) return R(422, { status: 'erro_cancelamento', mensagem_sefaz: 'Fora do prazo' }); Object.assign(j, { status: 'cancelado', caminho_xml_cancelamento: '/canc.xml' }); if (F.perdeResposta) { F.perdeResposta = false; throw timeout(); } return R(200, { status: 'cancelado', caminho_xml_cancelamento: '/canc.xml' }); }
   return R(200, j); };
 await import(pathToFileURL(path.join(tmp, 'index.ts')).href);
@@ -57,6 +57,7 @@ zera(); { const j = await ch('emitir'); ok(j.status === 'autorizado', 'emite e a
 zera(); { F.semXml = true; await ch('emitir'); F.semXml = false; await ch('consultar'); ok(N()[0].resposta.danfe && N()[0].resposta.xml, 'XML que falhou na hora é recuperado na consulta'); 
   F.semXml = true; await ch('consultar'); ok(N()[0].resposta.danfe && N()[0].resposta.xml, 'consulta posterior nunca apaga o XML já guardado'); }
 zera(); { const L = await Promise.all([1, 2, 3, 4, 5].map(() => ch('emitir'))); ok(F.emitidas === 1 && N().length === 1, `5 aparelhos juntos: 1 emissão (${F.emitidas}), 1 registro (${N().length})`); ok(!L.some(j => j.http >= 500), 'nenhum erro interno nas simultâneas'); }
+zera(); { await ch('emitir'); N()[0].status = 'erro_envio'; F.atrasada = true; const lenta = ch('emitir'); await espera(20); await ch('consultar'); const j = await lenta; ok(N()[0].status === 'autorizado' && j.status === 'autorizado', 'resposta atrasada "processando" não apaga a autorização já gravada (' + N()[0].status + ')'); }
 zera(); { F.perdeResposta = true; const j = await ch('emitir'); ok(j.status === 'erro_envio' || j.status === 'autorizado', 'resposta perdida: fica na fila, sem dizer que falhou (' + j.status + ')'); velha(); await ch('pendentes'); ok(F.emitidas === 1 && N()[0].status === 'autorizado', 'resposta perdida é recuperada pela consulta, sem 2ª emissão'); }
 zera(); { F.fora = true; const j = await ch('emitir'); ok(j.status === 'erro_envio', 'Focus fora do ar: fila'); F.chamadas = []; velha(); await ch('pendentes');
   ok(!F.chamadas.some(c => c.startsWith('POST')), 'sem conseguir consultar, NÃO reenvia: ' + F.chamadas.join(', ')); F.fora = false; velha(); await ch('pendentes'); ok(F.emitidas === 1 && N()[0].status === 'autorizado', 'Focus voltou: emite uma vez só'); }

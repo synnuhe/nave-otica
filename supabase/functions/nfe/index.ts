@@ -72,6 +72,13 @@ Deno.serve(async (req) => {
   };
   /* o XML fica guardado no banco, mas não vai para o aparelho junto com a nota (só na ação "xml") */
   const semXml = (n: any) => { if (!n?.resposta) return n; const { xml: _x, xml_cancelamento: _c, ...resto } = n.resposta; return { ...n, resposta: resto }; };
+  /* grava situação que não é final (erro, processando) só se a nota ainda está em andamento: outro aparelho pode ter acabado de gravar a autorização */
+  const marcaErro = async (ref: string, dados: Record<string, unknown>, os = "") => {
+    const { data: mudou } = await adm.from("notas_fiscais").update({ ...dados, atualizado_em: new Date().toISOString() }).eq("ref", ref).in("status", EM_ANDAMENTO).select("id");
+    if (os && mudou?.length && dados.status !== "processando_autorizacao") await adm.from("eventos").insert({ acao: "nota_" + dados.status, os, quem: quem || null, detalhes: { ref, ambiente: amb, mensagem: dados.mensagem } });
+    const { data: row } = await adm.from("notas_fiscais").select("*").eq("ref", ref).maybeSingle();
+    return semXml(row);
+  };
   const salvaResposta = async (ref: string, os: string, j: any, extra: Record<string, unknown> = {}) => {
     const st = String(j?.status || "erro");
     /* 22/12/2026 (homologação): guarda o XML autorizado e o do cancelamento; uma consulta posterior nunca apaga o que já estava guardado */
@@ -84,6 +91,8 @@ Deno.serve(async (req) => {
       if (st === "cancelado") { const xc = a.xml_cancelamento || await baixaXml(j.caminho_xml_cancelamento); if (xc) j.xml_cancelamento = xc;
         if (!antes?.cancelada_em && !extra.cancelada_em) extra = { ...extra, cancelada_em: new Date().toISOString() }; }
     }
+    /* situação provisória atrasada (dois aparelhos juntos) não pode apagar a autorização que o outro já gravou */
+    if (st !== "autorizado" && st !== "cancelado") return await marcaErro(ref, { status: st, resposta: j, mensagem: j?.mensagem_sefaz || j?.mensagem || null }, os);
     const { data: row } = await adm.from("notas_fiscais").update({
       status: st, resposta: j, mensagem: j?.mensagem_sefaz || j?.mensagem || null,
       numero: j?.numero ? +j.numero : antes?.numero ?? null, serie: j?.serie ? +j.serie : antes?.serie ?? null, chave: j?.chave_nfe || antes?.chave || null,
@@ -95,12 +104,6 @@ Deno.serve(async (req) => {
   };
   /* pergunta à Focus como está a nota; se a Focus nunca recebeu (404), devolve null */
   const consultaFocus = async (ref: string) => { const r = await focus("GET", `/v2/nfce/${encodeURIComponent(ref)}?completa=0`); return r.http === 200 && r.j?.status ? r.j : r.http === 404 ? null : undefined; };
-  /* marca erro só se a nota ainda está em andamento: outro aparelho pode ter acabado de gravar a autorização */
-  const marcaErro = async (ref: string, dados: Record<string, unknown>) => {
-    await adm.from("notas_fiscais").update({ ...dados, atualizado_em: new Date().toISOString() }).eq("ref", ref).in("status", EM_ANDAMENTO);
-    const { data: row } = await adm.from("notas_fiscais").select("*").eq("ref", ref).maybeSingle();
-    return semXml(row);
-  };
   const envia = async (nota: any) => {
     /* antes de reenviar, confere se a Focus já tem (evita nota em dobro quando a resposta se perdeu) */
     if (nota.status !== "enviando" || nota.tentativa) { const ja = await consultaFocus(nota.ref); if (ja && ja.status !== "erro_autorizacao") return await salvaResposta(nota.ref, nota.os, ja);
