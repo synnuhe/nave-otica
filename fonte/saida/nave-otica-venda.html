@@ -657,6 +657,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 #rankTela .rkhd{display:flex;align-items:center;gap:8px;margin:4px 0 4px}#rankTela .rkhd button{background:none;border:0;color:var(--ink);font-size:30px;padding:0 10px 4px 0;cursor:pointer}#rankTela .rkhd b{font-size:19px}
 #rankTela .rkcorpo{max-width:720px;margin:0 auto}#rankTela .corrida{margin-top:6px}
 .corrida{margin-top:18px;padding:12px 12px 8px;border-radius:18px;background:linear-gradient(180deg,rgba(34,229,255,.07),rgba(255,255,255,.03));border:1px solid rgba(34,229,255,.28)}
+.corrida .rkem{margin:0 2px 8px;font-size:12.5px;color:#B9C8EE;line-height:1.4}.corrida .rkem.warn{color:#FFD86B}.corrida .cordet.rkconf{margin:12px 2px 0}
 .corrida .corhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.corrida .corhd span{font-weight:800;letter-spacing:.04em}.corrida .corhd small{color:#FFD86B;font-weight:700;font-size:12.5px}
 .corrida .corsvg{display:block;width:100%;height:auto;background:#0B1530;border-radius:12px;border:1px solid rgba(160,190,255,.14)}.corrida .cortab{display:flex;gap:6px;margin:2px 0 6px}.corrida .cortab button{flex:1;padding:7px;border-radius:10px;border:1px solid rgba(120,170,255,.3);background:rgba(255,255,255,.04);color:var(--muted);font-weight:700;font-size:13px}.corrida .cortab button.on{background:rgba(34,229,255,.16);border-color:#22E5FF;color:#fff}
 .corrida .corlst{display:flex;flex-direction:column;gap:4px;margin-top:6px}.corrida .corl{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;font-size:14px}
@@ -4208,28 +4209,57 @@ function ligaAtac(){
   $('atgQ').addEventListener('input',()=>{clearTimeout(SS.atgT);SS.atgT=setTimeout(atgLista,250);});
   document.querySelectorAll('[data-atgso]').forEach(b=>b.onclick=()=>{S.atgSo=!!b.dataset.atgso;document.querySelectorAll('[data-atgso]').forEach(x=>x.classList.toggle('on',x===b));atgLista();});
   atgLista();}
+/* 23/12/2026 (Synnuhê): o ranking usa as vendas do SS Ótica, a mesma fonte das metas, junto com as da NAVE.
+   Por pessoa e por dia vale o MAIOR entre SS e NAVE (regra das metas): a mesma venda lançada nos dois não conta duas vezes. */
+const RK={d:null,tent:0,quem:null,ped:false,falha:null};try{const g=JSON.parse(localStorage.getItem('nave-ranking-ss')||'null');if(g&&Array.isArray(g.vendas))RK.d=g;}catch(_){}
+/* busca sozinho quando o ranking aparece na tela: na hora em que muda a pessoa e depois a cada 3 min */
+function rkCarrega(){const q=S.sess&&S.sess[0];if(RK.ped||!q||!window.NaveNuvem||(RK.quem===q&&Date.now()-RK.tent<18e4))return;RK.ped=true;RK.tent=Date.now();RK.quem=q;
+  NaveNuvem.api('POST','rpc/ranking_ss',{}).then(d=>{if(!d||d.erro||!Array.isArray(d.vendas)){RK.falha=d&&d.erro||'vazio';return;}
+    RK.d=d;RK.falha=null;try{localStorage.setItem('nave-ranking-ss',JSON.stringify(d));}catch(_){}}).catch(e=>{RK.falha=e instanceof TypeError?'rede':'servidor';}).then(()=>{RK.ped=false;rkPinta();});}
+function rkPinta(){document.querySelectorAll('.corrida').forEach(c=>{c.outerHTML=corridaHTML(c.classList.contains('grande'));});}
+const rkHora=(d,h)=>new Date(d+'T'+(/^\d\d:\d\d$/.test(h)?h:'12:00')+':00').getTime();
+const rkEq=id=>EQUIPE.some(e=>e[0]===id);
+function rkRegs(){const N=S.regs.filter(r=>!r.ex&&!r.semPag&&r.comissao!==false&&(r.total||0)>0&&rkEq(r.dona)),D=RK.d;if(!D)return N;
+  const G={},g=(q,k)=>G[q+k]=G[q+k]||{n:[],s:[],tn:0,ts:0};
+  N.forEach(r=>{const x=g(r.dona,mtIso(new Date(r.data)));x.n.push(r);x.tn+=r.total;});
+  const ss=(q,k,r)=>{if(!rkEq(q)||!(r.total>0))return;const x=g(q,k);x.s.push(r);x.ts+=r.total;};
+  D.vendas.forEach(([num,d,h,q,v])=>ss(q,d,{ss:1,num,os:'SS '+num,dona:q,data:rkHora(d,h),total:+v}));
+  (D.dias||[]).forEach(([d,q,t])=>ss(q,d,{ss:1,os:'SS',dona:q,data:rkHora(d,''),total:+t}));
+  return Object.values(G).flatMap(x=>x.ts>=x.tn?x.s:x.n);}
+/* a importação roda de hora em hora no expediente: passou de 2 h sem chegar nada, avisa */
+function rkAviso(){const D=RK.d,F=[],n=new Date(),hj=mtIso(n),hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const pq={sem_sessao:'Toque em Sair e entre de novo com o seu PIN.',rede:'Sem internet.',servidor:'O servidor não respondeu.',vazio:'O servidor não respondeu.'}[RK.falha]||'';
+  if(!D)return {cls:'warn',txt:RK.ped?'Buscando as vendas do SS…':'⚠️ <b>Só as vendas da NAVE.</b> As do SS não chegaram. '+pq};
+  const em=D.ss_em?Date.parse(D.ss_em):0,dia=em?mtIso(new Date(em)):'',h=n.getHours()+n.getMinutes()/60,abre=n.getDay()>0&&!/-(12-25|01-01)$/.test(hj)&&h>=11&&h<19.5;
+  if(abre&&dia!==hj)F.push('As vendas de hoje no SS ainda não chegaram.');else if(abre&&Date.now()-em>72e5)F.push('A importação do SS está atrasada: podem faltar vendas.');
+  if(RK.falha)F.push(pq+' Mostrando a última cópia.');
+  return {cls:F.length?'warn':'',txt:'Vendas do SS até <b>'+(!em?'nunca':(dia===hj?'hoje':mtDia(new Date(em)))+' às '+hm(em))+'</b>'+(F.length?'<br>⚠️ '+F.join(' '):'')};}
+/* conferência: o total tem de bater com a tela de Vendas do SS no mesmo período */
+function rkConfere(ini){const D=RK.d;if(!D)return '';const V=D.vendas.filter(x=>rkHora(x[1],x[2])>=ini),so=l=>l.reduce((a,x)=>a+ +x[4],0),F=(D.fora||[]).filter(x=>rkHora(x[1],'')>=ini);
+  const l=(t,L)=>L.length?`<div><span>${t} <small>(${L.length})</small></span><b>${brl2(so(L))}</b></div>`:'';
+  return `<div class="cordet rkconf"><small>Conferir com a tela de Vendas do SS, mesmo período</small>${l('Equipe',V.filter(x=>rkEq(x[3])))}${l('Gerência, fora do ranking',V.filter(x=>x[3]&&!rkEq(x[3])))}${l('⚠️ Sem vendedora reconhecida',V.filter(x=>!x[3]))}<hr><div><span><b>Total no SS</b> <small>(${V.length})</small></span><b>${brl2(so(V))}</b></div>${F.length?`<div><span>Canceladas no SS, já retiradas</span><b>${F.map(x=>x[0]).join(', ')}</b></div>`:''}</div>`;}
 /* campeã do mês fechado (mês anterior) ganha o troféu 🏆 ao lado do nome durante o mês seguinte */
 function campeaMesPassado(){const a=new Date();a.setDate(1);a.setHours(0,0,0,0);const fim=a.getTime();a.setMonth(a.getMonth()-1);const ini=a.getTime();
-  const T={};S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
+  const T={};rkRegs().forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
   const m=Object.entries(T).sort((x,y)=>y[1]-x[1])[0];return m&&m[1]>0?{id:m[0],tot:m[1],mes:a.toLocaleDateString('pt-BR',{month:'long'})}:null;}
 /* campeã do dia: a que mais vendeu no último dia com vendas antes de hoje (pula domingo/feriado sem venda) */
 function campeaDoDia(){const h=new Date();h.setHours(0,0,0,0);const hoje=h.getTime(),T={};let dia=0;
-  S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data<hoje&&r.data>=hoje-10*864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0){const d=new Date(r.data);d.setHours(0,0,0,0);dia=Math.max(dia,d.getTime());}});
-  if(!dia)return null;S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=dia&&r.data<dia+864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
+  rkRegs().forEach(r=>{if(!r.ex&&!r.semPag&&r.data<hoje&&r.data>=hoje-10*864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0){const d=new Date(r.data);d.setHours(0,0,0,0);dia=Math.max(dia,d.getTime());}});
+  if(!dia)return null;rkRegs().forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=dia&&r.data<dia+864e5&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
   const m=Object.entries(T).sort((x,y)=>y[1]-x[1])[0];if(!m)return null;const d=new Date(dia),ontem=hoje-dia<=864e5;
   return {id:m[0],tot:m[1],quando:ontem?'ontem':d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})};}
 function corridaDados(m){const mes=m===true||m==='mes',sem=m==='sem';const h0=new Date();h0.setHours(0,0,0,0);if(mes)h0.setDate(1);if(sem)h0.setDate(h0.getDate()-(h0.getDay()+6)%7);const ini=h0.getTime();
-  const V=S.regs.filter(r=>!r.ex&&!r.semPag&&r.data>=ini&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0).sort((a,b)=>a.data-b.data);
+  const V=rkRegs().filter(r=>!r.ex&&!r.semPag&&r.data>=ini&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona)&&(r.total||0)>0).sort((a,b)=>a.data-b.data);
   const P=EQUIPE.map(e=>{const mv=V.filter(r=>r.dona===e[0]);let s=0;return {id:e[0],nome:e[1],cor:COR_EQ[e[0]]||'#7CF0FF',n:mv.length,tot:mv.reduce((a,r)=>a+(r.total||0),0),pts:mv.map(r=>[r.data,s+=r.total||0])};});
   const rank=t=>[...P].map(p=>({id:p.id,v:p.pts.filter(x=>x[0]<=t).reduce((a,x)=>x[1],0)})).sort((a,b)=>b.v-a.v).map(x=>x.id);
   const ont=new Date();ont.setHours(0,0,0,0);const agora=Date.now(),antes=rank(mes||sem?ont.getTime()-1:agora-3600e3),ja=rank(agora);
   P.forEach(p=>{p.pos=ja.indexOf(p.id)+1;const pa=antes.indexOf(p.id)+1;p.mov=p.tot>0&&pa?pa-p.pos:0;});
   if(sem){const a0=ini-7*864e5,ok=r=>!r.ex&&!r.semPag&&r.comissao!==false&&(r.total||0)>0;   /* semana passada: até o mesmo ponto e inteira */
-    P.forEach(p=>{p.antAte=0;p.antTot=0;S.regs.forEach(r=>{if(r.dona!==p.id||!ok(r)||r.data<a0||r.data>=ini)return;p.antTot+=r.total;if(r.data<=agora-7*864e5)p.antAte+=r.total;});});}
+    P.forEach(p=>{p.antAte=0;p.antTot=0;rkRegs().forEach(r=>{if(r.dona!==p.id||!ok(r)||r.data<a0||r.data>=ini)return;p.antTot+=r.total;if(r.data<=agora-7*864e5)p.antAte+=r.total;});});}
   return {P:[...P].sort((a,b)=>b.tot-a.tot||a.nome.localeCompare(b.nome)),ini,V,mes,sem};}
 /* campeã da semana passada (segunda a domingo) */
 function campeaSemana(){const h=new Date();h.setHours(0,0,0,0);h.setDate(h.getDate()-(h.getDay()+6)%7);const fim=h.getTime(),ini=fim-7*864e5,T={};
-  S.regs.forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
+  rkRegs().forEach(r=>{if(!r.ex&&!r.semPag&&r.data>=ini&&r.data<fim&&r.comissao!==false&&EQUIPE.some(e=>e[0]===r.dona))T[r.dona]=(T[r.dona]||0)+(r.total||0);});
   const m=Object.entries(T).sort((x,y)=>y[1]-x[1])[0];return m&&m[1]>0?{id:m[0],tot:m[1]}:null;}
 function curvaSuave(P){if(P.length<2)return '';const n=P.length,dx=[],m=[],t=[];for(let i=0;i<n-1;i++){dx[i]=P[i+1][0]-P[i][0]||1e-6;m[i]=(P[i+1][1]-P[i][1])/dx[i];}
   t[0]=m[0];t[n-1]=m[n-2];for(let i=1;i<n-1;i++)t[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;
@@ -4373,7 +4403,7 @@ function corridaSVG(D,alto){const W=420,H=Math.round(alto*.7),pl=80,pr=10,pt=12,
   const passo=[500,1000,2000,2500,5000,10000,20000,25000,50000,100000].find(x=>bruto/x<=4)||200000,max=Math.ceil(bruto*1.08/passo)*passo;
   const X=t=>pl+(W-pl-pr)*Math.max(0,Math.min(1,(t-t0)/(tFim-t0))),Y=v=>H-pb-(H-pb-pt)*v/max;
   let grade=marcas.map(([t,l])=>`<line x1="${X(t)}" x2="${X(t)}" y1="${pt}" y2="${H-pb}" stroke="rgba(120,170,255,.12)"/><text x="${X(t)}" y="${H-6}" fill="rgba(200,215,255,.6)" font-size="11" text-anchor="${t>=tFim-60e3?'end':'middle'}">${l}</text>`).join('').replace(/rgba\(120,170,255,\.12\)/g,'rgba(160,190,255,.10)').replace(/font-size="11"/g,'font-size="12"').replace(/rgba\(200,215,255,\.6\)/g,'#B9C8EE');
-  for(let v=0;v<=max;v+=passo)grade+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(160,190,255,${v?'.10':'.35'})"/><text x="${pl-6}" y="${Y(v)+4}" fill="#C9D6F5" font-size="12" text-anchor="end">${brl2(v)}</text>`;
+  for(let v=0;v<=max;v+=passo)grade+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(160,190,255,${v?'.10':'.35'})"/><text x="${pl-6}" y="${Y(v)+4}" fill="#C9D6F5" font-size="12" text-anchor="end">${max>=1e4?mtR(v):brl2(v)}</text>`;
   const linhas=D.P.filter(p=>p.n).map(p=>{const pts=[[X(t0),Y(0)]];let ult=0;p.pts.forEach(([t,v])=>{pts.push([X(t),Y(v)]);ult=v;});pts.push([X(ag),Y(ult)]);
     const lim=pts.filter((q,i)=>i===0||q[0]-pts[i-1][0]>0.5||i===pts.length-1);
     const cv=curvaSuave(lim),gid='cg'+p.id+(D.mes?'m':D.sem?'s':'d');
@@ -4382,19 +4412,20 @@ function corridaSVG(D,alto){const W=420,H=Math.round(alto*.7),pl=80,pr=10,pt=12,
 /* detalhe do dia/mês de uma atendente: o que vendeu (lente por marca, armação, sol, acessórios) e varejo x atacado.
    Valores pelo total da OS: os descontos e a lente grátis são repartidos na proporção de cada item. */
 function corridaDet(id,D){const V=D.V.filter(r=>r.dona===id);if(!V.length)return '<div class="cordet"><small>Nenhuma venda ainda.</small></div>';
-  const cat={},canal={varejo:0,atacado:0};
+  const cat={},canal={varejo:0,atacado:0};let temSS=false;
   V.forEach(r=>{const tot=r.total||0,parts=[];let soma=0;
+    if(r.ss){const d=new Date(r.data),c='SS · '+mtDia(d),x=cat[c]=cat[c]||{tot:0,it:[],t:0};x.t=Math.max(x.t,r.data);x.tot+=tot;x.it.push({ss:1,l:'Venda '+r.num,h:d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),val:tot});temSS=true;return;}
     (r.itens||[]).forEach(([k,v,t])=>{if(!(v>0)||['s','h','och','falta'].includes(t))return;const l=String(k).replace(/<[^>]+>/g,'').trim();let c;
       if(/^Lente/i.test(l))c='Lente '+((FAB[r.fab]||{}).nome||'');else if(/^Armação/i.test(l))c='Armação';else if(/sol/i.test(l))c='Óculos de sol';else if(/^Acess/i.test(l))c='Acessórios';else if(/^Óculos/i.test(l))c='Óculos completo';else c='Outros';
       parts.push([c.trim(),l.replace(/^(Lente|Armação|Óculos de sol|Acessórios)\s*·\s*/i,''),v]);soma+=v;});
     if(!soma){parts.push(['Venda','Venda',tot]);soma=tot;}
     parts.forEach(([c,l,v])=>{const x=cat[c]=cat[c]||{tot:0,it:[]};const val=tot*v/soma;x.tot+=val;x.it.push({os:r.os,l,val,cli:((r.cli||{}).nome||'').split(' ')[0]});});
     const at=r.canal?r.canal==='atacado':String((r.cli||{}).cpf||'').replace(/\D/g,'').length===14;canal[at?'atacado':'varejo']+=tot;});
-  const L=Object.entries(cat).sort((a,b)=>b[1].tot-a[1].tot),k0=id+'|';
+  const L=Object.entries(cat).sort((a,b)=>(b[1].t||0)-(a[1].t||0)||b[1].tot-a[1].tot),k0=id+'|';
   return `<div class="cordet">${L.map(([c,x])=>{const ab=S.corCat===k0+c;
-    return `<div class="ccat${ab?' ab':''}" data-corcat="${esc(k0+c)}" role="button" tabindex="0"><span>${ab?'▴':'▾'} ${esc(c)} <small>(${x.it.length})</small></span><b>${brl2(x.tot)}</b></div>${ab?`<div class="citens">${x.it.map(i=>`<div class="cit" data-coros="${esc(i.os)}" role="button" tabindex="0"><span>${esc(i.l)}<small>${esc(i.os)}${i.cli?' · '+esc(i.cli):''} ›</small></span><b>${brl2(i.val)}</b></div>`).join('')}</div>`:''}`;}).join('')}
-    <hr><div><span>🛍️ Varejo</span><b>${brl2(canal.varejo)}</b></div><div><span>📦 Atacado</span><b>${brl2(canal.atacado)}</b></div></div>`;}
-function corridaHTML(grande){const modo=S.corModo||'dia',mes=modo==='mes',sem=modo==='sem',D=corridaDados(modo),lider=D.P[0]&&D.P[0].tot>0?D.P[0]:null;
+    return `<div class="ccat${ab?' ab':''}" data-corcat="${esc(k0+c)}" role="button" tabindex="0"><span>${ab?'▴':'▾'} ${esc(c)} <small>(${x.it.length})</small></span><b>${brl2(x.tot)}</b></div>${ab?`<div class="citens">${x.it.map(i=>i.ss?`<div class="cit"><span>${esc(i.l)}<small>${i.h}</small></span><b>${brl2(i.val)}</b></div>`:`<div class="cit" data-coros="${esc(i.os)}" role="button" tabindex="0"><span>${esc(i.l)}<small>${esc(i.os)}${i.cli?' · '+esc(i.cli):''} ›</small></span><b>${brl2(i.val)}</b></div>`).join('')}</div>`:''}`;}).join('')}
+    ${temSS?'':`<hr><div><span>🛍️ Varejo</span><b>${brl2(canal.varejo)}</b></div><div><span>📦 Atacado</span><b>${brl2(canal.atacado)}</b></div>`}</div>`;}
+function corridaHTML(grande){setTimeout(rkCarrega,0);const av=rkAviso(),modo=S.corModo||'dia',mes=modo==='mes',sem=modo==='sem',D=corridaDados(modo),lider=D.P[0]&&D.P[0].tot>0?D.P[0]:null;
   const cdia=modo==='dia'?campeaDoDia():null,csem=sem?campeaSemana():null,camp=campeaMesPassado(),totMes=id=>mes?D.P.find(x=>x.id===id).tot:corridaDados(true).P.find(x=>x.id===id).tot;
   const meta=p=>{const t=totMes(p.id),MT=metaDe(p.id),f=Math.max(0,MT-t),pc=MT?Math.min(100,t/MT*100):100;
     return `<div class="cormeta"><div class="cbar"><i style="width:${pc.toFixed(1)}%;background:${p.cor}"></i></div><small>${f>0?'Meta do mês: faltam <b>'+brl2(f)+'</b> · '+pc.toFixed(0)+'%':'🎯 <b>Meta do mês batida!</b> '+brl2(t)}</small></div>`;};
@@ -4403,9 +4434,10 @@ function corridaHTML(grande){const modo=S.corModo||'dia',mes=modo==='mes',sem=mo
   const linha=p=>`<div class="corl${p===lider?' lid':''}${S.corAberta===p.id?' aberta':''}" data-corp="${p.id}" role="button" tabindex="0"><span class="cpos">${p.tot>0?p.pos+'º':'–'}</span><i style="background:${p.cor};box-shadow:0 0 8px ${p.cor}"></i><b>${esc(p.nome)}${camp&&camp.id===p.id?' <span title="Campeã do mês passado">🏆</span>':''}${cdia&&cdia.id===p.id?' <span title="Campeã do dia anterior">🏅</span>':''}</b>${p.mov>0?'<em class="sobe">▲'+p.mov+'</em>':p.mov<0?'<em class="desce">▼'+(-p.mov)+'</em>':''}<span class="cval">${p.tot>0?brl2(p.tot):'—'}</span><small>${p.n?p.n+(p.n===1?' venda':' vendas'):''}</small><span class="cseta">${S.corAberta===p.id?'▴':'▾'}</span></div>${sem?comp(p):''}${meta(p)}${S.corAberta===p.id?corridaDet(p.id,D):''}`;
   const nomeMes=new Date().toLocaleDateString('pt-BR',{month:'long'});
   return `<div class="corrida${grande?' grande':''}"><div class="corhd"><span>🏁 Corrida ${mes?'de '+nomeMes:sem?'da semana':'de hoje'}</span><small>${lider?'👑 '+esc(lider.nome)+' na frente':'ninguém vendeu ainda'}</small></div>
+    <p class="rkem ${av.cls}">${av.txt}</p>
     <div class="cortab"><button type="button" data-cormes="dia" class="${modo==='dia'?'on':''}">Hoje</button><button type="button" data-cormes="sem" class="${sem?'on':''}">Semana</button><button type="button" data-cormes="mes" class="${mes?'on':''}">Mês</button></div>
     ${mes&&camp?`<div class="corcamp">🏆 Campeã de ${camp.mes}: <b>${esc(nomeEq(camp.id))}</b> · ${brl2(camp.tot)}</div>`:''}${csem?`<div class="corcamp">🥇 Campeã da semana passada: <b>${esc(nomeEq(csem.id))}</b> · ${brl2(csem.tot)}</div>`:''}${cdia?`<div class="corcamp">🏅 Campeã do dia (${esc(cdia.quando)}): <b>${esc(nomeEq(cdia.id))}</b> · ${brl2(cdia.tot)}</div>`:''}
-    ${corridaSVG(D,grande?320:250)}<div class="corlst">${D.P.map(linha).join('')}</div>${grande?`<p class="sub" style="margin:6px 2px 0">Vendas concluídas ${mes?'no mês':sem?'na semana (segunda a sábado)':'hoje'}, pelo total da OS. ▲▼ = posição comparada com ${mes||sem?'ontem':'1 hora atrás'}. Vendas só da gerência não entram.</p>`:''}</div>`;}
+    ${corridaSVG(D,grande?320:250)}<div class="corlst">${D.P.map(linha).join('')}</div>${grande?rkConfere(D.ini):''}${grande?`<p class="sub" style="margin:6px 2px 0">Vendas do SS e da NAVE ${mes?'no mês':sem?'na semana (segunda a sábado)':'hoje'}, já com desconto. A mesma venda nos dois conta uma vez. ▲▼ = posição comparada com ${mes||sem?'ontem':'1 hora atrás'}. Vendas só da gerência não entram.</p>`:''}</div>`;}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target;if(!t)return;
   const os=t.closest('[data-coros]');if(os){S.aba='os';abrirOS(os.dataset.coros);return;}
   const ct=t.closest('[data-corcat]');if(ct){S.corCat=S.corCat===ct.dataset.corcat?null:ct.dataset.corcat;document.querySelectorAll('.corrida').forEach(c=>{const g=c.classList.contains('grande');c.outerHTML=corridaHTML(g);});return;}

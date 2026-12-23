@@ -258,13 +258,19 @@ Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2
 - O troféu da meta explode uma vez só, na hora em que a meta de hoje é batida. Antes, ao entrar, a vendedora via em sequência os troféus atrasados (3 dias e a semana). Agora os atrasados são gravados sem explodir e ficam no calendário; tocar mostra de novo.
 - Evidência: `testes/trofeu_meta.py`.
 
-### VEN-029 · PIN e metas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Corrigido na branch, aguardando aprovação · 23/12/2026
+### VEN-029 · PIN e metas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Publicado em 23/12/2026, 14h57, versão 14:40 (`29c5818`, pull request 6) · 23/12/2026
 - Ao trocar de pessoa tocando no nome (fila, "Trocar pessoa", "Passar venda" ou gerência), a tela mudava, mas a sessão do servidor continuava com a pessoa anterior. Visto no iPhone do Synnuhê: metas da Gláucia com a sessão da Nycole, e o app dizia "sem internet".
 - Agora a sessão do servidor troca junto; confirmar o PIN de uma colega (almoço, folga) continua sem trocar. As metas mostram o motivo certo.
 - Trocar sem internet também deixava a colega anterior aberta no servidor: agora toda troca encerra a sessão antiga. Sem internet, o servidor fica sem ninguém reconhecido ("não verificado") até entrar de novo com o PIN; nunca com a colega anterior.
 - O servidor guarda quem foi reconhecido; a venda sempre leva o nome da pessoa da tela.
 - Evidência: `testes/fluxo_pin.py`, blocos de 23/12/2026: nome, Trocar pessoa, Passar venda, gerência, Sair e PIN, PIN errado, atendimento aberto, sem internet e volta, sessão vencida, dois aparelhos e vendas na fila. No código anterior, 14 verificações falham.
 - Regra permanente: toda correção é testada por todos os caminhos em que a pessoa faz a mesma operação, não só pelo principal.
+
+### VEN-030 · Ranking com as vendas do SS · P2 · Pronto na branch `comercial/ranking-ss`, aguardando aprovação · 23/12/2026
+- O ranking só somava vendas da NAVE. Na proposta usa a mesma fonte das metas; por pessoa e por dia vale o maior entre SS e NAVE.
+- Mostra a hora da última importação, avisa atraso, falta de internet e sessão perdida, e tem conferência com o total do SS. Metas e comissões não mudam.
+- Depende de: OK da tela, função de leitura `ranking_ss` no banco principal e, para retirar venda cancelada depois de importada, a importação completa (SS-003).
+- Evidência: `testes/trofeu_meta.py` e homologação em transação desfeita.
 
 ### FIS-074 · Fiscal · P2 · [C] · Pendente · 22/12/2026
 Venda mista: óculos com lente para retirar depois e item levado na hora na mesma OS. Hoje sai um cupom só, na entrega. Confirmar com a contadora se o item levado na hora precisa de cupom no dia.

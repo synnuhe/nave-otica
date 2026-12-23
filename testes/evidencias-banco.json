@@ -1,1 +1,8 @@
-{}
+{
+  "supabase/propostas/PROPOSTA_20261223_ranking_ss.sql": {
+    "sha256": "0a55dcd92db5d924d0dcd91f0ef295d02ec1816cc80afb3b4f0282700c5755d4",
+    "resultado": "aprovado",
+    "quando": "2026-12-23",
+    "prova": "função criada e testada na homologação em transação desfeita: sessão, acesso, vendedora, valor líquido, mês anterior, cancelada, igual às metas"
+  }
+}
