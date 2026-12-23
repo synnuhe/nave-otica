@@ -8,6 +8,14 @@ from playwright.sync_api import sync_playwright
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = sys.argv[1] if len(sys.argv) > 1 else 'd8e91e3'
 falhas = 0; linhas_rel = []
+# Mudança de tela aprovada: testes/mudancas-aprovadas.json guarda a impressão digital da diferença EXATA. Qualquer letra a mais ou a menos volta a falhar.
+APROVADAS = {(m['tela'], m['digital']): m for m in json.load(open(os.path.join(RAIZ, 'testes', 'mudancas-aprovadas.json'), encoding='utf-8')) if m['base'] == MAIN}
+def compara(grupo, tela, a, b):
+    if a == b: return ok(True, '%s · %s: igual' % (grupo, tela))
+    dif = [l for l in difflib.unified_diff(str(a).splitlines(), str(b).splitlines(), lineterm='', n=0) if l[:1] in '+-' and l[:3] not in ('+++', '---')]
+    dig = hashlib.sha256('\n'.join(dif).encode()).hexdigest()[:16]; m = APROVADAS.get((tela, dig))
+    ok(bool(m), '%s · %s: %s' % (grupo, tela, 'mudança registrada (%s)' % m['pendencia'] if m else 'DIFERENTE e não registrada [%s]' % dig))
+    if not m: print('\n'.join('      ' + l for l in dif[:16]))
 def ok(c, m):
     global falhas
     print(('ok   ' if c else 'FALHOU: ') + m); falhas += 0 if c else 1; linhas_rel.append((bool(c), m))
@@ -121,29 +129,25 @@ with sync_playwright() as p:
     print('== APP — main × branch, banco atual (sem migração)')
     am, em = roda_app(nav, bm, False); ab, eb = roda_app(nav, bb, False)
     for k in am:
-        igual = am[k] == ab.get(k)
-        ok(igual, 'app · %s: %s' % (k, 'igual' if igual else 'DIFERENTE'))
-        if not igual: print('\n'.join('      ' + l for l in list(difflib.unified_diff(str(am[k]).splitlines(), str(ab.get(k)).splitlines(), 'main', 'branch', lineterm=''))[:16]))
+        compara('app', k, am[k], ab.get(k))
     ok(sorted(em) == sorted(eb), 'app · erros de página iguais (main %d, branch %d)' % (len(em), len(eb)))
     print('\n== GESTÃO (gerência) — main × branch, banco atual')
     gm, egm = roda_ges(nav, bm, False); gb, egb = roda_ges(nav, bb, False)
     for k in gm:
-        igual = gm[k] == gb.get(k)
-        ok(igual, 'gestão · %s: %s' % (k, 'igual' if igual else 'DIFERENTE'))
-        if not igual: print('\n'.join('      ' + l for l in list(difflib.unified_diff(str(gm[k]).splitlines(), str(gb.get(k)).splitlines(), 'main', 'branch', lineterm=''))[:16]))
+        compara('gestão', k, gm[k], gb.get(k))
     ok(sorted(egm) == sorted(egb), 'gestão · erros de página iguais (main %d, branch %d)' % (len(egm), len(egb)))
     print('\n== BRANCH com banco novo (sessão do servidor): mesmas telas, comparadas com a main no banco atual')
     av, ev = roda_app(nav, bb, True)
     for k in am:
         if k == 'Nova venda (número da OS)': continue
-        ok(am[k] == av.get(k), 'app (banco novo) · %s igual à main' % k)
+        compara('app (banco novo)', k, am[k], av.get(k))
     gv, egv = roda_ges(nav, bb, True)
-    for k in gm: ok(gm[k] == gv.get(k), 'gestão (banco novo) · %s igual à main' % k)
+    for k in gm: compara('gestão (banco novo)', k, gm[k], gv.get(k))
     ok(not ev and not egv, 'banco novo sem erros de página (%s %s)' % (ev[:2], egv[:2]))
     print('\n== Gestão modo Equipe (funcionária) — custo visível')
     qm, _ = roda_ges(nav, bm, False, pin='1470', quem_botao='juliana'); qv, eqv = roda_ges(nav, bb, True, pin='1470', quem_botao='juliana')
     ok(qm.get('estoque') == qv.get('estoque') and 'Estoque a custo\nR$ 813' in (qv.get('estoque') or ''), 'Equipe · Estoque com custo igual à main (custo R$ 813 visível)')
-    for t in ('notas', 'os', 'clientes', 'produtos', 'receitas'): ok(qm.get(t) == qv.get(t), 'Equipe · %s igual à main' % t)
+    for t in ('notas', 'os', 'clientes', 'produtos', 'receitas'): compara('Equipe', t, qm.get(t), qv.get(t))
     nav.close()
 shutil.rmtree(DIR_MAIN, ignore_errors=True)
 json.dump(linhas_rel, open(os.path.join(tempfile.gettempdir(), 'regressao.json'), 'w'), ensure_ascii=False)

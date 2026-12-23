@@ -1,0 +1,30 @@
+# Portão de testes da NAVE (Guardian, 23/12/2026). Só testa: não publica, não usa segredo e não fala com o banco real.
+# Para barrar de verdade, a regra da branch main precisa exigir a verificação "portao" (Settings > Rules).
+name: Portão de testes
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: portao-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  portao:
+    name: portao
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright==1.63.0 cryptography
+      - name: Testes (qualquer falha reprova)
+        run: python3 testes/portao.py --publicado
+      - name: Prova de que o portão barra falhas plantadas
+        run: git checkout -q . && python3 testes/portao_negativo.py --rapido

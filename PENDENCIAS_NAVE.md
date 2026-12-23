@@ -380,6 +380,26 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 
 ---
 
+## I. GUARDIAN (vigilância e continuidade; Fase B autorizada em 23/12/2026)
+
+### OPS-001 · Publicação · P1 · Corrigido na branch `guardian/portao-de-testes`, aguardando autorização · 23/12/2026
+- **Defeito comprovado:** o `rodar-tudo.sh` passava cada teste por `| tail`; com uma regra fiscal quebrada de propósito, 3 testes reprovaram e o roteiro terminou com código 0. O GitHub Pages publica todo push na `main`, sem teste, e a `main` não tem proteção.
+- **Correção:** `testes/portao.py` (reprova com código 1, não esconde o que não rodou, acusa teste fora da lista, arquivo publicado diferente da fonte e SQL sem prova), `testes/portao_negativo.py` (planta 10 falhas e exige que todas sejam barradas) e `.github/workflows/portao.yml`.
+- **Falta:** autorização para juntar à `main`; regra da `main` no GitHub exigindo a verificação `portao` (só o Synnuhê). Sem essa regra, o GitHub avisa, mas não impede.
+- **Limite:** os testes do banco isolado exigem a réplica local e aparecem como NAO EXECUTADO.
+
+### OPS-002 · Vigilância · P1 · Testado em homologação, aguardando autorização para o principal · 23/12/2026
+- Sinal de vida do banco, da venda, da impressão e da cópia do SS: `supabase/propostas/PROPOSTA_20261223_guardian_sinal_de_vida.sql` (branch `guardian/sinal-de-vida`). Teste: `testes/guardian_banco.py`.
+
+### SS-003 · Integrações · P1 (alta) · Causa encontrada, importador pronto na branch, não aplicado · 23/12/2026
+- **O quê:** 443 vendas do SS (8 de 10/12 e 435 de 11 a 22/12) estão sem itens e sem formas de pagamento.
+- **Causa:** a rotina de hora em hora lê só o texto visível da lista do SS. Itens e pagamentos vêm na mesma página, em abas fechadas. Não houve perda na origem nem erro de gravação.
+- **Impacto:** Gestão mostra recebido, formas de pagamento, categorias, fabricantes, % com lente, giro, reposição e "mais vendidos" incompletos desde 10/12. Total vendido e valor por vendedora estão certos.
+- **Como:** branch `guardian/ss-importacao` (`fonte/integracao-ss/le_vendas_ss.js`, `PROPOSTA_20261223_ss_importacao_completa.sql`, `testes/ss_importacao.py`). Venda existente nunca é alterada; soma que não fecha vai para conferência.
+
+### FIS-034b · Fiscal · P2 · Decisão do Synnuhê · 23/12/2026
+- A tela "XML do mês" da Gestão aguardava aprovação e foi para o ar em 22/12 junto com a publicação da venda. Emissão continua desligada. Decidir se fica.
+
 ## F. EVOLUÇÕES FUTURAS (não fazer sem autorização)
 - **SEG-030** Tela de revogação de sessões/pessoas/aparelhos e desbloqueio de PIN na Gestão.
 - **SEG-031** Login reforçado da gerência (alternativa C: conta pessoal + 2º fator) — direção futura aprovada, não autorizada.
