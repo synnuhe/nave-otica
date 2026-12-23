@@ -1,0 +1,31 @@
+# Voltar o app para uma versão anterior (só telas e código; NUNCA mexe no banco). Uso: Actions > Voltar versão > Run workflow.
+# Só aceita commit que já esteve na main. Não roda os testes de novo, para a volta ser rápida numa emergência.
+name: Voltar versão
+on:
+  workflow_dispatch:
+    inputs:
+      commit: { description: 'Código completo do commit bom (40 letras e números)', required: true }
+      confirma: { description: 'Escreva VOLTAR', required: true }
+permissions: { contents: read }
+concurrency: { group: publicar, cancel-in-progress: false }
+jobs:
+  voltar:
+    name: voltar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: 'https://app.navelitz.com.br' }
+    env: { COMMIT: '${{ inputs.commit }}', CONFIRMA: '${{ inputs.confirma }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Confere o pedido e monta a versão antiga
+        run: |
+          [ "$CONFIRMA" = VOLTAR ] || { echo "::error::Faltou escrever VOLTAR."; exit 1; }
+          echo "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Código do commit inválido."; exit 1; }
+          git rev-list --first-parent origin/main | grep -qx "$COMMIT" || { echo "::error::Este commit nunca foi a main."; exit 1; }
+          mkdir ../site && git archive "$COMMIT" | tar -x -C ../site && rm -rf ../site/.github && mv ../site _site && cat _site/versao.txt
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with: { path: _site }
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
