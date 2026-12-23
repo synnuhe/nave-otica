@@ -33,7 +33,7 @@ async function naveLeVendasSS(op) {
     return { n: +(n[1] || n[2]).replace(/\./g, ''), bruto: v('Total Bruto'), desconto: v('Desconto \\(-\\)'), acrescimo: v('Acréscimo \\(\\+\\)'), trocas: v('Crédito Trocas \\(-\\)'), liquido: v('Total Líquido \\(=\\)'), fora: v('Adiantamentos recebidos fora do período \\(-\\)'), periodo: v('Total recebido no período \\(=\\)') };
   };
   const CI = 'Ref. - Produto|Validade|Qtde|Val. Unit.|Ajuste|Val. Un.Liq.|Desc./Acres.|Val. Total', CF = 'Tipo|Natureza|Data Lanc.|Data Crédito|Valor|Taxa|Valor Liq.|Forma Recebimento|Descrição';
-  const cabecalho = (t, quer, qual) => { const tem = [...t.querySelectorAll('thead th')].map(x => lim(x.textContent)).join('|'); if (tem !== quer) throw falha('ESTRUTURA_MUDOU', 'as colunas de ' + qual + ' mudaram: ' + tem.slice(0, 120)); };
+  const cabecalho = (t, quer, qual) => { const tem = [...t.querySelectorAll('thead th')].map(x => lim(x.textContent)).join(' '); if (lim(tem) !== quer.replace(/\|/g, ' ')) throw falha('ESTRUTURA_MUDOU', 'as colunas de ' + qual + ' mudaram: ' + tem.slice(0, 120)); };
   const cartao = (d, li) => {
     const id = li.id, tI = d.getElementById('tabItens-' + id), tF = d.getElementById('tabFinanceiro-' + id), tC = d.getElementById('tabUsoCredito-' + id), cab = li.cloneNode(true);
     cab.querySelectorAll('.tab-content,script').forEach(x => x.remove());
