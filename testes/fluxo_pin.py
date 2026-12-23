@@ -108,6 +108,18 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(RAIZ, 'testes', 'captura-pin-gerencia.png'))
     ok(not erros, 'app sem pageerror %s' % erros[:3]); ctx.close()
     # ---------------- banco antigo (antes da migração): tudo como antes
+    # 23/12/2026: trocar de pessoa tocando no nome (sem Sair) troca também a sessão do servidor; antes o servidor continuava com a anterior
+    B = Banco(); ctx, pg, erros = novo(nav, B); pg.goto(base + 'index.html'); pg.wait_for_timeout(1200); digita(pg, '1470'); pg.wait_for_timeout(700)
+    def troca(js, pin):
+        pg.evaluate(js); pg.wait_for_timeout(200)
+        for d in pin: pg.click('#shKp button[data-k="%s"]' % d)
+        pg.wait_for_timeout(1200); return pg.evaluate("[S.sess&&S.sess[0], (NaveNuvem.sessaoPin()||{}).quem]")
+    q = troca("comoPessoa('glaucia',()=>{})", '8520'); ok(q == ['glaucia', 'glaucia'], 'tocou no nome da colega e digitou o PIN: tela e servidor na mesma pessoa %s' % q)
+    q = troca("document.getElementById('btTrocar').onclick();document.querySelector('#shLista [data-id=\"juliana\"]').click()", '1470'); ok(q == ['juliana', 'juliana'], 'botão Trocar pessoa: idem %s' % q)
+    pg.evaluate("novaVenda(EQUIPE[0])"); pg.wait_for_timeout(600); pg.evaluate("document.getElementById('nome').value='CLIENTE EXEMPLO'")
+    q = troca("document.getElementById('btPassar').onclick();document.querySelector('#shLista [data-id=\"glaucia\"]').click()", '8520'); ok(q == ['glaucia', 'glaucia'], 'botão Passar venda: idem %s' % q)
+    t = pg.evaluate("(async()=>{NaveNuvem.api=async()=>({erro:'so_a_propria'});MT.d=null;const b=document.createElement('div');b.id='mtBox';document.querySelectorAll('#mtBox').forEach(x=>x.remove());document.body.appendChild(b);mtTela();await new Promise(r=>setTimeout(r,300));return b.textContent})()")
+    ok('Sair' in t and 'internet' not in t, 'servidor recusou as metas: o app não diz mais "sem internet" (%s)' % t); ok(not erros, 'troca de pessoa: zero pageerror %s' % erros); ctx.close()
     B = Banco(v2=False); ctx, pg, erros = novo(nav, B)
     pg.goto(base + 'index.html'); pg.wait_for_timeout(1500); pg.evaluate("carregaPins()"); pg.wait_for_timeout(500)
     digita(pg, '1470'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'juliana', 'banco antigo: entra com PIN do jeito de antes (resumos locais)')
