@@ -71,13 +71,18 @@ begin
   else estado := 'SAUDAVEL'; end if;
   return next;
 
-  -- 4. Cópia das vendas do SS: roda de hora em hora; a última etapa dela carimba ss_painel
+  -- 4. Cópia das vendas do SS: o resultado REAL de cada rodada (ss_saude). Antes de a importação completa ser aplicada, usa o carimbo da rotina antiga
   componente := 'importacao_ss'; motivo := '';
-  begin select (c.valor->>'em')::timestamptz into v from public.nave_config c where c.chave = 'ss_painel'; exception when others then v := null; end;
-  if v is null then estado := 'NAO MONITORADO'; motivo := 'a rotina ainda não carimbou';
-  elsif not loja_aberta or local_::time < '11:30' then estado := 'FORA DO HORARIO';
-  elsif v < agora - interval '150 minutes' then estado := 'INDISPONIVEL'; motivo := 'rotina do SS sem rodar há mais de 2h30';
-  else estado := 'SAUDAVEL'; end if;
+  if to_regprocedure('public.ss_saude(timestamptz)') is not null then
+    execute 'select e.estado, e.motivo from public.ss_saude($1) e' into estado, motivo using agora;
+    if estado = 'INDISPONIVEL' and motivo like 'nenhuma rodada boa%' and (not loja_aberta or local_::time < '11:30') then estado := 'FORA DO HORARIO'; motivo := ''; end if;
+  else
+    begin select (c.valor->>'em')::timestamptz into v from public.nave_config c where c.chave = 'ss_painel'; exception when others then v := null; end;
+    if v is null then estado := 'NAO MONITORADO'; motivo := 'a rotina ainda não carimbou';
+    elsif not loja_aberta or local_::time < '11:30' then estado := 'FORA DO HORARIO';
+    elsif v < agora - interval '150 minutes' then estado := 'INDISPONIVEL'; motivo := 'rotina do SS sem rodar há mais de 2h30';
+    else estado := 'SAUDAVEL'; end if;
+  end if;
   return next;
 end $$;
 
