@@ -251,10 +251,10 @@ Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2
 ### VEN-026 · Tela · P3 · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 - No celular, ao rolar a venda, o nome/Sair, o troféu e o "salvo" ficavam em cima do cabeçalho da venda (visto em vídeo do Synnuhê, iPhone). O cabeçalho agora para abaixo deles. Falta: conferir no iPhone real.
 
-### VEN-027 · Vendas · P2 · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-027 · Vendas · P2 · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 - Atacado: a lista de clientes só aparece depois de digitar (2 letras ou mais, no máximo 8 nomes). Antes abria com 8 clientes e os CPF/CNPJ deles na tela. Pedido do Synnuhê, com foto.
 
-### VEN-028 · Metas · P2 · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-028 · Metas · P2 · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 - O troféu da meta explode uma vez só, na hora em que a meta de hoje é batida. Antes, ao entrar, a vendedora via em sequência os troféus atrasados (3 dias e a semana). Agora os atrasados são gravados sem explodir e ficam no calendário; tocar mostra de novo.
 - Evidência: `testes/trofeu_meta.py`.
 
