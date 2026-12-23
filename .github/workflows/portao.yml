@@ -6,9 +6,7 @@
 name: Portão e publicação
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [guardian/ensaio-publicacao]
 permissions:
   contents: read
 concurrency:
@@ -50,25 +48,8 @@ jobs:
   publicar:
     name: publicar
     needs: [portao, pacote]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/guardian/ensaio-publicacao'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    concurrency: { group: publicar, cancel-in-progress: false }
-    permissions: { contents: read, pages: write, id-token: write }
-    environment: { name: github-pages, url: 'https://app.navelitz.com.br' }
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Confere que esta é a main de agora e que não existe outra porta de publicação aberta
-        run: |
-          atual=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          [ "$atual" = "$GITHUB_SHA" ] || { echo "::error::A main já avançou para $atual. Esta rodada é antiga e não publica."; exit 1; }
-          tipo=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
-          [ "$tipo" = workflow ] || { echo "::error::O GitHub Pages ainda publica direto da branch ($tipo), sem esperar os testes. Trocar em Settings > Pages > Source: GitHub Actions."; exit 1; }
-      - id: deploy
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
-      - name: Confere no endereço real que a versão publicada chegou
-        run: |
-          quer=$(gh api "repos/$GITHUB_REPOSITORY/contents/versao.txt?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw' | tr -d '\r\n')
-          for i in $(seq 1 40); do tem=$(curl -fsS "https://app.navelitz.com.br/versao.txt?t=$(date +%s)" | tr -d '\r\n' || true); [ "$tem" = "$quer" ] && echo "No ar: $tem" && exit 0; sleep 15; done
-          echo "::error::O endereço mostra '$tem' e deveria mostrar '$quer'."; exit 1
+      - run: echo 'ENSAIO. Se esta linha aparecer, a etapa de publicar rodou mesmo com teste reprovado.'
