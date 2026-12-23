@@ -1,0 +1,18 @@
+name: Ensaio das travas do Voltar
+on: { push: { branches: [guardian/ensaio-voltar] } }
+permissions: { contents: read, actions: read, checks: read, pages: read }
+jobs:
+  travas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env: { GH_TOKEN: '${{ github.token }}', CONFIRMA: VOLTAR, MOTIVO: 'ensaio, nada e publicado' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Aprovada tem de ser aceita (com publicação em andamento tem de recusar)
+        run: |
+          export COMMIT=e859c7d036fedf1f36aec9ff7f69299593b64dc5
+          for i in $(seq 1 60); do bash testes/portao_voltar.sh > s.txt 2>&1 && { sed 's/^/ENSAIO aceita: /' s.txt; exit 0; }; sed 's/::error::/ENSAIO recusa: /' s.txt; grep -q 'em andamento' s.txt || exit 1; sleep 15; done; exit 1
+      - name: Sem portão tem de ser recusada
+        if: always()
+        run: COMMIT=c67c12f80e92e72829ab51aaab51ce5dc13cd541 bash testes/portao_voltar.sh > s.txt 2>&1 && exit 1; sed 's/::error::/ENSAIO recusa: /' s.txt; grep -q 'portão aprovado' s.txt
