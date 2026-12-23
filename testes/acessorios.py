@@ -15,6 +15,7 @@ CAT = [{'ref': a, 'descricao': b, 'preco': c, 'un': d, 'grupo': 'Acessórios'} f
     ('05', 'Limpa Lentes', 5, 'UN'), ('FLANMIC', 'Flanela Microfibra C/100', 49.9, 'PT'), ('FLAPOL', 'Flanela Poliester C/100', 24.9, 'KIT'), ('03', 'Topper Silicone', 6, 'UN'),
     ('475', 'Estojo Saquinho Courino', 1.8, 'PC'), ('119', 'Estojo Receituario Courino', 3, 'PC'), ('31', 'Kit Limpa Lentes', 6.9, 'UN'), ('09', 'Plaqueta C/50 Pares', 25, 'PAR'),
     ('02', 'Cordão Nylon/tecido', 4.5, 'DZ'), ('80', 'Estojo Tnt', 0.5, 'UN'), ('1380', 'Item parecido', 1, 'UN')]]
+ARMS = [{'ref': a, 'descricao': b, 'preco': c, 'grupo': g, 'grife': '', 'fornecedor': ''} for a, b, c, g in [('116', 'Armacao para Oculo 0059 (Marrom)', 59.9, 'Armações Acetato/metal'), ('CP0055', 'Armacao Clipon 0059', 59.9, 'Armação Clipon'), ('S0059', 'Oculos Solar 0059', 59.9, 'Óculos Solar'), ('0055', 'Armacao para Oculos 0055 (Preta)', 55, 'Armações Acetato/metal'), ('AH60059 A01', 'Ana Hickmann Ah60059', 630, 'Armações Acetato/metal')]]
 PINS = {'1470': ('juliana', 'funcionaria'), '2580': ('pai', 'gerencia')}
 SRV = {'nota': None, 'mudou': None, 'pag': 0}; PED = []
 def nota(st, n=7): return {'ref': 'x', 'os': 'X', 'status': st, 'numero': n, 'serie': 3, 'ambiente': 'homologacao', 'valor': 100, 'criado_em': '2026-12-22T15:00:00Z', 'chave': 'NFe' + '4' * 44, 'payload': {'items': [], 'formas_pagamento': []}, 'resposta': {}}
@@ -37,6 +38,7 @@ def rota(route):
         p = PINS.get(b.get('p_pin')); return r({'ok': True, 'token': 'tk-' + p[0], 'quem': p[0], 'perfil': p[1], 'expira_em': '2099-01-01T00:00:00Z'} if p else {'erro': 'pin'})
     if cam == '/rest/v1/rpc/sessao_quem': return r(q.headers.get('x-nave-sessao', '').replace('tk-', '') or None)
     if cam == '/rest/v1/rpc/ss_acessorios': return r(CAT)
+    if cam == '/rest/v1/rpc/ss_busca_armacoes': return r([x for x in ARMS if b['q'].lower() in (x['ref'] + ' ' + x['descricao']).lower()])
     if cam == '/rest/v1/rpc/proxima_os': return r(7)
     if cam == '/rest/v1/nave_config': return r([{'valor': {'ativo': True, 'ambiente': 'homologacao', 'serie': 3}}])
     if cam.startswith('/rest/v1/rpc/ges_'): return r({})
@@ -108,9 +110,19 @@ with sync_playwright() as pw:
       const f=fiscDot(k,319.8,{qtd:2,vUnit:159.9}),r={...b,total:319.8,pags:[{meio:'Pix',valor:319.8}],acs:[],itens:[['Armação avulsa · 2× preta',319.8,'','armacoes']],arms:[{ref:DOTS[k].cod,d:'Armação preta',q:2,p:159.9}]};
       P.fillText=function(t){L.push(String(t));return o.apply(this,arguments)};try{await viaTermica(r,8)}finally{P.fillText=o}
       return [f.ref,f.desc,viaItens(r).map(i=>i.t),L.some(t=>t.includes('0055 Armação')),Object.entries(DOTS).filter(([,d])=>!d.cod).map(([k])=>k)]}''')
-    ok(a[0] == '0055' and a[1] == 'Armação para óculos 0055 (preta)' and a[2] == ['Armações', '0055 Armação preta · 2 × 159,90'] and a[3], 'bolinha preta: código 0055 do SS no comprovante e no item da nota'); ok(a[4] == ['rosa', 'clipon', 'clippromo'], 'sem código confirmado: só rosa e clip-on')
+    ok(a[0] == '0055' and a[1] == 'Armação para óculos 0055 (preta)' and a[2] == ['Armações', '0055 Armação preta · 2 × 159,90'] and a[3], 'bolinha preta: código 0055 do SS no comprovante e no item da nota'); ok(a[4] == ['rosa', 'clipon'], 'sem código confirmado: só rosa e clip-on de R$ 280')
     v = pg.evaluate("['vermelha','marrom'].map(k=>{const f=fiscDot(k,10);return [dotNum(DOTS[k]),f.ref,f.desc]})")
     ok(v == [['0024', '92', 'Armação para óculos 0024 (vermelha)'], ['0059', '116', 'Armação para óculos 0059 (marrom)']], 'vermelha 0024 e marrom 0059: número da equipe no papel, código do SS (92 e 116) na nota')
+    v = pg.evaluate('''async()=>{const f=fiscDot('clippromo',180),R=[f.ref,f.desc,precoDot('clippromo')],esp=t=>new Promise(o=>setTimeout(o,t));
+      novaVenda(EQUIPE[0]);document.querySelector('[data-cat="armacoes"]').click();await esp(300);const c=document.getElementById('armCod3'),bx=document.getElementById('armInfo3'),busca=async q=>{c.value=q;c.dispatchEvent(new Event('input',{bubbles:true}));await esp(700);return [...bx.querySelectorAll('button')].map(b=>b.innerText.replace(/\\s+/g,' ').trim())};
+      const L=await busca('0059'),P=await busca('0055'),pr=val('armP3');await busca('0059');bx.querySelector('[data-dotk="clippromo"]').click();await esp(300);const A=[S.res.tot,fiscalVenda([],S.res).itens.map(i=>i.ref)];
+      document.querySelector('[data-arm="3"][data-amodo="cat"]').click();await busca('0059');bx.querySelector('[data-dotk="marrom"]').click();await esp(300);const B=[S.res.tot,fiscalVenda([],S.res).itens.map(i=>i.ref)];
+      tiraCat('armacoes');document.querySelector('[data-cat="sol"]').click();await esp(300);const s=document.getElementById('solDesc');s.value='0059';s.dispatchEvent(new Event('input',{bubbles:true}));await esp(700);const Z=[...document.querySelectorAll('#solInfo button')].map(b=>b.dataset.sref);tiraCat('sol');
+      S.canal='atacado';const X=[precoCat({ref:'CP0055',preco:59.9}),dotServe('CP0055'),precoCat({ref:'116',preco:59.9})];S.canal='varejo';return {R,L,P,pr,A,B,Z,X}}''')
+    ok(v['X'] == [59.9, None, 59.9], 'atacado: clip-on 0059 e marrom com o preço de atacado (59,90)')
+    ok(v['R'] == ['CP0055', 'Clip-on 0059', 180], 'clip-on de R$ 180 = CP0055'); print('     0059 na armação:', v['L'])
+    ok(any('marrom' in x and '189,90' in x for x in v['L']) and any('Clip-on' in x and '180' in x for x in v['L']), '0059 mostra a marrom e o clip-on separados, cada um com o preço de varejo')
+    ok(v['A'] == [180, ['CP0055']] and v['B'] == [189.9, ['116']], 'escolher um não vira o outro: clip-on 180,00 e marrom 189,90'); ok(v['pr'] == '' and any('159,90' in x for x in v['P']), 'digitar 0055 no varejo não puxa o preço de atacado (55,00)'); ok(v['Z'][0] == 'S0059', 'no óculos de sol, 0059 traz o solar em primeiro')
     tel = nav.new_context(viewport={'width': 390, 'height': 844}, service_workers='block'); tel.route('**/*', rota); tel.add_init_script("localStorage.setItem('nave-nuvem-sessao', JSON.stringify({access:'a',refresh:'r',expira:Date.now()+36e5,email:'loja@teste.invalid'}));")
     c = tel.new_page(); c.on('pageerror', lambda x: er.append(str(x))); c.goto(base + 'index.html'); c.wait_for_timeout(1500); c.evaluate("abreEntrada()"); c.click('#enBt')
     for d in '1470': c.click('#enKp button[data-k="%s"]' % d)

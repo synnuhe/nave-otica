@@ -242,7 +242,7 @@ Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2
 
 ### VEN-025 · Vendas · P2 · Pronto na branch, aguardando aprovação · 22/12/2026
 - Bolinhas passam a levar o código do produto do SS (azul 0019, amarela 0025, vermelha 92, verde 0029, prata 0035, laranja 0039, preta 0055, marrom 116) no item da nota. No comprovante e na ficha sai o número que a equipe usa, que está no nome do produto no SS: vermelha 0024 e marrom 0059; nas outras é igual ao código. Produto do catálogo e acessório já levavam.
-- Evidência: `testes/acessorios.py` e `testes/nfe-monta-auditoria.test.mjs`. Falta: código da rosa, do clip-on e do clip-on promoção (o SS tem mais de um); baixa de estoque por esse código.
+- Evidência: `testes/acessorios.py` e `testes/nfe-monta-auditoria.test.mjs`. Clip-on promoção (R$ 180) = CP0055, "Clipon 0059", confirmado pela Rubia; 0059 são três produtos (armação 116, clip-on CP0055, solar S0059) e a busca separa os três. Corrigido: buscar a bolinha pelo código no varejo puxava o preço de atacado do SS. Falta: confirmar rosa (CLIPON C0079?) e clip-on de R$ 280 (CP0075?); baixa de estoque por esse código.
 
 ### FIS-075 · Fiscal · P1 · ANTES-ATIVAÇÃO-FISCAL · Decisão da contadora · 22/12/2026
 - Bolinhas: a NAVE usa um NCM único (9003.11.00, definido pela gerência em 19/12). No cadastro do SS só a vermelha tem esse NCM: a azul está com 9003.19.10 e as outras seis com 9003.19.90. A contadora confirmou o 9003.11.00 para plástico ou acetato.

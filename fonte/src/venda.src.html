@@ -1930,13 +1930,21 @@ function novaVenda(e){
 
 /* ---------- conjunto óptico (par 1 e par 2) ---------- */
 /* armação: catálogo por código, loja sem marca (bolinhas) ou do cliente */
-/* cod: código do produto no catálogo do SS (conferido por cor e preço de atacado em 22/12/2026); rosa e clip-on ainda sem código confirmado.
+/* cod: código do produto no catálogo do SS (conferido por cor e preço de atacado em 22/12/2026); rosa e clip-on de R$ 280 ainda sem código confirmado.
+   0059 são três produtos no SS (Rubia, 22/12/2026): armação marrom 116, clip-on CP0055 e solar S0059.
    et: número que a equipe usa, quando é diferente do código (no SS ele está no nome do produto: a vermelha é o código 92, "Armacao para Oculos 0024") */
 const dotNum=d=>d.et||d.cod||'';
+/* produto do catálogo que é uma bolinha: o preço do SS é o de atacado, então vale sempre o preço da NAVE (varejo ou atacado) */
+const dotDoCod=ref=>Object.keys(DOTS).find(k=>DOTS[k].cod&&DOTS[k].cod===String(ref||'').toUpperCase());
+/* atacado sem preço na tabela da NAVE (clip-on): vale o do SS, que é de atacado */
+const atacSemTab=k=>S.canal==='atacado'&&ATAC[k]==null&&!(atacEsp()?.precos?.[k]!=null);
+const precoCat=x=>{const k=dotDoCod(x.ref);return k&&!atacSemTab(k)?precoDot(k):+x.preco||0;};
+const dotServe=ref=>{const k=dotDoCod(ref);return k&&!atacSemTab(k)&&precoDot(k)>0?k:null;};
+function usaDot(i,k){$('armCod'+i).value='';S.autoP[i]=null;document.querySelector('[data-arm="'+i+'"][data-amodo="loja"]').click();if(!(i==3?(S.qtd3||{})[k]>0:S.dot[i]===k))document.querySelector('[data-arm="'+i+'"][data-dot="'+k+'"]').click();}
 const DOTS={azul:{nome:'Bolinha azul',cod:'0019',preco:null,cls:'az',soAtac:true},amarela:{nome:'Bolinha amarela',cod:'0025',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',cod:'92',et:'0024',preco:89.90,cls:'v'},
   verde:{nome:'Bolinha verde',cod:'0029',preco:99.00,cls:'vd'},prata:{nome:'Bolinha prata',cod:'0035',preco:99.00,cls:'pr'},laranja:{nome:'Bolinha laranja',cod:'0039',preco:99.00,cls:'la'},
   preta:{nome:'Bolinha preta',cod:'0055',preco:159.90,cls:'p'},marrom:{nome:'Bolinha marrom',cod:'116',et:'0059',preco:189.90,cls:'ma'},rosa:{nome:'Bolinha rosa',preco:null,cls:'ro',soAtac:true},
-  clipon:{nome:'Clip-on',preco:280.00,cls:'clip'},clippromo:{nome:'Clip-on promoção',preco:180.00,cls:'clip'}};
+  clipon:{nome:'Clip-on',preco:280.00,cls:'clip'},clippromo:{nome:'Clip-on promoção',cod:'CP0055',nota:'Clip-on 0059',busca:'0059',preco:180.00,cls:'clip'}};
 /* ATACADO (tabela da loja enviada pelo Synnuhê em 12/12/2026): preço próprio por bolinha, não é desconto do varejo.
    Cliente de atacado pode ter preço especial por bolinha, lançado só pela gerência em Gerência › 📦 Atacado
    (nave_config 'atacado_precos', gravado pela função salvar_preco_atacado com o PIN da gerência), achado pelo CNPJ. */
@@ -2159,6 +2167,7 @@ function solBusca(){
   box.innerHTML='<p class="note">Procurando na loja…</p>';
   SS.solT=setTimeout(async()=>{
     const L=await ssRpc('ss_busca_armacoes',{q:raw});if(val('solDesc').trim()!==raw)return;
+    if(L)L.sort((a,b)=>(/solar/i.test(b.grupo||'')?1:0)-(/solar/i.test(a.grupo||'')?1:0));
     if(!L||!L.length){box.innerHTML=L?'<p class="note">Não achei no catálogo. Pode deixar escrito assim e pôr o preço.</p>':'';return;}
     box.innerHTML=`<p class="note">${L.length>=30?'Muitos':L.length} no catálogo. Toque no certo${L.length>=30?' ou digite também o modelo (ex.: evoke bomber)':' (ou continue escrevendo)'}:</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-sref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`;
     box.querySelectorAll('[data-sref]').forEach(b=>b.onclick=()=>{const x=L.find(y=>y.ref===b.dataset.sref);if(!x)return;
@@ -2175,7 +2184,7 @@ function armCodigo(i){
   const f=FRAMES.find(x=>x.cod===c);
   if(f){box.innerHTML=`<div class="fcard"><b>${f.marca} · ${f.modelo}</b><span class="pr">${brl(f.preco)}</span><small>Cor: ${f.cor} · código ${f.cod} · (exemplo)</small></div>`;
     $('arm'+i).value=`${f.marca} ${f.modelo} · ${f.cor}`; if(S.autoP[i]!==f.cod){$('armP'+i).value=fmtP(f.preco);S.autoP[i]=f.cod;} return;}
-  const ex=SS.arm.get(raw.toUpperCase()); if(ex){armSSCard(i,ex);return;}
+  const ex=SS.arm.get(raw.toUpperCase()); if(ex&&!dotServe(ex.ref)){armSSCard(i,ex);return;}
   if(!window.NaveNuvem){const sug=FRAMES.filter(x=>x.cod.startsWith(c)).slice(0,5);
     box.innerHTML=sug.length?`<div class="chips">${sug.map(x=>`<button class="chip" type="button" data-cod="${x.cod}" data-arm="${i}">${x.cod} · ${x.marca}</button>`).join('')}</div>`
       :`<p class="note warn">Código ${esc(c)} não está no catálogo. Digite marca, modelo e cor abaixo e o preço.</p>`;
@@ -2186,17 +2195,19 @@ function armCodigo(i){
     const L=await ssRpc('ss_busca_armacoes',{q:raw}); if(val('armCod'+i).trim()!==raw)return;
     if(L==null){box.innerHTML='<p class="note warn">Sem internet para buscar no catálogo. Digite marca, modelo e cor abaixo e o preço.</p>';return;}
     L.forEach(x=>SS.arm.set(String(x.ref).toUpperCase(),x));
-    const e=L.find(x=>String(x.ref).toUpperCase()===raw.toUpperCase()); if(e){armSSCard(i,e);status();return;}
-    box.innerHTML=L.length?`<p class="note">${L.length>=30?'Muitas armações':L.length+(L.length===1?' armação':' armações')} com “${esc(raw)}”. Toque na certa${L.length>=30?' ou digite também o modelo (ex.: evoke bomber)':''}:</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-ref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`
+    const e=L.find(x=>String(x.ref).toUpperCase()===raw.toUpperCase()); if(e&&!dotServe(e.ref)){armSSCard(i,e);status();return;}
+    L.sort((a,b)=>(dotServe(b.ref)?1:0)-(dotServe(a.ref)?1:0));
+    box.innerHTML=L.length?`<p class="note">${L.length>=30?'Muitas armações':L.length+(L.length===1?' armação':' armações')} com “${esc(raw)}”. Toque na certa${L.length>=30?' ou digite também o modelo (ex.: evoke bomber)':''}:</p><div class="lista" style="margin-top:0">${L.map(x=>{const k=dotServe(x.ref);return `<button class="osrow" type="button" ${k?'data-dotk="'+k+'"':'data-ref="'+esc(x.ref)+'"'} style="--ec:var(--cyan)"><div><b>${esc(k?DOTS[k].nome:armNome(x))}</b><small>${k?'da loja, sem marca · ':'código '}${esc(k?DOTS[k].nota||dotNum(DOTS[k]):x.ref)}</small></div><span class="r">${precoCat(x)>0?brl(precoCat(x)):''}</span></button>`;}).join('')}</div>`
       :`<p class="note warn">Nada com “${esc(raw)}” no catálogo da loja. Confira o código ou digite marca, modelo e cor abaixo e o preço.</p>`;
+    box.querySelectorAll('[data-dotk]').forEach(b=>b.onclick=()=>usaDot(i,b.dataset.dotk));
     box.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{$('armCod'+i).value=b.dataset.ref;armCodigo(i);status();});
   },220);
 }
 function armNome(x){let d=String(x.descricao||'').replace(/\s*-\s*\.?\s*$/,'').replace(/^\d{8,}\s*/,'').replace(/\s+\d{10,}\s+/,' ').trim();const g=String(x.grife||'').trim();
   if(g&&!/^(diversos|aces geral|acrilica|oculos prontos)$/i.test(norm(g))&&!norm(d).includes(norm(g)))d=g+' · '+d;return d||x.ref;}
 function armSSCard(i,x){const box=$('armInfo'+i);
-  box.innerHTML=`<div class="fcard"><b>${esc(armNome(x))}</b><span class="pr">${x.preco>0?brl(+x.preco):''}</span><small>código ${esc(x.ref)}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`;
-  $('arm'+i).value=armNome(x)+' · '+x.ref; if(S.autoP[i]!==x.ref){if(x.preco>0)$('armP'+i).value=fmtP(+x.preco);S.autoP[i]=x.ref;}}
+  box.innerHTML=`<div class="fcard"><b>${esc(armNome(x))}</b><span class="pr">${precoCat(x)>0?brl(precoCat(x)):''}</span><small>código ${esc(x.ref)}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`;
+  $('arm'+i).value=armNome(x)+' · '+x.ref; if(S.autoP[i]!==x.ref){const p=precoCat(x);if(p>0)$('armP'+i).value=fmtP(p);else if(dotDoCod(x.ref))$('armP'+i).value='';S.autoP[i]=x.ref;}}
 const escA=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 /* ================= ORÇAMENTO =================
    A funcionária entra com o PIN, busca lentes e armações (pode bipar a etiqueta), monta a lista e envia ao cliente.
@@ -2228,11 +2239,11 @@ function orcBusca(q){q=String(q||'').trim();if(!q)return [];
   if(toks.length||fab){ls=ls.filter(o=>toks.every(t=>o.hay.includes(t)));
     L=ls.slice().sort((a,b)=>a.preco-b.preco).slice(0,60).map(o=>({t:'lente',k:o.fab,d:`${FAB[o.fab].nome} · ${o.produto}`,det:`${o.material} · ${o.linha} · ${o.tratamento}${o.cod?' · cód. '+o.cod:''}`,p:o.preco,info:`${o.material} · ${o.linha} · ${o.tratamento}`,em:o.fab==='LI'&&o.produto.includes('pronta')?'por par':''}));}
   if(!fab){const ns=norm(q).split(/\s+/).filter(Boolean);
-    L=Object.values(DOTS).filter(d=>ns.every(t=>norm('loja sem marca bolinha armacao '+d.nome+' '+(d.cod||'')+' '+dotNum(d)).includes(t))).map(d=>({t:'armacao',k:'ARM',d:'Loja sem marca · '+d.nome+(dotNum(d)?' · '+dotNum(d):''),det:'Preço fixo da loja',p:d.preco})).concat(L);}
+    L=Object.values(DOTS).filter(d=>ns.every(t=>norm('loja sem marca bolinha armacao '+d.nome+' '+(d.cod||'')+' '+dotNum(d)+' '+(d.busca||'')).includes(t))).map(d=>({t:'armacao',k:'ARM',d:'Loja sem marca · '+d.nome+(dotNum(d)?' · '+dotNum(d):''),det:'Preço fixo da loja',p:d.preco})).concat(L);}
   return L;}
 async function orcBuscaCat(q){if(!window.NaveNuvem||fabDoTexto((q.split(/\s+/)[0])||'')||q.length<2)return [];
   const R=await ssRpc('ss_busca_produtos',{q,p_tipo:'todos'});
-  return (R||[]).map(x=>({t:x.tipo==='solar'?'solar':x.tipo==='armacao'?'armacao':'outro',k:x.tipo==='solar'?'SOL':x.tipo==='armacao'?'ARM':'ACE',d:armNome({descricao:x.descricao,grife:x.marca,ref:x.ref}),det:'código '+x.ref,p:+x.preco||0,cod:x.ref,info:'código '+x.ref}));}
+  return (R||[]).filter(x=>!dotServe(x.ref)).map(x=>({t:x.tipo==='solar'?'solar':x.tipo==='armacao'?'armacao':'outro',k:x.tipo==='solar'?'SOL':x.tipo==='armacao'?'ARM':'ACE',d:armNome({descricao:x.descricao,grife:x.marca,ref:x.ref}),det:'código '+x.ref,p:+x.preco||0,cod:x.ref,info:'código '+x.ref}));}
 function abrirOrc(){const o=S.orc;show('orc');
   $('orcCab').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1 style="margin:0">Orçamento</h1><span class="tag t-mute">${escA(o.num)}</span></div>
     <p class="sub">Feito por ${escA(o.por)} em ${dataCurta(o.em)} · válido até ${dataCurta(o.validade)}. ${o.deVenda?'Veio da venda '+escA(o.deVenda)+' (cliente não fechou).':'Não vira venda nem OS.'}</p>`;
@@ -2315,7 +2326,7 @@ $('orcSair').onclick=()=>{S.orc=null;abrirPasta('produtos');};
 S.pt='todos';
 function itensProd(){
   const fr=window.NaveNuvem?[]:FRAMES.map(f=>({tipo:f.tipo==='solar'?'solar':'armacao',titulo:`${f.marca} · ${f.modelo}`,det:`${f.cor} · código ${f.cod} · exemplo`,preco:f.preco,hay:norm([f.cod,f.marca,f.modelo,f.cor,f.tipo==='solar'?'solar oculos de sol':'armacao'].join(' '))}));
-  const dots=Object.values(DOTS).map(d=>({tipo:'armacao',titulo:'Loja sem marca · '+d.nome,det:'Preço fixo da loja',preco:d.preco,hay:norm('loja sem marca bolinha armacao '+d.nome+' '+(d.cod||'')+' '+dotNum(d))}));
+  const dots=Object.values(DOTS).map(d=>({tipo:'armacao',titulo:'Loja sem marca · '+d.nome+(dotNum(d)?' · '+dotNum(d):''),det:'Preço fixo da loja',preco:d.preco,hay:norm('loja sem marca bolinha armacao '+d.nome+' '+(d.cod||'')+' '+dotNum(d)+' '+(d.busca||''))}));
   return [...dots,...fr];
 }
 function buscaProd(){
@@ -2342,7 +2353,7 @@ function prodSS(ja){
   if(S.pt==='lente'||!window.NaveNuvem||q.length<2){box.innerHTML='';return;}
   box.innerHTML='<p class="note">Procurando no catálogo da loja…</p>';
   SS.prodT=setTimeout(async()=>{
-    const L=await ssRpc('ss_busca_produtos',{q,p_tipo:S.pt==='todos'?'todos':S.pt});if(val('pq').trim()!==q)return;
+    const L0=await ssRpc('ss_busca_produtos',{q,p_tipo:S.pt==='todos'?'todos':S.pt}),L=L0&&L0.filter(x=>!dotServe(x.ref));if(val('pq').trim()!==q)return;
     if(L==null){box.innerHTML='<p class="note warn">Sem internet para buscar no catálogo da loja.</p>';return;}
     const tag={armacao:['f','ARM'],solar:['s','SOL'],outro:['','ACE']};
     box.innerHTML=L.length?`<div class="count">${L.length>=60?'Mais de 60':L.length} no catálogo da loja${L.length>=60?' · digite mais uma palavra para filtrar':''}</div>`+L.map(x=>{const t=tag[x.tipo]||tag.outro;
@@ -3543,7 +3554,7 @@ function fiscItem(tipo,desc,vBruto,extra){const v=r2(vBruto);return Object.assig
 function fiscDesconto(alvo,d){d=r2(d);if(!(d>0)||!alvo)return;const A=(Array.isArray(alvo)?alvo:[alvo]).filter(x=>x.vLiq>0);if(!A.length)return;
   const base=A.reduce((t,x)=>t+x.vLiq,0);let resto=d;
   A.forEach((x,i)=>{let p=i===A.length-1?resto:r2(d*x.vLiq/base);p=Math.min(p,x.vLiq);x.vDesc=r2(x.vDesc+p);x.vLiq=r2(x.vBruto-x.vDesc);resto=r2(resto-p);});}
-const nomeDot=k=>/^Bolinha /.test(DOTS[k].nome)?'Armação para óculos '+(dotNum(DOTS[k])?dotNum(DOTS[k])+' ':'')+'('+DOTS[k].nome.slice(8)+')':'Armação '+DOTS[k].nome;
+const nomeDot=k=>DOTS[k].nota?DOTS[k].nota:/^Bolinha /.test(DOTS[k].nome)?'Armação para óculos '+(dotNum(DOTS[k])?dotNum(DOTS[k])+' ':'')+'('+DOTS[k].nome.slice(8)+')':'Armação '+DOTS[k].nome;
 function fiscDot(k,v,x){return fiscItem('armacao',nomeDot(k),v,Object.assign({cad:'loja',ref:DOTS[k].cod||'BOLINHA-'+String(k).toUpperCase()},x||{}));}
 function fiscArm(i,v){const txt=(val('arm'+i)||'').trim(),ref=S.autoP&&S.autoP[i];
   if(i==3&&S.armModo[3]==='loja'){const Q=Object.entries(S.qtd3||{}).filter(([k,q])=>q>0&&DOTS[k]);
@@ -3609,7 +3620,7 @@ function registraVenda(semPag,entReg){setTimeout(grava,0);
     fichas:fichasTodas,recFotos:[...(S.recFotos||[])]});
   try{S.regs[0].fiscal=fiscalVenda(lista,R);}catch(e){console.error('fiscal',e);S.regs[0].fiscal={v:1,itens:[],erro:String(e&&e.message||e),pend:['Itens da nota não montados: conferir esta venda']};}
   vaFim(S.os);
-  if(S.cats.has('armacoes')&&carrinhoTxt())S.regs[0].arms=Object.entries(S.qtd3).filter(([k,q])=>q>0&&DOTS[k]).map(([k,q])=>({ref:dotNum(DOTS[k])||null,d:'Armação '+DOTS[k].nome.replace(/^Bolinha /,''),q,p:r2(precoDot(k))}));
+  if(S.cats.has('armacoes')&&carrinhoTxt())S.regs[0].arms=Object.entries(S.qtd3).filter(([k,q])=>q>0&&DOTS[k]).map(([k,q])=>({ref:dotNum(DOTS[k])||null,d:DOTS[k].nota||'Armação '+DOTS[k].nome.replace(/^Bolinha /,''),q,p:r2(precoDot(k))}));
   if(S.cats.has('acessorios')&&acLinhas().length)S.regs[0].acs=acLinhas().map(i=>({ref:i.ref,d:i.d,q:i.q,p:i.p,pt:i.pt,un:i.un}));
   if(entReg){const r0=S.regs[0];r0.entBaixa=entReg;r0.eventos.push([Date.now(),`Entrada de ${entReg.pct}% (abaixo de 30%) · fechada por ${S.pessoa[1]} · comissão só conta quando o cliente pagar`]);}
   if(semPag){const r0=S.regs[0];r0.semPag=true;r0.semPagDesde=Date.now();r0.semPagMotivo=semPag;r0.eventos.push([Date.now(),'Cliente ainda não pagou ('+semPag+') · venda guardada por '+S.pessoa[1]]);}
