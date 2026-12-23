@@ -1516,7 +1516,10 @@ function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('e
    atualização automática do app pedem o PIN de novo. */
 const SESS_K='nave-sess';
 window.naveOcupado=()=>!!(S.tela==='venda'||S.tela==='osd'||S.tela==='orc'||($('sheet')&&!$('sheet').hidden));
-function iniciaSess(e){try{localStorage.setItem(SESS_K,e[0]);}catch(_){}S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();if(typeof resCarrega==='function')resCarrega();},400);}
+/* 23/12/2026: TODA troca de pessoa passa por aqui. Se a sessão do servidor for de outra pessoa (ex.: trocou sem internet), ela é encerrada:
+   melhor o servidor não saber quem é (registro "não verificado") do que continuar com a colega anterior. */
+function sessaoCerta(e){try{const q=window.NaveNuvem&&NaveNuvem.sessaoPin&&NaveNuvem.sessaoPin();if(q&&q.quem!==e[0])NaveNuvem.sairPin();}catch(_){}}
+function iniciaSess(e){sessaoCerta(e);try{localStorage.setItem(SESS_K,e[0]);}catch(_){}S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();if(typeof resCarrega==='function')resCarrega();},400);}
 /* ---------- Minhas tarefas (15/12/2026, pedido do Synnuhê): mensagens do dia que a chefia (Rubia/Synnuhê) manda pela Gestão
    ou pela IA dela. Ficam na tela de início, piscando enquanto houver mensagem nova. Sem mensagem: "Nenhuma mensagem da chefa hoje". */
 let TAREFAS=[];

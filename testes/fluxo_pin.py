@@ -2,7 +2,7 @@
 navegador (nenhum pedido sai para a internet nem para o banco real). PINs e pessoas fictícios.
 Cenários: banco novo (PIN no servidor), PIN errado/bloqueado, sem internet depois de entrar on-line, gerência sem internet,
 banco antigo (modo de antes), Gestão com sessão de gerência. Rodar: python3 testes/fluxo_pin.py"""
-import http.server, threading, functools, os, sys, json, hashlib, re
+import http.server, threading, functools, os, sys, json, hashlib, re, urllib.parse
 from playwright.sync_api import sync_playwright
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=RAIZ))
@@ -147,4 +147,106 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500); ok(pg.query_selector('#gate') is None, 'Painel: entra com PIN conferido no servidor')
     ok(not erros, 'Painel sem pageerror %s' % erros[:3]); ctx.close()
     nav.close()
+
+def troca_de_pessoa():
+    """Troca de pessoa no aparelho (incidente de 23/12/2026, VEN-029): por QUALQUER caminho, a pessoa da tela e a do servidor têm de ser a mesma,
+    ou o servidor não reconhecer ninguém. Nunca a colega anterior. O app REAL conversa com um servidor simulado que controla sessões como o banco
+    (token por aparelho, validade, encerramento) e anota quem ele reconheceu em cada gravação. Dados fictícios."""
+    falhas = 0
+    def ok(c, m):
+        nonlocal falhas
+        print(('ok   ' if c else 'FALHOU: ') + m, flush=True); falhas += 0 if c else 1
+    PINS = {'1470': ('juliana', 'funcionaria'), '8520': ('glaucia', 'funcionaria'), '3690': ('sandi', 'funcionaria'), '2580': ('pai', 'gerencia')}
+    SES = {}; EST = {}; REG = {}; GRAV = []; SEQ = {}; REL = [0]; NT = [0]
+    def hora(): REL[0] += 1; return '2026-12-23T17:%02d:%02d.%03dZ' % (REL[0] // 60000 % 60, REL[0] // 1000 % 60, REL[0] % 1000)
+    def rota(route):
+        q = route.request; u = q.url
+        if u.startswith((base, 'blob:', 'data:')): return route.continue_()
+        if 'supabase.co' not in u: return route.abort()
+        r = lambda o, s=200: route.fulfill(status=s, content_type='application/json', body=json.dumps(o), headers={'access-control-allow-origin': '*'})
+        if q.method == 'OPTIONS': return route.fulfill(status=200, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'})
+        cam = re.sub(r'^https://[^/]+', '', u).split('?')[0]; b = json.loads(q.post_data or '{}') if q.method == 'POST' else {}
+        tk, ap = q.headers.get('x-nave-sessao', ''), q.headers.get('x-nave-aparelho', ''); s = SES.get(tk); quem = s['quem'] if s and s['vale'] and s['ap'] == ap else None
+        if cam in ('/rest/v1/rpc/pin_entrar', '/rest/v1/rpc/pin_conferir'):
+            p = PINS.get(b.get('p_pin'))
+            if not p or (b.get('p_quem') and b['p_quem'] != p[0]): return r({'erro': 'pin'})
+            o = {'ok': True, 'quem': p[0], 'perfil': p[1]}
+            if cam.endswith('pin_entrar'): NT[0] += 1; o['token'] = 'tk%d' % NT[0]; o['expira_em'] = '2099-01-01T00:00:00Z'; SES[o['token']] = {'quem': p[0], 'ap': b['p_aparelho'], 'vale': True}
+            return r(o)
+        if cam == '/rest/v1/rpc/pin_sair':
+            if s: s['vale'] = False
+            return r(True)
+        if cam == '/rest/v1/rpc/sessao_quem': return r(quem)
+        if cam == '/rest/v1/rpc/minhas_metas': return r({'mes': b['p_mes'], 'meta': 120000, 'folgas': [], 'ss': {}} if quem == b['p_quem'] else {'erro': 'so_a_propria'})
+        if cam == '/rest/v1/estado':
+            if q.method == 'POST': EST[b['chave']] = dict(b, atualizado_em=hora()); return r(None, 201)
+            m = re.search(r'chave=eq\.([^&]+)', u); k = urllib.parse.unquote(m.group(1)) if m else None
+            return r(([EST[k]] if k in EST else []) if m else sorted(EST.values(), key=lambda x: x['atualizado_em']))
+        if cam == '/rest/v1/registros':
+            if q.method == 'POST': GRAV.append((b['os'], b['dados'], quem)); REG[b['os']] = {'os': b['os'], 'dados': b['dados'], 'atualizado_em': hora()}; return r(None, 201)
+            if 'versao_base' in u: return r({'message': 'coluna'}, 400)
+            return r(sorted(REG.values(), key=lambda x: x['atualizado_em']))
+        if cam == '/rest/v1/rpc/proxima_os': k = b.get('p_prefixo'); SEQ[k] = SEQ.get(k, 0) + 1; return r(SEQ[k])
+        if cam == '/rest/v1/rpc/ss_acessorios': return r([{'ref': '138', 'descricao': 'Sacola', 'preco': 3.5, 'un': 'PC', 'grupo': 'Acessórios'}])
+        if cam.startswith('/rest/v1/rpc/'): return r(None)
+        if cam.startswith('/functions/'): return r({'erro': 'x'}, 503)
+        return r([]) if q.method == 'GET' else r(None, 201)
+    class Cel:
+        def __init__(s, nav, nome):
+            s.on = True; s.er = []; c = s.c = nav.new_context(viewport={'width': 440, 'height': 900}, service_workers='block')
+            c.route('**/*', lambda rt: rota(rt) if s.on or 'supabase.co' not in rt.request.url else rt.abort())
+            c.add_init_script("if(!localStorage.getItem('nave-nuvem-sessao'))localStorage.setItem('nave-nuvem-sessao',JSON.stringify({access:'a',refresh:'r',expira:Date.now()+36e5,email:'loja@teste.invalid'}))")
+            s.p = c.new_page(); s.p.on('pageerror', lambda x: s.er.append(str(x))); s.p.goto(base + 'index.html'); s.p.wait_for_timeout(1500)
+        def t(s, ms): s.p.wait_for_timeout(ms)
+        def e(s, js): return s.p.evaluate(js)
+        def pin(s, n): s.aviso(); s.p.click('#enBt'); [s.p.click('#enKp button[data-k="%s"]' % d) for d in n]; s.t(1800); s.e("fechaSheet()")
+        def nome(s, quem, n): s.e("comoPessoa('%s',()=>{window.__trocou=1})" % quem); s.t(150); s.sh(n)
+        def sh(s, n): [s.p.click('#shKp button[data-k="%s"]' % d) for d in n]; s.t(1500)
+        def quem(s):
+            tk = s.e("(NaveNuvem.cabecalhos()['x-nave-sessao'])||''"); x = SES.get(tk); return [s.e("S.sess&&S.sess[0]"), x['quem'] if x and x['vale'] else None]
+        def aviso(s):   # recado de metas que abre ao entrar: a funcionária fecha antes de atender
+            s.e("(()=>{const x=document.getElementById('mtQzX');x&&x.click();})()")
+        def venda(s, cli, qtd):
+            s.t(400); s.aviso(); s.e("novaVenda(S.sess)"); s.t(700); s.aviso(); s.p.fill('#nome', cli); s.p.click('[data-cat="acessorios"]'); s.t(300); s.p.fill('#acQ', '%dx138' % qtd); s.p.press('#acQ', 'Enter'); s.t(300); return s.e("S.os")
+        def conclui(s): s.aviso(); s.p.click('[data-pg="Pix"]'); s.p.click('#pgAdd'); s.p.click('#fim'); s.t(1800); s.e("fechaSheet()")
+        def metas(s): return s.e("(async()=>{MT.d=null;let b=document.getElementById('mtBox');if(!b){b=document.createElement('div');b.id='mtBox';document.body.appendChild(b);}mtTela();await new Promise(r=>setTimeout(r,500));return b.textContent})()")
+    def grav(os_): return [(d['dona'], d.get('fin'), q) for o, d, q in GRAV if o == os_]
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        A = Cel(nav, 'A'); A.pin('1470'); ok(A.quem() == ['juliana', 'juliana'], '1 Entrar com PIN: tela e servidor iguais'); ok('internet' not in A.metas() and 'Meta' in A.metas(), '1 metas abrem')
+        # troca pelo nome, com atendimento em andamento
+        v1 = A.venda('CLIENTE UM', 3); A.t(2800); A.nome('glaucia', '0000'); ok(A.quem() == ['juliana', 'juliana'] and 'incorreto' in A.p.inner_text('#shMsg'), '2 PIN errado: ninguém troca, nem na tela nem no servidor, e o aviso é do PIN')
+        ok(A.e("S.os") == v1 and A.e("val('nome')") == 'CLIENTE UM', '2 PIN errado: a venda continua aberta como estava'); A.t(500); A.sh('8520')
+        ok(A.quem() == ['glaucia', 'glaucia'], '3 troca pelo nome: tela e servidor na mesma pessoa %s' % A.quem()); ok('Meta' in A.metas() and 'internet' not in A.metas(), '3 as metas dela abrem na hora')
+        ok(A.e("(S.salvas['%s']||{}).cliente" % v1) == 'CLIENTE UM' and A.e("S.salvas['%s'].dona[0]" % v1) == 'juliana' and EST['venda:' + v1]['dados']['acs'][0]['q'] == 3, '3 a venda da colega fica guardada, no nome da colega, no aparelho e na nuvem')
+        v2 = A.venda('CLIENTE DOIS', 5); ok(v2.startswith('OSGL'), '3 venda nova sai com o número da pessoa certa (%s)' % v2); A.conclui(); g = grav(v2); ok(g and all(x[0] == 'glaucia' and x[2] == 'glaucia' for x in g), '3 venda e OS gravadas no nome dela e reconhecidas pelo servidor %s' % g)
+        A.e("pedirPin(pessoa('juliana'),'Confirmar','PIN',()=>{window.__conf=1})"); A.sh('1470'); ok(A.e("window.__conf") == 1 and A.quem() == ['glaucia', 'glaucia'], '4 colega só confirma (almoço, folga): o aparelho não troca de pessoa')
+        # Sair e entrar com PIN
+        A.e("sairSess()"); A.t(500); ok(A.quem() == [None, None], '5 Sair: ninguém na tela nem no servidor'); A.pin('1470'); ok(A.quem() == ['juliana', 'juliana'], '5 Sair e Entrar com PIN: iguais')
+        A.e("(()=>{const x=S.salvas['%s'];delete S.salvas[x.os];restore(x,S.sess);})()" % v1); A.t(500); ok(A.e("[S.os,val('nome'),S.acs[0].q]") == [v1, 'CLIENTE UM', 3], '5 a venda interrompida volta inteira')
+        # passar a venda
+        A.e("document.getElementById('btPassar').onclick();document.querySelector('#shLista [data-id=\"glaucia\"]').click()"); A.sh('8520'); ok(A.quem() == ['glaucia', 'glaucia'], '6 Passar venda: iguais %s' % A.quem())
+        A.conclui(); g = grav(v1); ok(g and all(x == ('juliana', 'glaucia', 'glaucia') for x in g), '6 crédito de quem começou, finalizada por quem recebeu, servidor reconhece quem recebeu %s' % g)
+        A.e("document.getElementById('btTrocar').onclick();document.querySelector('#shLista [data-id=\"juliana\"]').click()"); A.sh('1470'); ok(A.quem() == ['juliana', 'juliana'], '7 botão Trocar pessoa: iguais')
+        A.e("document.querySelector('[data-ger=\"pai\"]')&&(document.querySelector('[data-ger=\"pai\"]').onclick(),1)"); A.sh('2580'); ok(A.quem() == ['pai', 'pai'], '7 gerência pelo menu: iguais %s' % A.quem()); A.nome('juliana', '1470'); ok(A.quem() == ['juliana', 'juliana'], '7 gerência → funcionária: a gerência não fica aberta no servidor')
+        # sem internet
+        A.on = False; A.nome('glaucia', '8520'); q = A.quem(); ok(q[0] == 'glaucia' and q[1] is None, '8 troca SEM internet: o servidor não fica com a colega anterior %s' % q)
+        ok('Sem internet' in A.metas(), '8 sem internet de verdade: o aviso diz sem internet'); v3 = A.venda('CLIENTE TRES', 2); A.conclui(); ok(not grav(v3) and A.e("NaveNuvem.status().pendentes") > 0, '8 venda feita sem internet fica na fila do aparelho')
+        A.on = True; A.e("NaveNuvem.sincronizar()"); A.t(3500); g = grav(v3); ok(g and all(x[0] == 'glaucia' and x[2] in (None, 'glaucia') for x in g), '8 a conexão voltou: a venda sobe no nome certo, sem a colega anterior %s' % g); ok(A.e("NaveNuvem.status().pendentes") == 0, '8 nada ficou preso na fila')
+        m = A.metas(); ok('Sair' in m and 'internet' not in m, '8 conexão de volta sem PIN on-line: o aviso manda entrar de novo, não culpa a internet'); A.e("sairSess()"); A.pin('8520'); ok(A.quem() == ['glaucia', 'glaucia'] and 'Meta' in A.metas(), '8 entrou de novo: tudo normal')
+        # sessão encerrada ou vencida no servidor
+        for x in SES.values(): x['vale'] = False
+        m = A.metas(); ok('Sair' in m and 'internet' not in m, '9 sessão vencida: aviso com a causa certa (%s)' % m); v4 = A.venda('CLIENTE QUATRO', 1); A.conclui(); g = grav(v4); ok(g and g[-1][0] == 'glaucia' and g[-1][2] is None, '9 sessão vencida: a venda é salva no nome dela e marcada como não reconhecida %s' % g)
+        A.nome('juliana', '1470'); ok(A.quem() == ['juliana', 'juliana'], '9 entrar de novo recupera')
+        # dois aparelhos
+        B = Cel(nav, 'B'); B.pin('3690'); v5 = B.venda('CLIENTE CINCO', 4); B.t(2800); B.nome('juliana', '1470'); ok(B.quem() == ['juliana', 'juliana'] and A.quem() == ['juliana', 'juliana'], '10 a mesma pessoa em dois aparelhos, cada um com a sua sessão')
+        B.nome('glaucia', '8520'); ok(B.quem() == ['glaucia', 'glaucia'] and A.quem() == ['juliana', 'juliana'], '10 trocar em um aparelho não mexe no outro'); A.e("sairSess()"); A.pin('3690'); A.t(2500); A.e("NaveNuvem.sincronizar()"); A.t(1500)
+        ok(A.e("(S.salvas['%s']||{}).cliente" % v5) == 'CLIENTE CINCO', '10 a venda aberta em um aparelho aparece no outro para a dona'); A.e("(()=>{const x=S.salvas['%s'];delete S.salvas[x.os];restore(x,S.sess);})()" % v5); A.t(500); A.conclui(); g = grav(v5); ok(g and all(x[0] == 'sandi' and x[2] == 'sandi' for x in g), '10 concluída no outro aparelho, no nome certo %s' % g)
+        B.e("NaveNuvem.sincronizar()"); B.t(2500); regs = B.e("S.regs.map(r=>r.os)"); ok(all(v in regs for v in (v1, v2, v3, v4, v5)) and len(regs) == len(set(regs)), '10 todas as vendas chegam aos dois aparelhos, sem repetir %s' % regs)
+        # app fechado e reaberto sem internet
+        A.on = False; A.p.reload(); A.t(2000); A.pin('1470'); q = A.quem(); ok(q[0] == 'juliana' and q[1] is None, '11 reabriu o app sem internet e entrou outra pessoa: o servidor não fica com a anterior %s' % q)
+        ok(not A.er and not B.er, 'zero pageerror %s' % (A.er + B.er)); nav.close()
+    return falhas
+
+print('\n— Troca de pessoa, por todos os caminhos —'); falhas += troca_de_pessoa()
 srv.shutdown(); print('\nTODOS OS TESTES OK' if not falhas else '\n%d FALHA(S)' % falhas); sys.exit(1 if falhas else 0)
