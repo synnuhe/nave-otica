@@ -38,6 +38,7 @@ def rota(route):
         p = PINS.get(b.get('p_pin')); return r({'ok': True, 'token': 'tk-' + p[0], 'quem': p[0], 'perfil': p[1], 'expira_em': '2099-01-01T00:00:00Z'} if p else {'erro': 'pin'})
     if cam == '/rest/v1/rpc/sessao_quem': return r(q.headers.get('x-nave-sessao', '').replace('tk-', '') or None)
     if cam == '/rest/v1/rpc/ss_acessorios': return r(CAT)
+    if cam == '/rest/v1/rpc/atac_busca': return r([{'chave': str(i), 'nome': 'Otica Exemplo %d' % i, 'fantasia': '', 'doc': '', 'boleto': True} for i in range(12)] if 'otica' in b['q'].lower() or not b['q'] else [])
     if cam == '/rest/v1/rpc/ss_busca_armacoes': return r([x for x in ARMS if b['q'].lower() in (x['ref'] + ' ' + x['descricao']).lower()])
     if cam == '/rest/v1/rpc/proxima_os': return r(7)
     if cam == '/rest/v1/nave_config': return r([{'valor': {'ativo': True, 'ambiente': 'homologacao', 'serie': 3}}])
@@ -123,6 +124,9 @@ with sync_playwright() as pw:
     ok(v['R'] == ['CP0055', 'Clip-on 0059', 180], 'clip-on de R$ 180 = CP0055'); print('     0059 na armação:', v['L'])
     ok(any('marrom' in x and '189,90' in x for x in v['L']) and any('Clip-on' in x and '180' in x for x in v['L']), '0059 mostra a marrom e o clip-on separados, cada um com o preço de varejo')
     ok(v['A'] == [180, ['CP0055']] and v['B'] == [189.9, ['116']], 'escolher um não vira o outro: clip-on 180,00 e marrom 189,90'); ok(v['pr'] == '' and any('159,90' in x for x in v['P']), 'digitar 0055 no varejo não puxa o preço de atacado (55,00)'); ok(v['Z'][0] == 'S0059', 'no óculos de sol, 0059 traz o solar em primeiro')
+    v = pg.evaluate('''async()=>{const e=t=>new Promise(o=>setTimeout(o,t)),n=()=>document.querySelectorAll('#ssAtL [data-ati]').length,d=async q=>{const c=document.getElementById('ssAtq');c.value=q;c.dispatchEvent(new Event('input',{bubbles:true}));await e(700)};
+      novaVenda(EQUIPE[0]);document.querySelector('[data-canal="atacado"]').click();await e(700);const R=[n(),!!document.getElementById('atNovo')];await d('otica');R.push(n());await d('');R.push(n());await d('zzz');R.push(document.getElementById('ssAtL').innerText.includes('Nenhum'));await d('otica');document.querySelector('[data-ati="2"]').click();await e(300);R.push(S.atacCli.nome);S.atacCli=null;document.querySelector('[data-canal="varejo"]').click();return R}''')
+    ok(v == [0, True, 8, 0, True, 'Otica Exemplo 2'], 'atacado: nenhum nome antes de digitar; digitou, no máximo 8; apagou, some'); print('     ', v)
     tel = nav.new_context(viewport={'width': 390, 'height': 844}, service_workers='block'); tel.route('**/*', rota); tel.add_init_script("localStorage.setItem('nave-nuvem-sessao', JSON.stringify({access:'a',refresh:'r',expira:Date.now()+36e5,email:'loja@teste.invalid'}));")
     c = tel.new_page(); c.on('pageerror', lambda x: er.append(str(x))); c.goto(base + 'index.html'); c.wait_for_timeout(1500); c.evaluate("abreEntrada()"); c.click('#enBt')
     for d in '1470': c.click('#enKp button[data-k="%s"]' % d)
