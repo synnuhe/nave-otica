@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-22 23:09';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-23 14:40';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1948,7 +1948,10 @@ function abreEntrada(){fechaSheet();try{carregaPins();}catch(e){}S.enPin='';$('e
    atualização automática do app pedem o PIN de novo. */
 const SESS_K='nave-sess';
 window.naveOcupado=()=>!!(S.tela==='venda'||S.tela==='osd'||S.tela==='orc'||($('sheet')&&!$('sheet').hidden));
-function iniciaSess(e){try{localStorage.setItem(SESS_K,e[0]);}catch(_){}S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();if(typeof resCarrega==='function')resCarrega();},400);}
+/* 23/12/2026: TODA troca de pessoa passa por aqui. Se a sessão do servidor for de outra pessoa (ex.: trocou sem internet), ela é encerrada:
+   melhor o servidor não saber quem é (registro "não verificado") do que continuar com a colega anterior. */
+function sessaoCerta(e){try{const q=window.NaveNuvem&&NaveNuvem.sessaoPin&&NaveNuvem.sessaoPin();if(q&&q.quem!==e[0])NaveNuvem.sairPin();}catch(_){}}
+function iniciaSess(e){sessaoCerta(e);try{localStorage.setItem(SESS_K,e[0]);}catch(_){}S.sess=e;S.pessoa=e;S.ger=ehGer(e[0])?e:null;sessUI();setTimeout(tarefasAtualiza,300);setTimeout(()=>{if(typeof escalaAtualiza==='function')escalaAtualiza();if(typeof resCarrega==='function')resCarrega();},400);}
 /* ---------- Minhas tarefas (15/12/2026, pedido do Synnuhê): mensagens do dia que a chefia (Rubia/Synnuhê) manda pela Gestão
    ou pela IA dela. Ficam na tela de início, piscando enquanto houver mensagem nova. Sem mensagem: "Nenhuma mensagem da chefa hoje". */
 let TAREFAS=[];
@@ -2084,7 +2087,7 @@ function sairSess(){S.gpin=null;try{window.NaveNuvem&&NaveNuvem.sairPin&&NaveNuv
 /* quem vai mexer: a dona da sessão segue direto; outra pessoa digita o PIN e o aparelho passa a ser dela */
 function comoPessoa(id,cb){if(S.sess&&S.sess[0]===id){cb(S.sess);return;}const e=pessoa(id);
   pedirPin(e,'Olá, '+e[1].replace(/ \(.*\)/,''),(S.sess?S.sess[1].replace(/ \(.*\)/,'')+' está com o aparelho. ':'')+'Digite o PIN de '+e[1].replace(/ \(.*\)/,''),p=>{
-    if(S.sess&&S.sess[0]!==p[0]){guardaAtual();loga(p[0],'pegou o aparelho de '+S.sess[1]);}else if(!S.sess||S.sess[0]!==p[0])loga(p[0],'entrou com o PIN');iniciaSess(p);topo();renderFila();cb(p);});}
+    if(S.sess&&S.sess[0]!==p[0]){guardaAtual();loga(p[0],'pegou o aparelho de '+S.sess[1]);}else if(!S.sess||S.sess[0]!==p[0])loga(p[0],'entrou com o PIN');iniciaSess(p);topo();renderFila();cb(p);},true);}
 /* depois de identificada: volta na venda guardada dela ou começa uma nova */
 function posPin(e){const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
   if(minhas.length){const x=minhas[0];guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));
@@ -2250,8 +2253,10 @@ function escolher(tit,msg,pessoas,cb){
   $('shLista').innerHTML=pessoas.map(e=>`<button class="pess" type="button" data-id="${e[0]}"><div class="av">${e[1][0]}</div><div><b>${e[1]}</b></div></button>`).join('');
   $('shLista').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>cb(pessoa(b.dataset.id)));$('sheet').hidden=false;
 }
-function pedirPin(e,tit,msg,ok){
-  SH.e=e;SH.pin='';SH.ok=ok;$('shLista').innerHTML='';$('shAv').hidden=false;$('shAv').textContent=e[1][0];
+/* troca=true: a pessoa passa a usar o aparelho, então a sessão do servidor também passa a ser dela (23/12/2026: sem isso a tela mostrava a Gláucia
+   e o servidor continuava com a colega anterior; as metas respondiam "só a própria") */
+function pedirPin(e,tit,msg,ok,troca){
+  SH.troca=!!troca;SH.e=e;SH.pin='';SH.ok=ok;$('shLista').innerHTML='';$('shAv').hidden=false;$('shAv').textContent=e[1][0];
   $('shTit').textContent=tit;$('shMsg').textContent=semPins()?'Conecte o aparelho à internet uma vez para liberar os PINs.':msg;$('shDots').hidden=false;$('shKp').hidden=false;$('shDots').className='dots';shDots();$('sheet').hidden=false;
 }
 function shDots(){[...$('shDots').children].forEach((d,i)=>d.className=i<SH.pin.length?'on':'')}
@@ -2259,7 +2264,7 @@ $('shKp').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return
   if(k==='⌫'){SH.pin=SH.pin.slice(0,-1);shDots();return}
   if(SH.pin.length>=4)return;SH.pin+=k;shDots();
   if(SH.pin.length===4&&SH.cru){const p=SH.pin;setTimeout(()=>{SH.pin='';shDots();SH.cru(p);},160);return;}
-  if(SH.pin.length===4)setTimeout(async()=>{const pc=await pinConfere(SH.e,SH.pin);if(pc.ok){if(ehGer(SH.e[0]))S.gpin=SH.pin;fechaSheet();SH.ok(SH.e)}else{$('shDots').className='dots err';$('shMsg').textContent=pc.msg||'PIN incorreto. Tente de novo.';SH.pin='';setTimeout(shDots,350)}},160);};
+  if(SH.pin.length===4)setTimeout(async()=>{const pc=await pinConfere(SH.e,SH.pin,SH.troca);if(pc.ok){if(ehGer(SH.e[0]))S.gpin=SH.pin;fechaSheet();SH.ok(SH.e)}else{$('shDots').className='dots err';$('shMsg').textContent=pc.msg||'PIN incorreto. Tente de novo.';SH.pin='';setTimeout(shDots,350)}},160);};
 
 /* TROCAR MEU PIN: atual → novo → confirma; o servidor confere o atual e não deixa repetir PIN de outra pessoa */
 function trocaPinPasso(e,tit,msg,cru,erro){pedirPin(e,tit,msg,()=>{});SH.cru=cru;if(erro){$('shDots').className='dots err';$('shMsg').textContent=erro;}}
@@ -2291,7 +2296,7 @@ $('btTrocar').onclick=()=>escolher('Trocar pessoa','Quem vai usar o aparelho ago
     const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===p[0]).sort((a,b)=>b.t-a.t);
     if(minhas.length){const x=minhas[0];delete S.salvas[x.os];restore(x,p);}
     else{S.pessoa=p;S.dona=null;topo();renderFila();show('fila');}
-  }));
+  },true));
 /* PASSAR VENDA: a mesma venda continua com a colega; o crédito continua da dona */
 $('btOps').onclick=()=>folha('Esta venda','Trocar quem está no aparelho ou passar a venda para outra pessoa.',[
   {html:`<div class="av">⇄</div><div><b>Trocar pessoa</b><small>A venda fica salva onde parou</small></div>`,on:()=>{fechaSheet();$('btTrocar').click();}},
@@ -2330,7 +2335,7 @@ function confirmaDesistir(){if(!temVenda()||temDinheiro())return;
 $('btPassar').onclick=()=>{if(!temVenda())return;
   escolher('Passar esta venda','Para quem a venda vai? A pessoa aceita com o PIN e continua exatamente esta venda. O crédito continua de quem começou.',EQUIPE.concat(Object.values(GER)).filter(e=>e[0]!==S.pessoa[0]),q=>
     pedirPin(q,'Pedido para '+q[1],`${S.pessoa[1]} está passando a venda de ${val('nome')||'cliente sem nome'} (${S.os}). Aceite com seu PIN`,q=>{
-      S.hist.push(`${S.pessoa[1]} passou para ${q[1]}`);iniciaSess(q);topo();status();}));};
+      S.hist.push(`${S.pessoa[1]} passou para ${q[1]}`);iniciaSess(q);topo();status();},true));};
 function renderSalvas(){
   $('aparelho').hidden=!S.pessoa||temVenda();$('aparelho').innerHTML=S.pessoa?`Aparelho com <b>${S.pessoa[1]}</b>.`:'';
 }
@@ -4271,12 +4276,12 @@ function mtCalc(){const D=MT.d;if(!D||D.erro)return null;const [y,m]=D.mes.split
   let diaMeta=null;if(tot<D.meta&&mediaDia>0){let acc=tot+(H&&H.t?mediaDia*(1-frac):0);if(acc>=D.meta)diaMeta=H;else for(const x of dias){if(!x.t||x.pass||x.hoje)continue;acc+=mediaDia;if(acc>=D.meta){diaMeta=x;break;}}}
   return {D,dias,trab,metaDia,tot,ticket,H,hoje:H?H.v:0,semana,metaSem,totSem,semRef,sab,sems,proj,diaMeta,restam,frac,hh};}
 function mtCarrega(quem){quem=quem||mtAlvo(S.sess);if(!quem||!window.NaveNuvem)return Promise.resolve(null);
-  return NaveNuvem.api('POST','rpc/minhas_metas',{p_quem:quem,p_mes:mesChave()}).then(d=>{if(!d||d.erro)return null;MT.d=d;MT.quem=quem;mtMenu();return mtCalc();}).catch(()=>null);}
+  return NaveNuvem.api('POST','rpc/minhas_metas',{p_quem:quem,p_mes:mesChave()}).then(d=>{MT.erro=d&&d.erro||null;if(!d||d.erro)return null;MT.d=d;MT.quem=quem;mtMenu();return mtCalc();}).catch(()=>{MT.erro=null;return null;});}
 function mtMenu(){const b=$('mmMetas');if(!b)return;const e=S.sess,al=mtAlvo(e),ok=!!al;b.hidden=!ok;if(ok)b.querySelector('b').textContent=al==='equipe'?'Metas da equipe':'Minhas metas';if(!ok||!MT.d||MT.quem!==al)return;const C=mtCalc();if(!C)return;
   const p=C.metaDia?Math.min(100,C.hoje/C.metaDia*100):0;$('mmMetasSub').textContent=C.H&&C.H.t?(C.hoje>=C.metaDia?'meta de hoje batida! 🏆 '+mtR(C.hoje):'hoje '+mtR(C.hoje)+' de '+mtR(C.metaDia)+' · faltam '+mtR(C.metaDia-C.hoje)):'mês: '+mtR(C.tot)+' de '+mtR(C.D.meta);
   $('mmMetasBar').style.width=(C.H&&C.H.t?p:Math.min(100,C.tot/C.D.meta*100))+'%';}
 function mtTela(){const box=$('mtBox');if(!box)return;const e=S.sess,al=mtAlvo(e);if(!al){box.innerHTML='<p class="note">Entre com o seu PIN para ver as suas metas.</p>';return;}
-  if(!MT.d||MT.quem!==al){box.innerHTML='<p class="note">Carregando…</p>';mtCarrega(al).then(c=>{if(c)mtTela();else box.innerHTML='<p class="note warn">Sem internet. As metas precisam do aparelho conectado.</p>';});return;}
+  if(!MT.d||MT.quem!==al){box.innerHTML='<p class="note">Carregando…</p>';mtCarrega(al).then(c=>{if(c)mtTela();else box.innerHTML='<p class="note warn">'+(MT.erro==='so_a_propria'?'Para ver as suas metas, toque em Sair, lá em cima, e entre de novo com o seu PIN.':MT.erro?'Não consegui abrir as metas agora. Tente de novo.':'Sem internet. As metas precisam do aparelho conectado.')+'</p>';});return;}
   const C=mtCalc(),a=MT.aba,nome=mtNome(e[0]),EQP=al==='equipe';
   const tabs=`<div class="mt-tabs">${[['dia','Dia'],['sem','Semana'],['mes','Mês']].map(t=>`<button type="button" data-mta="${t[0]}" class="${a===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`;
   let h='';
@@ -5216,7 +5221,7 @@ function fichaCli(k){
 }
 
 /* ---------- Mais: gerência, dashboard, cadastros, configurações ---------- */
-document.querySelectorAll('[data-ger]').forEach(b=>b.onclick=()=>{const g=GER[b.dataset.ger];if(S.sess&&S.sess[0]===g[0]){S.ger=g;renderMais();return;}pedirPin(g,'Gerência · '+g[1],'Digite o PIN da gerência',()=>{if(S.sess&&S.sess[0]!==g[0])guardaAtual();iniciaSess(g);renderMais();});});
+document.querySelectorAll('[data-ger]').forEach(b=>b.onclick=()=>{const g=GER[b.dataset.ger];if(S.sess&&S.sess[0]===g[0]){S.ger=g;renderMais();return;}pedirPin(g,'Gerência · '+g[1],'Digite o PIN da gerência',()=>{if(S.sess&&S.sess[0]!==g[0])guardaAtual();iniciaSess(g);renderMais();},true);});
 function barras(lista,cor){const max=Math.max(1,...lista.map(x=>x.v));const tot=lista.reduce((s,x)=>s+x.v,0)||1;
   return `<div class="hb">${lista.map(x=>`<div class="hbr" title="${x.n}: ${brl(x.v)} (${Math.round(x.v/tot*100)}%)"><span class="n">${x.n}</span><span class="t"><i style="width:${x.v/max*100}%;background:${cor}"></i></span><span class="v">${brl(x.v)} <em>${Math.round(x.v/tot*100)}%</em></span></div>`).join('')}</div>`;}
 function dashboard(){
