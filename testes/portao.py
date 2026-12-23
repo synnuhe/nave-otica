@@ -19,6 +19,7 @@ SUITES = [
     ('carga', [PY, 'testes/carga_paginas.py']), ('numero-os', [PY, 'testes/fluxo_numero_os.py']), ('pin', [PY, 'testes/fluxo_pin.py']), ('nomes', [PY, 'testes/xss_nomes.py']),
     ('fiscal-telas', [PY, 'testes/fiscal_telas.py']), ('acessorios', [PY, 'testes/acessorios.py']), ('venda-cancelada', [PY, 'testes/venda_cancelada.py']),
     ('dois-aparelhos', [PY, 'testes/venda_dois_aparelhos.py']), ('trofeu', [PY, 'testes/trofeu_meta.py']), ('regressao', [PY, 'testes/regressao_main_vs_branch.py']),
+    ('guardian-banco', [PY, 'testes/guardian_banco.py']),
     ('impressao', [PY, 'fonte/impressao-assinada/teste_assinatura.py']),
 ]
 BANCO = [('banco-seguranca', [PY, 'testes/banco/teste_seguranca.py']), ('banco-adversarial', [PY, 'testes/banco/teste_adversarial.py'])]
