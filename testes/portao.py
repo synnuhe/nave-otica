@@ -6,6 +6,7 @@ que sempre dá certo: um teste reprovado não parava o roteiro nem mudava o cód
 
 Uso:  python3 testes/portao.py                 roda tudo (antes de publicar)
       python3 testes/portao.py --publicado     + confere que os arquivos publicados saíram da fonte deste commit (usado no GitHub)
+      python3 testes/portao.py --digitais      mostra a impressão digital das áreas que exigem autorização (testes/liberacoes.json)
       python3 testes/portao.py --so nota,nuvem roda só essas suítes (nunca vale como aprovação)
 Resultado de cada suíte: APROVADO, REPROVADO ou NAO EXECUTADO. "Não executado" nunca aparece como aprovado.
 Aqui nada toca o banco real: as páginas rodam com o Supabase bloqueado ou simulado."""
@@ -77,11 +78,31 @@ def confere_sql():
     faltam = [f for f in sorted(mudou) if prova.get(f, {}).get('sha256') != hashlib.sha256(open(f, 'rb').read()).hexdigest() or prova[f].get('resultado') != 'aprovado']
     marca('banco-evidencia', 'REPROVADO' if faltam else 'APROVADO', 'sem prova de teste em homologação: ' + ', '.join(faltam) if faltam else '%d arquivo(s) com prova' % len(mudou))
 
-nomes = {n for n, _ in SUITES + BANCO} | {'testes-ligados', 'publicado=fonte', 'banco-evidencia'}
+# Áreas em que mudança só passa com a autorização do Synnuhê registrada (regra de 23/12/2026, depois que a tela "XML do mês" foi ao ar
+# de carona numa publicação da venda). testes/liberacoes.json guarda a impressão digital do conteúdo autorizado: mudou uma letra, volta a pedir.
+AREAS = {
+    'fiscal': ('supabase/functions/nfe/', 'fonte/src/cupom.js'),
+    'gestao': ('fonte/gestao/fluxo.js',),
+    'seguranca': ('supabase/functions/ia-', 'supabase/functions/litzcam-upload/', 'fonte/src/nave-nuvem.js', '.github/', 'testes/portao', 'testes/regressao_main_vs_branch.py', 'testes/rodar-tudo.sh'),
+}
+def digital_area(area):
+    arqs = sorted({f for f in git('ls-files', '--cached', '--others', '--exclude-standard').splitlines() if f.startswith(AREAS[area]) and os.path.isfile(f)})
+    h = hashlib.sha256()
+    for f in arqs: h.update(f.encode() + b'\0' + hashlib.sha256(open(f, 'rb').read()).digest())
+    return h.hexdigest()
+
+def confere_liberacoes():
+    lib = json.load(open('testes/liberacoes.json', encoding='utf-8'))
+    faltam = [a for a in AREAS if lib.get(a, {}).get('digital') != digital_area(a) or not lib[a].get('autorizacao', '').strip()]
+    marca('liberacoes', 'REPROVADO' if faltam else 'APROVADO', 'área alterada sem autorização do Synnuhê registrada: ' + ', '.join(faltam) if faltam else 'fiscal, gestão e segurança conferem com o autorizado')
+
+if '--digitais' in args: print(json.dumps({a: digital_area(a) for a in AREAS}, indent=2)); sys.exit(0)
+nomes = {n for n, _ in SUITES + BANCO} | {'testes-ligados', 'publicado=fonte', 'banco-evidencia', 'liberacoes'}
 if so and so - nomes: sys.exit('Suíte desconhecida: ' + ', '.join(sorted(so - nomes)))
 quer = lambda n: so is None or n in so
 if quer('testes-ligados'): orfaos()
 if quer('banco-evidencia'): confere_sql()
+if quer('liberacoes'): confere_liberacoes()
 for i, (n, c) in enumerate(SUITES):
     if quer(n): roda(n, c)
     if n == 'build-painel' and publicado and quer('publicado=fonte'): confere_publicado()

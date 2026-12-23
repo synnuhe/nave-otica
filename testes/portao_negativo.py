@@ -9,7 +9,7 @@ def troca(f, a, b):
     return faz
 def cria(f, txt): return lambda d: open(os.path.join(d, f), 'w', encoding='utf-8').write(txt)
 CASOS = [
-    ('controle: sem falha plantada, passa', None, 'nota,nota-montador,nota-funcao,nuvem,testes-ligados,banco-evidencia,build-app', True),
+    ('controle: sem falha plantada, passa', None, 'nota,nota-montador,nota-funcao,nuvem,testes-ligados,banco-evidencia,liberacoes,build-app', True),
     ('fiscal: cancelamento da nota aceito depois de 30 minutos', troca('supabase/functions/nfe/monta.ts', '<= 30 * 60e3', '<= 90 * 60e3'), 'nota', False),
     ('dinheiro: arredondamento dos centavos errado', troca('supabase/functions/nfe/monta.ts', 'Math.round((Math.abs(n) * 100 + 1e-7)) / 100', 'Math.floor(Math.abs(n) * 10) / 10'), 'nota,nota-montador', False),
     ('venda: aparelho deixa de mandar a versão da OS (sobrescreve a venda da colega)', troca('fonte/src/nave-nuvem.js', 'if (vb !== null) corpo.versao_base = vb;', ''), 'nuvem', False),
@@ -19,6 +19,9 @@ CASOS = [
     ('teste que quebra no meio', cria('testes/nuvem-auditoria.test.mjs', "throw new Error('quebrou')"), 'nuvem', False),
     ('teste que não testa nada', cria('testes/nuvem-auditoria.test.mjs', ''), 'nuvem', False),
     ('migração de banco sem prova em homologação', cria('supabase/propostas/SEM_PROVA.sql', 'select 1;'), 'banco-evidencia', False),
+    ('mudança fiscal de carona, sem autorização registrada', troca('supabase/functions/nfe/monta.ts', '<= 30 * 60e3', '<=  30 * 60e3'), 'liberacoes', False),
+    ('função nova na Gestão de carona (o caso do XML do mês)', troca('fonte/gestao/fluxo.js', 'XML do mês', 'XML do ano'), 'liberacoes', False),
+    ('alguém desliga o portão no GitHub', cria('.github/workflows/portao.yml', 'name: vazio'), 'liberacoes', False),
 ]
 if not rapido: CASOS.append(('tela alterada sem registro de aprovação', troca('fonte/src/venda.src.html', 'Nada na venda ainda', 'Venda paga'), 'build-app,regressao', False))
 for nome, planta, suites, deve_passar in CASOS:

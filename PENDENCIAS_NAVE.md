@@ -382,11 +382,12 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 
 ## I. GUARDIAN (vigilância e continuidade; Fase B autorizada em 23/12/2026)
 
-### OPS-001 · Publicação · P1 · Corrigido na branch `guardian/portao-de-testes`, aguardando autorização · 23/12/2026
-- **Defeito comprovado:** o `rodar-tudo.sh` passava cada teste por `| tail`; com uma regra fiscal quebrada de propósito, 3 testes reprovaram e o roteiro terminou com código 0. O GitHub Pages publica todo push na `main`, sem teste, e a `main` não tem proteção.
-- **Correção:** `testes/portao.py` (reprova com código 1, não esconde o que não rodou, acusa teste fora da lista, arquivo publicado diferente da fonte e SQL sem prova), `testes/portao_negativo.py` (planta 10 falhas e exige que todas sejam barradas) e `.github/workflows/portao.yml`.
-- **Falta:** autorização para juntar à `main`; regra da `main` no GitHub exigindo a verificação `portao` (só o Synnuhê). Sem essa regra, o GitHub avisa, mas não impede.
-- **Limite:** os testes do banco isolado exigem a réplica local e aparecem como NAO EXECUTADO.
+### OPS-001 · Publicação · P1 · Integração autorizada pelo Synnuhê em 23/12/2026
+- **Defeito comprovado:** o `rodar-tudo.sh` passava cada teste por `| tail`; com uma regra fiscal quebrada de propósito, 3 testes reprovaram e o roteiro terminou com código 0. O GitHub Pages publicava todo push na `main`, sem teste, e a `main` não tinha proteção.
+- **Três níveis:** (1) `testes/portao.py` termina com erro se algo reprova; (2) a `main` exige pull request com a verificação `portao`, sem push forçado nem exclusão; (3) o job `publicar` de `.github/workflows/portao.yml` só roda depois de `portao` e `pacote`.
+- **Volta rápida:** Actions > "Voltar versão". Estável de referência: `c67c12f` (22/12/2026 23:09).
+- **Nível 3 só vale com** Settings > Pages > Source = GitHub Actions (só o Synnuhê). Enquanto não trocar, o job `publicar` reprova de propósito e avisa.
+- **Risco residual:** quem tem a conta de dono pode desligar a regra. Os testes do banco isolado exigem réplica local e aparecem como NAO EXECUTADO.
 
 ### OPS-002 · Vigilância · P1 · Testado em homologação, aguardando autorização para o principal · 23/12/2026
 - Sinal de vida do banco, da venda, da impressão e da cópia do SS: `supabase/propostas/PROPOSTA_20261223_guardian_sinal_de_vida.sql` (branch `guardian/sinal-de-vida`). Teste: `testes/guardian_banco.py`.
@@ -397,8 +398,10 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 - **Impacto:** Gestão mostra recebido, formas de pagamento, categorias, fabricantes, % com lente, giro, reposição e "mais vendidos" incompletos desde 10/12. Total vendido e valor por vendedora estão certos.
 - **Como:** branch `guardian/ss-importacao` (`fonte/integracao-ss/le_vendas_ss.js`, `PROPOSTA_20261223_ss_importacao_completa.sql`, `testes/ss_importacao.py`). Venda existente nunca é alterada; soma que não fecha vai para conferência.
 
-### FIS-034b · Fiscal · P2 · Decisão do Synnuhê · 23/12/2026
-- A tela "XML do mês" da Gestão aguardava aprovação e foi para o ar em 22/12 junto com a publicação da venda. Emissão continua desligada. Decidir se fica.
+### FIS-034b · Fiscal · Resolvida em 23/12/2026
+- A tela "XML do mês" foi ao ar em 22/12 sem aprovação registrada. **Como:** o commit fiscal `8aa823c` (15h28) foi feito na mesma linha de trabalho da venda; a publicação das 22h29 (`0420c3a`) levou tudo o que havia na linha, e a lista mostrada ao Synnuhê só falava da venda. Nenhuma verificação comparava o que ia junto.
+- **Decisão do Synnuhê (23/12/2026):** preservar a tela. Emissão fiscal real continua desligada.
+- **Processo corrigido:** verificação `liberacoes` do portão (`testes/liberacoes.json`): área fiscal, `fluxo.js` da Gestão e segurança só passam com a autorização registrada para o conteúdo exato. Prova negativa inclui este caso.
 
 ## F. EVOLUÇÕES FUTURAS (não fazer sem autorização)
 - **SEG-030** Tela de revogação de sessões/pessoas/aparelhos e desbloqueio de PIN na Gestão.

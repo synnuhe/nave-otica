@@ -13,7 +13,7 @@ O Synnuhê vai trocar o SS Ótica por este sistema:
 2. Teste de carga: abrir a página gerada num navegador sem cabeça (Playwright) e confirmar **zero `pageerror`** e que as funções
    principais existem (app: `TODOS`, `iniciaSess`, `entrou`; gestão: `GESFX`).
 3. Testar o fluxo que foi mexido (com dados de exemplo) e olhar a captura de tela.
-4. Só então `git push` e conferir o deploy com `gh run list -L 1`.
+4. Só então abrir o pull request para a `main` (ver "Proteção da publicação"). Depois de juntar, conferir o deploy com `gh run list -L 3`.
 
 ## Várias conversas ao mesmo tempo (regra do Synnuhê, 23/12/2026)
 - **Antes de mexer:** ler `claude/nave-coordenacao-frentes.md` do Projeto "Nave Litz" e reservar ali a branch, os arquivos e as migrações planejadas. Ao terminar, liberar.
@@ -21,6 +21,15 @@ O Synnuhê vai trocar o SS Ótica por este sistema:
 - Antes de publicar: `git fetch`, juntar a `main` atual na branch, rodar o portão de novo e publicar só o que foi autorizado. Se vier junto mudança de outra frente, avisar o Synnuhê antes.
 - Teste novo entra na lista de `testes/portao.py`. Mudança de tela aprovada entra em `testes/mudancas-aprovadas.json`, com a pendência. Nunca alterar teste para passar.
 - O Guardian só observa e avisa: não altera venda, dinheiro, estoque, comissão nem nota, e não publica.
+
+## Proteção da publicação: vale para TODAS as frentes (ordem do Synnuhê, 23/12/2026)
+**Nenhuma frente (comercial, fiscal, auditoria, Guardian ou outra) pode contornar estas verificações, nem com pressa, nem em correção pequena.**
+- A `main` só recebe mudança por pull request com a verificação `portao` aprovada. O app só vai para o ar pelo job `publicar`, que depende dela.
+- Juntar à `main` = publicar. Só com o OK do Synnuhê, depois de dizer a ele **tudo** o que vai junto: listar `git log --oneline origin/main..HEAD` e as mudanças de cada frente.
+- Mudou área fiscal, `fluxo.js` da Gestão ou segurança? O portão reprova em `liberacoes` até a autorização dele ser registrada em `testes/liberacoes.json`
+  (impressão digital: `python3 testes/portao.py --digitais`). Registrar **só depois** da autorização e com as palavras dela. Nunca registrar por conta própria.
+- Proibido: desligar ou mudar a regra da `main`, o workflow ou a fonte do Pages; push direto ou forçado; `continue-on-error`; tirar teste da lista; alterar teste ou evidência para passar.
+- Emergência: Actions > "Voltar versão" volta o app a um commit que já foi a `main`, sem tocar no banco.
 
 ## Cuidados que já causaram bug
 - Nunca usar comentário `//` em código de uma linha só: ele apaga o resto da linha. Use `/* … */`.

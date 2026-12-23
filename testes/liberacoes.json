@@ -1,0 +1,14 @@
+{
+  "fiscal": {
+    "digital": "799ad38d56431457864727483b84534a041c7a5ff406723742333add4f73f2d7",
+    "autorizacao": "Conteúdo da main c67c12f, já no repositório em 23/12/2026. Emissão fiscal real pela NAVE NÃO autorizada."
+  },
+  "gestao": {
+    "digital": "36e8801de528ecb6b52642da4278c0663186c97f2abd9c93f8bfbf747e27893b",
+    "autorizacao": "Synnuhê, 23/12/2026: preservar a tela \"XML do mês\"; conteúdo da main c67c12f."
+  },
+  "seguranca": {
+    "digital": "b89755741bb121394fba777cfa91d870ed5301fabe8258657a506d0332f50af0",
+    "autorizacao": "Synnuhê, 23/12/2026: autorizou o portão, a publicação dependente dos testes e a proteção da main."
+  }
+}

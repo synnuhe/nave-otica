@@ -9,7 +9,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = sys.argv[1] if len(sys.argv) > 1 else 'd8e91e3'
 falhas = 0; linhas_rel = []
 # Mudança de tela aprovada: testes/mudancas-aprovadas.json guarda a impressão digital da diferença EXATA. Qualquer letra a mais ou a menos volta a falhar.
-APROVADAS = {(m['tela'], m['digital']): m for m in json.load(open(os.path.join(RAIZ, 'testes', 'mudancas-aprovadas.json'), encoding='utf-8')) if m['base'] == MAIN}
+APROVADAS = {(m['tela'], m['digital']): m for m in json.load(open(os.path.join(RAIZ, 'testes', 'mudancas-aprovadas.json'), encoding='utf-8')) if m['base'] == MAIN and m.get('autorizacao', '').strip()}
 def compara(grupo, tela, a, b):
     if a == b: return ok(True, '%s · %s: igual' % (grupo, tela))
     dif = [l for l in difflib.unified_diff(str(a).splitlines(), str(b).splitlines(), lineterm='', n=0) if l[:1] in '+-' and l[:3] not in ('+++', '---')]
