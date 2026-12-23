@@ -15,4 +15,7 @@ jobs:
           for i in $(seq 1 60); do bash testes/portao_voltar.sh > s.txt 2>&1 && { sed 's/^/ENSAIO aceita: /' s.txt; exit 0; }; sed 's/::error::/ENSAIO recusa: /' s.txt; grep -q 'em andamento' s.txt || exit 1; sleep 15; done; exit 1
       - name: Sem portão tem de ser recusada
         if: always()
-        run: COMMIT=c67c12f80e92e72829ab51aaab51ce5dc13cd541 bash testes/portao_voltar.sh > s.txt 2>&1 && exit 1; sed 's/::error::/ENSAIO recusa: /' s.txt; grep -q 'portão aprovado' s.txt
+        run: |
+          export COMMIT=c67c12f80e92e72829ab51aaab51ce5dc13cd541
+          bash testes/portao_voltar.sh > s.txt 2>&1 && exit 1
+          sed 's/::error::/ENSAIO recusa: /' s.txt; grep -q 'portão aprovado' s.txt
