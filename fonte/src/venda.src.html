@@ -3891,15 +3891,17 @@ function mtCal(C){const ini=(C.dias[0].dt.getDay()+6)%7;let h='';for(let i=0;i<i
     const s0=new Date(x.dt);s0.setDate(s0.getDate()-(s0.getDay()+6)%7);const sw=C.sems[mtIso(s0)];if(sw&&sw.ok&&sw.ult===x.k)c+=' wk';if(x.hoje)c+=' hj';const tr=/ ok| wk/.test(c);h+=`<div class="${c}"${tr?` data-mtd="${x.k}" role="button" tabindex="0"`:''}>${x.d}</div>`;});
   return `<div class="mt-card"><p class="mt-lbl">${new Date(C.D.mes+'-15T12:00').toLocaleDateString('pt-BR',{month:'long'})} · ${MT.quem==='equipe'?'troféus da equipe':'seus troféus'}</p><div class="mt-cal">${['S','T','Q','Q','S','S','D'].map(s=>`<span class="h">${s}</span>`).join('')}${h}</div>
     <div class="mt-leg"><span><i class="az">🏆</i> azul = dia batido</span><span><i class="pr">🏆</i> prata = semana batida</span><span>tracejado = folga</span></div></div>`;}
-/* confere e comemora: só no aparelho de quem está logada */
+/* confere e comemora: só no aparelho de quem está logada.
+   22/12/2026 (Synnuhê): explode uma vez só, na hora em que a meta de HOJE é batida. Troféu atrasado (outro dia, semana passada) é gravado
+   sem explodir e fica no calendário dela; se bater dia, semana e mês juntos, comemora só o maior. Tocar no troféu mostra de novo. */
 async function mtChecar(){const e=S.sess,al=mtAlvo(e);if(!al||!window.NaveNuvem||MT.ativo)return;MT.ativo=true;
-  try{const C=await mtCarrega(al);if(!C)return;const nome=mtNome(e[0]),novos=[],marca=async(t,ref,v,m)=>{try{if(await NaveNuvem.api('POST','rpc/meta_trofeu',{p_quem:al,p_tipo:t,p_ref:ref,p_valor:Math.round(v*100)/100,p_meta:Math.round(m*100)/100}))novos.push([t,v,m,t==='dia'?new Date(ref+'T12:00'):null]);}catch(_){}};
+  try{const C=await mtCarrega(al);if(!C)return;const nome=mtNome(e[0]),novos=[],marca=async(t,ref,v,m,agora)=>{try{if(await NaveNuvem.api('POST','rpc/meta_trofeu',{p_quem:al,p_tipo:t,p_ref:ref,p_valor:Math.round(v*100)/100,p_meta:Math.round(m*100)/100})){if(agora)novos.push([t,v,m,t==='dia'?new Date(ref+'T12:00'):null]);}}catch(_){}},hj=mtIso(new Date()),hojeV=C.H?C.H.v:0;
     const lim=mtIso(new Date(Date.now()-3*864e5));
-    for(const x of C.dias){if(x.t&&(x.pass||x.hoje)&&x.k>=lim&&C.metaDia>0&&x.v>=C.metaDia)await marca('dia',x.k,x.v,C.metaDia);}
-    for(const [k,o] of Object.entries(C.sems)){if(o.ok&&o.ult&&o.ult>=lim&&o.ult<=mtIso(new Date()))await marca('semana',k,o.v,o.meta);}
-    if(C.tot>=C.D.meta)await marca('mes',C.D.mes+'-01',C.tot,C.D.meta);
-    novos.forEach(n=>MT.fila.push([n[0],n[1],n[2],nome,C,n[3]]));if(novos.length)mtBoom();
-    const qk='nave-mt-qz-'+al+'-'+C.D.mes;if(!novos.length&&new Date().getDate()>=15&&!localStorage.getItem(qk)&&S.tela==='fila'&&$('sheet').hidden){try{localStorage.setItem(qk,'1');}catch(_){}mtQuinzena(C,nome);}
+    for(const x of C.dias){if(x.t&&(x.pass||x.hoje)&&x.k>=lim&&C.metaDia>0&&x.v>=C.metaDia)await marca('dia',x.k,x.v,C.metaDia,x.hoje);}
+    for(const [k,o] of Object.entries(C.sems)){if(o.ok&&o.ult&&o.ult>=lim&&o.ult<=mtIso(new Date()))await marca('semana',k,o.v,o.meta,o.ult===hj);}
+    if(C.tot>=C.D.meta)await marca('mes',C.D.mes+'-01',C.tot,C.D.meta,hojeV>0&&C.tot-hojeV<C.D.meta);
+    const n=novos.pop();if(n){MT.fila.push([n[0],n[1],n[2],nome,C,n[3]]);mtBoom();}
+    const qk='nave-mt-qz-'+al+'-'+C.D.mes;if(!n&&new Date().getDate()>=15&&!localStorage.getItem(qk)&&S.tela==='fila'&&$('sheet').hidden){try{localStorage.setItem(qk,'1');}catch(_){}mtQuinzena(C,nome);}
   }finally{MT.ativo=false;}}
 const MT_TS=(id,c1,c2,c3)=>`<svg class="mt-tsvg" viewBox="0 0 200 200"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/></linearGradient></defs><path d="M58 30h84v26c0 34-18 58-42 58S58 90 58 56z" fill="url(#${id})" stroke="#fff" stroke-opacity=".6" stroke-width="2"/><path d="M58 40H34c0 26 12 40 30 44M142 40h24c0 26-12 40-30 44" fill="none" stroke="url(#${id})" stroke-width="9" stroke-linecap="round"/><rect x="90" y="112" width="20" height="26" fill="url(#${id})"/><rect x="66" y="136" width="68" height="14" rx="4" fill="url(#${id})"/><rect x="56" y="150" width="88" height="18" rx="5" fill="url(#${id})" stroke="#fff" stroke-opacity=".5"/><path d="M100 48l7 14 15 2-11 10 3 15-14-8-14 8 3-15-11-10 15-2z" fill="#fff" opacity=".9"/><path d="M70 36c2 22 8 40 22 52" stroke="#fff" stroke-opacity=".55" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
 function mtBoom(){if($('mtBoom')||!MT.fila.length)return;const [t,v,m,nome,C,dt]=MT.fila.shift();const outro=dt&&mtIso(dt)!==mtIso(new Date());

@@ -254,6 +254,10 @@ Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2
 ### VEN-027 · Vendas · P2 · Pronto na branch, aguardando aprovação · 22/12/2026
 - Atacado: a lista de clientes só aparece depois de digitar (2 letras ou mais, no máximo 8 nomes). Antes abria com 8 clientes e os CPF/CNPJ deles na tela. Pedido do Synnuhê, com foto.
 
+### VEN-028 · Metas · P2 · Pronto na branch, aguardando aprovação · 22/12/2026
+- O troféu da meta explode uma vez só, na hora em que a meta de hoje é batida. Antes, ao entrar, a vendedora via em sequência os troféus atrasados (3 dias e a semana). Agora os atrasados são gravados sem explodir e ficam no calendário; tocar mostra de novo.
+- Evidência: `testes/trofeu_meta.py`.
+
 ### FIS-074 · Fiscal · P2 · [C] · Pendente · 22/12/2026
 Venda mista: óculos com lente para retirar depois e item levado na hora na mesma OS. Hoje sai um cupom só, na entrega. Confirmar com a contadora se o item levado na hora precisa de cupom no dia.
 
