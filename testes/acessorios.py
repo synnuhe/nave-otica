@@ -108,7 +108,9 @@ with sync_playwright() as pw:
       const f=fiscDot(k,319.8,{qtd:2,vUnit:159.9}),r={...b,total:319.8,pags:[{meio:'Pix',valor:319.8}],acs:[],itens:[['Armação avulsa · 2× preta',319.8,'','armacoes']],arms:[{ref:DOTS[k].cod,d:'Armação preta',q:2,p:159.9}]};
       P.fillText=function(t){L.push(String(t));return o.apply(this,arguments)};try{await viaTermica(r,8)}finally{P.fillText=o}
       return [f.ref,f.desc,viaItens(r).map(i=>i.t),L.some(t=>t.includes('0055 Armação')),Object.entries(DOTS).filter(([,d])=>!d.cod).map(([k])=>k)]}''')
-    ok(a[0] == '0055' and a[1] == 'Armação para óculos (preta)' and a[2] == ['Armações', '0055 Armação preta · 2 × 159,90'] and a[3], 'bolinha preta: código 0055 do SS no comprovante e no item da nota'); ok(a[4] == ['rosa', 'clipon', 'clippromo'], 'sem código confirmado: só rosa e clip-on')
+    ok(a[0] == '0055' and a[1] == 'Armação para óculos 0055 (preta)' and a[2] == ['Armações', '0055 Armação preta · 2 × 159,90'] and a[3], 'bolinha preta: código 0055 do SS no comprovante e no item da nota'); ok(a[4] == ['rosa', 'clipon', 'clippromo'], 'sem código confirmado: só rosa e clip-on')
+    v = pg.evaluate("['vermelha','marrom'].map(k=>{const f=fiscDot(k,10);return [dotNum(DOTS[k]),f.ref,f.desc]})")
+    ok(v == [['0024', '92', 'Armação para óculos 0024 (vermelha)'], ['0059', '116', 'Armação para óculos 0059 (marrom)']], 'vermelha 0024 e marrom 0059: número da equipe no papel, código do SS (92 e 116) na nota')
     tel = nav.new_context(viewport={'width': 390, 'height': 844}, service_workers='block'); tel.route('**/*', rota); tel.add_init_script("localStorage.setItem('nave-nuvem-sessao', JSON.stringify({access:'a',refresh:'r',expira:Date.now()+36e5,email:'loja@teste.invalid'}));")
     c = tel.new_page(); c.on('pageerror', lambda x: er.append(str(x))); c.goto(base + 'index.html'); c.wait_for_timeout(1500); c.evaluate("abreEntrada()"); c.click('#enBt')
     for d in '1470': c.click('#enKp button[data-k="%s"]' % d)
