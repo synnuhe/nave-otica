@@ -2605,14 +2605,17 @@ window.NAVEQR = NAVEQR;
       if (st && st.status === 'erro') { b.disabled = false; b.textContent = '🖨 A impressora deu erro: tentar de novo'; return; }
       if (Date.now() - t0 < 25000) { setTimeout(ve, 1500); return; } b.textContent = '🖨 Na fila da Bematech (sai quando o computador da loja estiver ligado)'; };
     setTimeout(ve, 1200); }
+  /* avisa quem abriu a tela da situação real da nota (o app usa para mostrar na OS), inclusive cancelada ou emitida em outro aparelho */
+  function conta(n) { if (O && O.aoNota) try { O.aoNota(n || null); } catch (e) {} }
+  var avisoMudou = function (d) { return d ? '<div class="av"><b>A venda foi alterada depois deste cupom.</b> Cupom: R$ ' + brl(d.nota) + ' · venda agora: R$ ' + brl(d.venda) + '. O cupom não muda sozinho. Chame a gerência.</div>' : ''; };
   function vistaNota(n, extra) {
     var hom = n.ambiente !== 'producao', ehPc = !(/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-    var pode24 = Date.now() - new Date(n.criado_em).getTime() < 24 * 3600e3;
+    var aut = new Date(((n.resposta || {}).danfe || {}).dh_recbto || n.criado_em).getTime(), pode30 = Date.now() - aut < 30 * 60e3; /* PR: 30 min da autorização */
     modal('<h2>Cupom fiscal emitido' + (hom ? '<span class="hm">TESTE</span>' : '') + '</h2><p class="sub">OS ' + esc(n.os) + (O.nome ? ' · ' + esc(O.nome) : '') + '</p>' +
       '<div class="ok">✓ NFC-e nº ' + esc(n.numero || '') + ' · série ' + esc(n.serie || '') + '<br><span style="font-weight:600">R$ ' + brl(n.valor) + (n.cpf_cnpj ? ' · CPF ' + esc(fmtCpf(n.cpf_cnpj)) : ' · sem CPF') + '</span></div>' + (extra || '') +
       '<button class="bt p" data-cf="bema">🖨 Imprimir na Bematech</button>' + (ehPc ? '<button class="bt" data-cf="aqui">Imprimir neste computador</button>' : '') +
       (O.tel ? '<button class="bt v" data-cf="zap">💬 Mandar o cupom no WhatsApp do cliente</button>' : '') + (linkCupom(n) ? '<button class="bt" data-cf="link">🔗 Abrir o cupom</button>' : '') +
-      (O.podeCancelar && pode24 ? '<button class="bt r" data-cf="cancelar">Cancelar este cupom</button>' : '') + bFechar);
+      (O.podeCancelar && pode30 ? '<button class="bt r" data-cf="cancelar">Cancelar este cupom</button>' : '') + bFechar);
     liga(document.getElementById('cfM'));
   }
   function form(prev, msgErro) {
@@ -2621,7 +2624,8 @@ window.NAVEQR = NAVEQR;
       (O.total != null ? '<div class="tot"><span>Valor do cupom</span><b>R$ ' + brl(O.total) + '</b></div>' : '') +
       (msgErro ? '<div class="er">' + msgErro + '</div>' : '') +
       '<label for="cfCpf">CPF na nota?</label><input type="text" id="cfCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="' + esc(fmtCpf(O.cpf || '')) + '">' +
-      '<label class="ck"><input type="checkbox" id="cfSem"' + (O.cpf ? '' : ' checked') + '> Cliente não quer CPF na nota</label>' +
+      '<label class="ck"><input type="checkbox" id="cfSem"' + (O.semCpf ? ' checked' : '') + '> Cliente não quer CPF na nota</label>' +
+      '<p class="sub">Pergunte antes: depois de emitido, não dá para colocar o CPF neste cupom.</p>' +
       (temPix ? '<label class="ck"><input type="checkbox" id="cfPix"> O PIX foi pela chave (CNPJ), venda online</label>' : '') +
       (prev && prev.avisos && prev.avisos.length ? '<div class="av"><b>Olhar:</b><ul>' + prev.avisos.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
       '<button class="bt p" data-cf="emitir">Emitir cupom</button>' + bFechar);
@@ -2635,15 +2639,23 @@ window.NAVEQR = NAVEQR;
     if (!sem && !cp) { return form(O.prev, 'Digite o CPF ou marque “Cliente não quer CPF na nota”.'); }
     if (sem && +O.total >= 10000) { return form(O.prev, 'Venda de R$ 10 mil ou mais: o CPF do cliente é obrigatório no cupom.'); }
     if (!sem && !cpfValido(cp)) { return form(O.prev, 'Esse CPF não é válido. Confira os números.'); }
-    O.cpf = sem ? '' : cp;
+    O.cpf = sem ? '' : cp; O.semCpf = !!sem;
     carregando('Conferindo se a venda já está salva…');
     if (O.antes) { try { var okS = await O.antes(); if (okS === false) return form(O.prev, 'Esta venda ainda não foi salva na nuvem (sem internet?). Confira a internet e tente de novo.'); } catch (e) {} }
     carregando('Enviando para a Sefaz… (até 30 segundos)');
-    var j; try { j = await chama({ acao: 'emitir', os: O.os, cpf: O.cpf, pix_chave: pix, quem: O.quem || '' }); } catch (e) { return form(O.prev, 'Sem internet agora. Nada foi emitido. Confira a internet e tente de novo.'); }
+    var j; try { j = await chama({ acao: 'emitir', os: O.os, cpf: O.cpf, pix_chave: pix, quem: O.quem || '' }); } catch (e) { return semResposta(); }
     tratar(j);
   }
+  /* a internet caiu depois do envio: o cupom PODE ter saído. Nunca dizer que nada foi emitido; perguntar ao servidor antes. */
+  async function semResposta() {
+    carregando('A internet falhou. Vendo se o cupom saiu…');
+    for (var i = 0; i < 3; i++) { await new Promise(function (r) { setTimeout(r, 1500); });
+      try { var s = await chama({ acao: 'status', os: O.os }); if (s && !s.erro) { if (!s.nota || s.nota.status === 'cancelado') return form(O.prev, 'A internet falhou e o cupom não chegou a ser enviado. Pode tentar de novo.'); return tratar({ status: s.nota.status, nota: s.nota }); } } catch (e) {} }
+    modal('<h2>Não sei ainda se o cupom saiu</h2><p class="sub">OS ' + esc(O.os) + '</p><div class="av"><b>A internet caiu durante a emissão.</b> O cupom pode ter saído. Quando a internet voltar, toque em Conferir: o sistema mostra o que aconteceu e não faz outro cupom.</div><button class="bt p" data-cf="voltar">Conferir agora</button>' + bFechar);
+    liga(document.getElementById('cfM'));
+  }
   function tratar(j) {
-    if (j.nota) O.nota = j.nota;
+    if (j.nota) { O.nota = j.nota; conta(j.nota); }
     var st = j.status || (j.nota && j.nota.status);
     if (st === 'autorizado' && !j.ja_existia && O.aoEmitir) try { O.aoEmitir(j.nota); } catch (e) {}
     if (st === 'autorizado') return vistaNota(j.nota, j.ja_existia ? '<div class="av">Este cupom já tinha sido emitido antes. Não foi feito outro.</div>' : '');
@@ -2655,7 +2667,7 @@ window.NAVEQR = NAVEQR;
     return form(O.prev, esc(j.msg || 'Não deu certo agora (' + (j.erro || j._http) + '). Tente de novo.'));
   }
   function telaCancelar() {
-    modal('<h2>Cancelar o cupom</h2><p class="sub">NFC-e nº ' + esc(O.nota.numero) + ' · OS ' + esc(O.os) + ' · só até 24 h depois de emitido</p>' +
+    modal('<h2>Cancelar o cupom</h2><p class="sub">NFC-e nº ' + esc(O.nota.numero) + ' · OS ' + esc(O.os) + ' · só até 30 minutos depois de emitido</p>' +
       '<label for="cfMot">Motivo (mínimo 15 letras)</label><input type="text" id="cfMot" placeholder="Ex.: cliente desistiu da compra na hora">' +
       '<label>Quem autoriza</label><div style="display:flex;gap:8px"><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="pai" checked> Synnuhê</label><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="mae"> Rubia</label></div>' +
       '<label for="cfPin">PIN da gerência</label><input type="text" id="cfPin" inputmode="numeric" autocomplete="off" maxlength="4" style="-webkit-text-security:disc">' +
@@ -2668,15 +2680,15 @@ window.NAVEQR = NAVEQR;
     if (pin.length !== 4) { er.innerHTML = '<div class="er">Digite o PIN de 4 números.</div>'; return; }
     carregando('Cancelando na Sefaz…');
     var j; try { j = await chama({ acao: 'cancelar', os: O.os, motivo: mot, por: por, pin: pin, quem: O.quem || por }); } catch (e) { j = { msg: 'Sem internet.' }; }
-    if (j.status === 'cancelado') { O.nota = j.nota; return modal('<h2>Cupom cancelado</h2><div class="ok">✓ O cupom nº ' + esc(O.nota.numero) + ' foi cancelado na Sefaz.</div><p class="sub" style="margin-top:10px">Se for refazer a venda, corrija a OS e emita um cupom novo.</p>' + bFechar), liga(document.getElementById('cfM')); }
+    if (j.status === 'cancelado') { O.nota = j.nota; conta(j.nota); return modal('<h2>Cupom cancelado</h2><div class="ok">✓ O cupom nº ' + esc(O.nota.numero) + ' foi cancelado na Sefaz.</div><p class="sub" style="margin-top:10px">Se for refazer a venda, corrija a OS e emita um cupom novo.</p>' + bFechar), liga(document.getElementById('cfM')); }
     telaCancelar(); document.getElementById('cfEr').innerHTML = '<div class="er">' + esc(j.msg || 'Não foi cancelado.') + '</div>';
   }
   async function inicio() {
     carregando('Abrindo…');
     var j; try { j = await chama({ acao: 'status', os: O.os }); } catch (e) { return modal('<h2>Cupom fiscal</h2><div class="er">Sem internet agora. Confira a conexão e tente de novo.</div>' + bFechar), liga(document.getElementById('cfM')); }
     if (j.erro) return tratar(j);
-    var n = j.nota; O.nota = n;
-    if (n && n.status === 'autorizado') return vistaNota(n);
+    var n = j.nota; O.nota = n; conta(n);
+    if (n && n.status === 'autorizado') return vistaNota(n, avisoMudou(j.venda_mudou));
     if (n && n.status === 'cancelado' && !O.emitirDeNovo) { O.emitirDeNovo = true; }
     if (n && ['erro_envio', 'enviando', 'processando_autorizacao'].indexOf(n.status) >= 0) return tratar({ status: n.status, nota: n });
     if (!j.ativo) return modal('<h2>Cupom fiscal</h2><p class="sub">OS ' + esc(O.os) + '</p><div class="av">A emissão de cupom ainda não foi ligada pela gerência. Por enquanto o cupom continua saindo pelo sistema antigo.</div>' + bFechar), liga(document.getElementById('cfM'));
@@ -3263,18 +3275,18 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   function etapaDe(o) { if (o.entregue) return 3; var ev = (o.eventos || []).map(function (e) { return String(e[1]); }); var ult = ev.filter(function (t) { return /enviado ao laboratório|recebido do laboratório|entregue ao cliente/.test(t); }).pop() || '';
     if (/entregue ao cliente/.test(ult)) return 3; if (/recebido do laboratório/.test(ult)) return 2; if (/enviado ao laboratório/.test(ult)) return 1; return 0; }
   function tOS() {
-    var fs = [['todas', 'Todas'], ['0', 'Na loja'], ['1', 'No laboratório'], ['2', 'Prontas'], ['atr', 'Atrasadas'], ['3', 'Entregues']];
+    var fs = [['todas', 'Todas'], ['0', 'Na loja'], ['1', 'No laboratório'], ['2', 'Prontas'], ['atr', 'Atrasadas'], ['3', 'Entregues'], ['4', 'Vendas canceladas']];
     $('fxTop').innerHTML = '';
     regsNave().then(function (R0) {
-      var L = R0.filter(function (o) { return !o.ex; }).map(function (o) { var et = etapaDe(o), ev = o.eventos || [], ult = ev[ev.length - 1] || [o.data, 'Venda concluída'];
+      var L = R0.filter(function (o) { return !o.ex; }).map(function (o) { var et = o.cancelada ? 4 : etapaDe(o), ev = o.eventos || [], ult = ev[ev.length - 1] || [o.data, 'Venda concluída'];
         var desde = ev.filter(function (e) { return /enviado ao laboratório/.test(e[1]); }).pop(); var dias = Math.floor((Date.now() - (desde ? desde[0] : o.data)) / 864e5);
         return { o: o, et: et, ult: ult, dias: dias, atr: et === 1 && dias > 10, p: pessoa(o.dona) }; });
-      var c = { todas: L.length, atr: L.filter(function (x) { return x.atr; }).length }; [0, 1, 2, 3].forEach(function (k) { c[k] = L.filter(function (x) { return x.et === k; }).length; });
-      var fil = L.filter(function (x) { return F.osf === 'todas' || (F.osf === 'atr' ? x.atr : String(x.et) === F.osf); }).sort(function (a, b) { return +b.o.data - +a.o.data; });
-      var cor = ['x', 'y', 'g', 'b'];
+      var c = { todas: L.filter(function (x) { return x.et !== 4; }).length, atr: L.filter(function (x) { return x.atr; }).length }; [0, 1, 2, 3, 4].forEach(function (k) { c[k] = L.filter(function (x) { return x.et === k; }).length; });
+      var fil = L.filter(function (x) { return F.osf === 'todas' ? x.et !== 4 : (F.osf === 'atr' ? x.atr : String(x.et) === F.osf); }).sort(function (a, b) { return +b.o.data - +a.o.data; });
+      var cor = ['x', 'y', 'g', 'b', 'r'];
       M('<div class="c"><div class="bar" style="margin-bottom:12px">' + fs.map(function (f) { return '<button class="ch' + (F.osf === f[0] ? ' on' : '') + '" data-osf="' + f[0] + '">' + f[1] + ' · ' + c[f[0]] + '</button>'; }).join('') + '</div>' +
         '<div style="overflow-x:auto"><table><thead><tr><th>OS</th><th>Cliente</th><th>Atendente</th><th>Fase</th><th class="hide-m">Última ação (quem mexeu)</th></tr></thead><tbody>' +
-        (fil.length ? fil.map(function (x) { return '<tr data-osx="' + esc(x.o.os) + '" style="cursor:pointer"><td><b>' + esc(x.o.os) + '</b><br><small style="color:#8A95AB">' + dia(new Date(+x.o.data)) + '</small></td><td>' + esc((x.o.cli && x.o.cli.nome) || '—') + '</td><td>' + avatar(x.p) + esc(x.p.nome) + '</td><td><span class="pl ' + (x.atr ? 'r' : cor[x.et]) + '">' + ETAPA[x.et] + (x.et === 1 ? ' · ' + x.dias + ' d' : '') + '</span></td><td class="hide-m" style="color:#4A5670">' + hm(x.ult[0]) + ' ' + dia(new Date(x.ult[0])) + ' · ' + esc(x.ult[1]) + '</td></tr>' +
+        (fil.length ? fil.map(function (x) { return '<tr data-osx="' + esc(x.o.os) + '" style="cursor:pointer"><td><b>' + esc(x.o.os) + '</b><br><small style="color:#8A95AB">' + dia(new Date(+x.o.data)) + '</small></td><td>' + esc((x.o.cli && x.o.cli.nome) || '—') + '</td><td>' + avatar(x.p) + esc(x.p.nome) + '</td><td><span class="pl ' + (x.atr ? 'r' : cor[x.et]) + '">' + (x.et === 4 ? 'Cancelada' : ETAPA[x.et]) + (x.et === 1 ? ' · ' + x.dias + ' d' : '') + '</span></td><td class="hide-m" style="color:#4A5670">' + hm(x.ult[0]) + ' ' + dia(new Date(x.ult[0])) + ' · ' + esc(x.ult[1]) + '</td></tr>' +
           '<tr data-osd="' + esc(x.o.os) + '" hidden><td colspan="5"><div style="padding:4px 0 8px">' + (x.o.eventos || []).slice().reverse().map(function (e) { return '<div class="ev"><time>' + hm(e[0]) + ' ' + dia(new Date(e[0])) + '</time><div>' + esc(e[1]) + '</div></div>'; }).join('') + '</div></td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhuma OS aqui.</td></tr>') + '</tbody></table></div>' +
         '<p class="sub" style="margin-top:12px">OS feitas no app NAVE. Toque numa OS para ver tudo o que aconteceu com ela e quem fez. As OS antigas do SS entram aqui quando a cópia do SS passar a atualizar sozinha.</p></div>');
       document.querySelectorAll('#fx [data-osf]').forEach(function (b) { b.onclick = function () { F.osf = b.dataset.osf; tOS(); }; });
@@ -3920,6 +3932,27 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
         .then(function (r) { return r.json().catch(function () { return { erro: 'resposta' }; }).then(function (j) { j._http = r.status; return j; }); });
     });
   }
+  /* 22/12/2026 (FIS-034): ZIP com os XML do mês (notas e cancelamentos), para guardar ou mandar à contadora. Montado no aparelho, sem compressão e sem biblioteca. */
+  function zipSimples(arqs) {
+    var T = zipSimples.t || (zipSimples.t = Array.from({ length: 256 }, function (_, n) { for (var k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; }));
+    var enc = new TextEncoder(), partes = [], dir = [], pos = 0, d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), hr = (d.getHours() << 11) | (d.getMinutes() << 5);
+    arqs.forEach(function (a) { var nome = enc.encode(a[0]), b = enc.encode(a[1]), c = -1; for (var i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); c = (c ^ -1) >>> 0;
+      var cab = function (central) { var v = new DataView(new ArrayBuffer(central ? 46 : 30)), o = 4; v.setUint32(0, central ? 0x02014b50 : 0x04034b50, true); if (central) { v.setUint16(4, 20, true); o = 6; }
+        v.setUint16(o, 20, true); v.setUint16(o + 2, 0x0800, true); v.setUint16(o + 6, hr, true); v.setUint16(o + 8, dt, true); v.setUint32(o + 10, c, true); v.setUint32(o + 14, b.length, true); v.setUint32(o + 18, b.length, true); v.setUint16(o + 22, nome.length, true);
+        if (central) v.setUint32(42, pos, true); return new Uint8Array(v.buffer); };
+      dir.push(cab(true), nome); partes.push(cab(false), nome, b); pos += 30 + nome.length + b.length; });
+    var tam = dir.reduce(function (t, x) { return t + x.length; }, 0), f = new DataView(new ArrayBuffer(22)); f.setUint32(0, 0x06054b50, true); f.setUint16(8, arqs.length, true); f.setUint16(10, arqs.length, true); f.setUint32(12, tam, true); f.setUint32(16, pos, true);
+    return new Blob(partes.concat(dir, [new Uint8Array(f.buffer)]), { type: 'application/zip' });
+  }
+  async function baixaXmlMes(mes, diz) {
+    var N = [], F2 = [], apos = 0, amb = '';
+    do { diz('Buscando… ' + N.length + ' notas'); var j = await nfeChama({ acao: 'xml_mes', mes: mes, apos: apos }); if (j.erro || j._http !== 200) throw new Error(j.msg || 'Não deu certo agora.'); N = N.concat(j.notas); F2 = F2.concat(j.faltando); amb = j.ambiente; apos = j.proximo; } while (apos);
+    if (!N.length && !F2.length) return diz('Nenhuma nota nesse mês.');
+    var A = []; N.forEach(function (n) { var c = String(n.chave || n.os).replace(/\D/g, '') || n.os; A.push([c + '-nfe.xml', n.xml]); if (n.xml_cancelamento) A.push([c + '-cancelamento.xml', n.xml_cancelamento]); });
+    if (F2.length) A.push(['FALTANDO.txt', 'XML que não vieram:\r\n' + F2.map(function (x) { return 'Nota ' + (x.numero || '?') + ' (OS ' + x.os + '): falta o XML ' + (x.falta === 'nota' ? 'da nota' : 'do cancelamento'); }).join('\r\n')]);
+    var u = URL.createObjectURL(zipSimples(A)), a = document.createElement('a'); a.href = u; a.download = 'XML-Litz-' + mes + (amb !== 'producao' ? '-TESTE' : '') + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    diz(N.length + (N.length === 1 ? ' nota' : ' notas') + ' no arquivo' + (F2.length ? ' · ATENÇÃO: faltam ' + F2.length + ' XML' : '') + '.');
+  }
   function tNotas() { F.nfP = F.nfP || {};
     if (!$('nfQ')) { $('fxTop').innerHTML = '<input class="q" id="nfQ" placeholder="Buscar OS ou cliente" aria-label="Buscar OS ou cliente">'; $('nfQ').value = F.nfq || ''; $('nfQ').oninput = function () { F.nfq = this.value; clearTimeout(F.nfT); F.nfT = setTimeout(tNotas, 250); }; }
     if (!F.nfFila || Date.now() - F.nfFila > 60000) { F.nfFila = Date.now(); if (window.NaveCupom) window.NaveCupom.fila(true).then(function (r) { if (r && r.processadas && F.tela === 'notas') tNotas(); }); }
@@ -3941,8 +3974,10 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
         (RGV.length ? RGV.slice(0, 80).map(function (x) { var p = (x.fiscal.pend || []).length + (x.fiscal.alerta ? 1 : 0), P = F.nfP[x.os];
           return '<tr><td><b>' + esc(x.os) + '</b><br><small style="color:#5B6478">' + dia(new Date(x.data)) + (x.entregue || x.etapa === 4 ? ' · entregue' : '') + '</small></td><td class="hide-m">' + esc((x.cli && x.cli.nome) || '—') + '</td><td class="n">' + R(x.total, 1) + '</td><td>' + (x.fiscal.itens || []).length + (p ? ' <span class="pl y">' + p + ' pendência' + (p > 1 ? 's' : '') + '</span>' : ' <span class="pl g">ok</span>') + '</td><td>' + stN(porOS[x.os]) + '</td><td style="white-space:nowrap"><button type="button" class="ch" data-nfc="' + esc(x.os) + '" style="background:#2563EB;color:#fff;border-color:#2563EB">🧾 Cupom</button> <button type="button" class="ch" data-nfp="' + esc(x.os) + '">' + (P && P.carregando ? '…' : 'Prévia') + '</button></td></tr>' +
             (P && !P.carregando ? '<tr><td colspan="6" style="background:#F6F8FC">' + nfPrevia(P) + '</td></tr>' : ''); }).join('') : '<tr><td colspan="6" class="vz">' + (qn ? 'Nada encontrado para essa busca.' : 'Nenhuma venda da NAVE com itens para a nota ainda (as vendas passam a guardar os itens desde 18/12/2026).') + '</td></tr>') + '</tbody></table></div></div>';
+      if (!eqMode()) h += '<div class="c"><h2>XML do mês</h2><p class="sub">Baixa os XML das notas e dos cancelamentos num arquivo só, para guardar ou mandar à contadora.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="month" class="q" id="nfMes" aria-label="Mês" style="max-width:200px" value="' + (F.nfMes || iso(new Date()).slice(0, 7)) + '"><button type="button" class="btn" id="nfXml">Baixar XML</button><span id="nfXmlM" role="status" style="font-weight:700"></span></div></div>';
       if (N.length) h += '<div class="c"><h2>Notas emitidas</h2><div style="overflow-x:auto"><table class="tpc"><thead><tr><th>Quando</th><th>OS</th><th>Nota</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>' + N.map(function (n) { return '<tr><td>' + dia(new Date(n.criado_em)) + ' ' + hm(n.criado_em) + '</td><td>' + esc(n.os) + '</td><td>' + (n.numero ? 'nº ' + n.numero + ' série ' + (n.serie || '') : '—') + (n.ambiente !== 'producao' ? ' <small>(teste)</small>' : '') + '</td><td class="n">' + R(n.valor, 1) + '</td><td>' + stN(n) + (n.mensagem ? '<br><small style="color:#5B6478">' + esc(n.mensagem) + '</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
       M(h);
+      if ($('nfXml')) { $('nfMes').onchange = function () { F.nfMes = this.value; }; $('nfXml').onclick = function () { var b = this; b.disabled = true; baixaXmlMes($('nfMes').value, function (t) { if ($('nfXmlM')) $('nfXmlM').textContent = t; }).catch(function (e) { if ($('nfXmlM')) $('nfXmlM').textContent = e.message; }).then(function () { b.disabled = false; }); }; }
       document.querySelectorAll('#fx [data-nfc]').forEach(function (b) { b.onclick = function () { var x = RG.find(function (y) { return y.os === b.dataset.nfc; }); if (!x || !window.NaveCupom) return;
         var q = ''; try { q = sessionStorage.getItem('ges-quem') || ''; } catch (e) {}
         window.NaveCupom.abrir({ os: x.os, nome: x.cli && x.cli.nome, cpf: x.cli && x.cli.cpf, tel: x.cli && x.cli.tel, total: x.total, pags: x.pags, quem: q, podeCancelar: true, aoMudar: function () { if (F.tela === 'notas') tNotas(); } }); }; });

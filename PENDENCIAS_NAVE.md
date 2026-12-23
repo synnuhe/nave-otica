@@ -213,15 +213,15 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 ---
 
 ### VEN-020 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação das telas · 22/12/2026
-Acessórios por código ou nome (a lista só aparece ao digitar; `25x138` também vale), quantidade e preço por peça, itens com código na nota e no comprovante; cliente sem identificação; tela final com o cupom em primeiro; sem cartão de retirada quando levou na hora. Três papéis com nomes separados: Comprovante de compra (sem lente, pago, levado na hora), Via do cliente (óculos a retirar) e Cupom fiscal. O botão antigo "Nota fiscal pendente › Emitir" só marcava como emitida: agora abre o cupom de verdade. Teste: `testes/acessorios.py`. Ao implantar, aplicar antes `supabase/propostas/PROPOSTA_20261222_ss_acessorios.sql`.
+Acessórios por código ou nome (a lista só aparece ao digitar; `25x138` também vale), quantidade e preço por peça, itens com código na nota e no comprovante; cliente sem identificação; tela final com o cupom em primeiro; sem cartão de retirada quando levou na hora. Três papéis com nomes separados: Comprovante de compra (sem lente, pago, levado na hora), Via do cliente (óculos a retirar) e Cupom fiscal. O botão antigo "Nota fiscal pendente › Emitir" só marcava como emitida: agora abre o cupom de verdade. Teste: `testes/acessorios.py`. Ao implantar, aplicar antes `supabase/migrations/20261222_ss_acessorios.sql`.
 
-### VEN-021 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-021 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 Venda aberta e abandonada sem preencher nada: não fica em aberto, o número volta para a próxima venda do aparelho e a vez na fila é devolvida. O número (e as sub-OS) continua nascendo no começo da venda. Venda zerada não diz mais "quitada". Atacado abre com as bolinhas e o preço. PIN pelo teclado do computador.
 
-### VEN-022 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-022 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 Regra do Synnuhê: a OS (e as sub-OS) nasce ao abrir a venda e só vale depois de "Concluir venda". Desistiu ou ficou 7 dias sem ninguém mexer (`VENDA_ABERTA_DIAS`; o cliente pode voltar com os dados): vira "venda cancelada", com cliente, itens, sub-OS, quem atendeu e motivo; vai para o banco, aparece em OS › Vendas canceladas e na Gestão, e não conta em venda, meta, comissão, pendência nem nota. Dá para retomar em uma OS nova já preenchida (sem fotos). Venda com pagamento registrado não é cancelada sozinha nem por desistência. Teste: `testes/venda_cancelada.py`.
 
-### VEN-023 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-023 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 Venda aberta na nuvem: cada coisa digitada vai para o banco em ~2 s (`estado`, chave `venda:<OS>`; fotos em `foto:<id>`), sem mudança de banco. Outro aparelho, só com o PIN, continua do mesmo ponto; CPF de cliente com venda em aberto oferece continuar. Vale a mudança mais recente; aparelho que volta com cópia velha não sobrescreve. Até 22/12/2026 a venda aberta só existia no aparelho em que começou. Teste: `testes/venda_dois_aparelhos.py`.
 A conferir na loja: dois celulares reais, bateria acabando e internet cortada. A acompanhar: `estado_hist` guarda cada gravação; medir o tamanho no primeiro mês.
 Limite: dois aparelhos sem internet mexendo na mesma venda: fica a mudança mais recente (a outra permanece em `estado_hist`).
@@ -235,12 +235,12 @@ Catálogo atualizado com a exportação do SS: 99 produtos novos e 10 com preço
 ### FIS-072 · Fiscal · P1 · [C] · Pendente · 22/12/2026
 Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2005, cl. 3ª, § 9º; exceção: complementar). "Transformar cupom em nota" (CFOP 5.929) não deve ser implementado. CPF ou CNPJ e o modelo da nota se decidem antes de emitir. Confirmar com a contadora: CNPJ na NFC-e e caminho quando o cliente pede depois.
 
-### VEN-024 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-024 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 - Regra do Synnuhê: venda só de armação ou acessório, paga, já foi retirada; o papel não pode pedir para retirar. Não generalizar: óculos encomendado continua com previsão e cartão.
 - Feito nas duas impressões (térmica e A4): cartão só para o que falta retirar (`faltaRetirar`); óculos já entregue sai como "Já retirado"; venda sem lente com saldo mantém o cartão.
 - Evidência: 10 verificações novas em `testes/acessorios.py`. Falta: imprimir na Bematech real.
 
-### VEN-025 · Vendas · P2 · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-025 · Vendas · P2 · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 - Bolinhas passam a levar o código do produto do SS (azul 0019, amarela 0025, vermelha 92, verde 0029, prata 0035, laranja 0039, preta 0055, marrom 116) no item da nota. No comprovante e na ficha sai o número que a equipe usa, que está no nome do produto no SS: vermelha 0024 e marrom 0059; nas outras é igual ao código. Produto do catálogo e acessório já levavam.
 - Evidência: `testes/acessorios.py` e `testes/nfe-monta-auditoria.test.mjs`. Clip-on promoção (R$ 180) = CP0055, "Clipon 0059", confirmado pela Rubia; 0059 são três produtos (armação 116, clip-on CP0055, solar S0059) e a busca separa os três. Corrigido: buscar a bolinha pelo código no varejo puxava o preço de atacado do SS. Falta: confirmar rosa (CLIPON C0079?) e clip-on de R$ 280 (CP0075?); baixa de estoque por esse código.
 
@@ -248,7 +248,7 @@ Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2
 - Bolinhas: a NAVE usa um NCM único (9003.11.00, definido pela gerência em 19/12). No cadastro do SS só a vermelha tem esse NCM: a azul está com 9003.19.10 e as outras seis com 9003.19.90. A contadora confirmou o 9003.11.00 para plástico ou acetato.
 - Nada foi alterado no tratamento: perguntar o material/NCM de cada cor antes de ativar a emissão.
 
-### VEN-026 · Tela · P3 · Pronto na branch, aguardando aprovação · 22/12/2026
+### VEN-026 · Tela · P3 · Publicado em 22/12/2026, falta testar nos aparelhos da loja
 - No celular, ao rolar a venda, o nome/Sair, o troféu e o "salvo" ficavam em cima do cabeçalho da venda (visto em vídeo do Synnuhê, iPhone). O cabeçalho agora para abaixo deles. Falta: conferir no iPhone real.
 
 ### FIS-074 · Fiscal · P2 · [C] · Pendente · 22/12/2026

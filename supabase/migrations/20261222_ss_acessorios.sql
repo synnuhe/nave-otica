@@ -1,4 +1,4 @@
--- PROPOSTA (não aplicada no projeto principal). Lista de acessórios para a venda rápida por código.
+-- Aplicada no projeto principal em 22/12/2026 (ss_acessorios_lista_leitura). Lista de acessórios para a venda rápida por código.
 -- Só leitura. Mesma regra de acesso da ss_busca_produtos. Ordem: mais vendidos nos últimos 12 meses.
 -- Ficam fora da lista de venda (continuam no catálogo): máquinas e insumos do laboratório, recibo e comissão.
 create or replace function public.ss_acessorios()

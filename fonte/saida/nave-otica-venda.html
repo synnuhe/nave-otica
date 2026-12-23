@@ -354,6 +354,17 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .dchip b{font-size:13.5px;font-weight:700;line-height:1.1}.dchip small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .dchip{position:relative}
 .sum .cartl{display:block}
+.acres{display:grid;gap:6px}.acres:empty{display:none}
+.acres button{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid rgba(34,229,255,.35);background:rgba(34,229,255,.07);color:var(--ink);font:inherit;cursor:pointer}
+.acres i{font-style:normal;font-weight:800;color:var(--cyan2);min-width:42px}.acres em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.accar{display:grid;gap:8px}.accar:empty{display:none}
+.acl{display:grid;grid-template-columns:1fr auto auto auto;gap:6px 14px;align-items:center;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.acl .nm b{display:block;font-size:16px}.acl .nm small{color:var(--muted);font-size:13px}
+.acl .qt{display:flex;align-items:center;gap:6px}.acl .qt button,.acl .x{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:var(--ink);font:inherit;font-size:22px;font-weight:800;touch-action:manipulation;cursor:pointer}
+.acl .x{font-size:15px;color:var(--muted);background:transparent}
+.acl .qt input{width:64px;text-align:center;font-weight:800;padding:0 4px}.acl .pu{width:104px;text-align:right}
+.acl .tt{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--muted);font-size:14px}.acl .tt b{color:var(--ink);font-variant-numeric:tabular-nums}
+@media (max-width:620px){.acl{grid-template-columns:1fr auto}.acl .nm{grid-column:1}.acl .x{grid-column:2;grid-row:1;justify-self:end}}
 .cartl{margin:-4px 0 8px;padding:4px 0 6px 10px;border-left:2px solid rgba(120,170,255,.2)}
 .sum .cartl .cr{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:6px 0;font-size:14px}
 .cartl .cn{color:var(--muted)}.cartl em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
@@ -809,6 +820,8 @@ html:not(.rn) .etapas::before{top:0!important}
 
 /* enquadramento: nada pode sair pela lateral no iPhone */
 .etapas::before{left:0!important;right:0!important}
+/* celular e iPad em pé: ao rolar, o cabeçalho da venda para embaixo dos botões fixos do topo (nome/Sair, troféu e salvo) */
+@media(max-width:1000px){.etapas{top:calc(env(safe-area-inset-top,0px) + 50px)!important;margin-bottom:24px!important}#s-venda .sec{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 136px)}.etapas::after{content:"";position:absolute;left:-20px;right:-20px;bottom:100%;height:calc(env(safe-area-inset-top,0px) + 52px);background:#050B1D!important;opacity:0;z-index:-1;pointer-events:none}body.rolou .etapas::after{opacity:1}}
 html,body{overflow-x:hidden;max-width:100%}
 .screen{overflow-x:clip;max-width:100vw}
 .conj{grid-template-columns:minmax(0,1fr)!important}
@@ -1178,6 +1191,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
         <div class="f"><label for="tel">Telefone</label><input class="in" id="tel" inputmode="tel" placeholder="(00) 00000-0000"></div>
         <div class="f" id="w-doc"><label for="cpf" id="docLbl">CPF</label><input class="in" id="cpf" inputmode="numeric" placeholder="000.000.000-00"></div>
       </div>
+      <div class="chips" id="semNomeBox" hidden><button class="chip" type="button" id="semNome">Cliente não quer se identificar</button></div>
       <div id="ssCli" hidden style="display:grid;gap:8px"></div>
       <div class="chips" role="group" aria-label="Canal">
         <button class="chip on" type="button" data-canal="varejo">Varejo</button>
@@ -1210,9 +1224,12 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
 
     <section class="sec avulsa" id="sec-acessorios" hidden>
       <header><h2>Acessórios</h2><span class="tag" id="st-acessorios"></span></header>
-      <div class="g3p">
-        <div class="f"><label for="acDesc">Descrição</label><input class="in" id="acDesc" autocomplete="off" placeholder="Estojo, flanela, limpa-lentes…"></div>
-        <div class="f"><label for="acPreco">Preço</label><input class="in" id="acPreco" inputmode="numeric" data-money="1" placeholder="0,00"></div>
+      <div class="f"><label for="acQ">Código ou nome</label><input class="in code" id="acQ" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="sacola ou 138"></div>
+      <div id="acRes" class="acres"></div>
+      <div class="accar" id="acCar"></div>
+      <div class="chips"><button class="chip" type="button" id="acOutro">+ Outro item, sem código</button></div>
+      <input type="hidden" id="acDesc"><input type="hidden" id="acPreco">
+      <div class="g3p" id="acDescBox" hidden>
         <div class="f"><label for="acDescP">Preço com desconto</label><div class="dpc"><input data-money="1" class="in" id="acDescP" inputmode="numeric" placeholder="opcional"><span class="ou">ou</span><input class="in pc" id="pc-acDescP" inputmode="numeric" placeholder="%" data-pct-de="acPreco" data-pct-para="acDescP" aria-label="Desconto em porcentagem"></div><span class="note" id="acPct"></span></div>
       </div>
     </section>
@@ -1838,9 +1855,10 @@ const val=id=>($(id)?.value||'').trim();
 const num=s=>{const v=parseFloat(String(s).replace(/\./g,'').replace(',','.'));return isFinite(v)?v:0};
 
 /* ---------- telas ---------- */
-function show(t){if(t==='fila'||t==='pin'||t==='venda')S.opOS=null;S.tela=t;for(const s of ['fila','pin','venda','outra','prod','orc','os','osd','cli','mais','wa','pend']) $('s-'+s).hidden=s!==t;if($('mmenu'))$('mmenu').hidden=true;
+function show(t){const saiu=t!=='venda'&&S.tela==='venda'&&vendaVazia();if(saiu)descartaVazia();if(t==='fila'||t==='pin'||t==='venda')S.opOS=null;S.tela=t;for(const s of ['fila','pin','venda','outra','prod','orc','os','osd','cli','mais','wa','pend']) $('s-'+s).hidden=s!==t;if($('mmenu'))$('mmenu').hidden=true;
   if(S.regs){atualizaPend();grava();}
   document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.classList.toggle('on',(t==='fila'||t==='pin'||t==='venda')?b.dataset.tab==='inicio':(t==='wa'||t==='pend')?b.dataset.tab==='mais':b.dataset.tab===S.aba));
+  if(saiu)renderFila();
   window.scrollTo({top:0});}
 document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='mais'){const m=$('mmenu');m.hidden=!m.hidden;if(!m.hidden&&typeof tarefasAtualiza==='function')tarefasAtualiza();return;}
@@ -1864,7 +1882,7 @@ function faseAtual(){if(!temVenda())return '';const P=passos(),st=estados();
 S.st=S.st||{};S.log=S.log||[];
 const ST={livre:['Livre','var(--green)'],mais:['Pega +1','var(--amber)'],ocupada:['Ocupada','#FF5A6E'],pausa:['Pausa','var(--faint)']};
 const clientesDe=id=>atendimentos().filter(a=>a.id===id);
-function situacao(id){const n=clientesDe(id).length;if(!n)return S.st[id]==='pausa'?'pausa':'livre';return S.st[id]==='mais'?'mais':'ocupada';}
+function situacao(id){const n=clientesDe(id).filter(a=>!a.salva||Date.now()-a.t<3*3600e3).length; /* venda guardada parada há mais de 3 h (cliente vai voltar) não deixa ninguém ocupada */if(!n)return S.st[id]==='pausa'?'pausa':'livre';return S.st[id]==='mais'?'mais':'ocupada';}
 function vezDe(){return S.fila.find(id=>situacao(id)==='livre')||S.fila.find(id=>situacao(id)==='mais')||null;}
 const ATV={q:(()=>{try{return JSON.parse(localStorage.getItem('nave_atv_q')||'[]')}catch(e){return []}})(),t:0};
 function loga(id,txt,cor){const x=[Date.now(),id,txt,cor||''];S.log.unshift(x);if(S.log.length>400)S.log.length=400;ATV.q.push(x);clearTimeout(ATV.t);ATV.t=setTimeout(atvEnvia,3000);}
@@ -2046,9 +2064,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){TRAVA.ocul
    e a sessão da gerência abre as telas administrativas). Funcionárias seguem como antes. */
 let GER_TOQUE=Date.now();['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{GER_TOQUE=Date.now();},true));
 setInterval(()=>{try{if(S.sess&&ehGer(S.sess[0])&&servidorPin()&&Date.now()-GER_TOQUE>9e5&&!(window.naveOcupado&&window.naveOcupado())){sairSess();abreEntrada();}}catch(_){}},30000);
-function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
+async function vaBusca(ms){const st=vaSt();if(!st||!st.logado||!NaveNuvem.sincronizar)return;try{await Promise.race([NaveNuvem.sincronizar(),new Promise(o=>setTimeout(o,ms||3000))]);}catch(_){}}
+async function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
+  await vaBusca();if(!S.sess||S.sess[0]!==e[0]||temVenda()||!$('sheet').hidden)return;renderFila();
   const minhas=Object.values(S.salvas).filter(v=>v.dona[0]===e[0]).sort((a,b)=>b.t-a.t);
-  if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda guardada. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas guardadas. Qual quer continuar?',[
+  if(minhas.length)folha('Olá, '+e[1].replace(/ \(.*\)/,'')+'!',minhas.length===1?'Você tem uma venda em aberto. Quer continuar de onde parou?':'Você tem '+minhas.length+' vendas em aberto. Qual quer continuar?',[
     ...minhas.map(x=>({html:`<div class="av">${(x.cliente||'?')[0]}</div><div><b>${esc(x.cliente||'Cliente sem nome')}</b><small>${x.os} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,
       on:()=>{fechaSheet();guardaAtual();delete S.salvas[x.os];restore(x,e);loga(e[0],'voltou ao cliente '+(x.cliente||'sem nome'));}})),
     {html:'<div class="av">☰</div><div><b>Ir para a fila</b><small>As vendas continuam guardadas</small></div>',on:fechaSheet}]);}
@@ -2107,21 +2127,103 @@ $('pinBack').onclick=()=>show('fila');
 
 /* ======== vendas salvas, Trocar pessoa e Passar venda ======== */
 // snapshot de toda a venda (campos + estado) para salvar e retomar exatamente onde parou
-function snap(){const inputs={};document.querySelectorAll('#s-venda input').forEach(i=>{if(i.id)inputs[i.id]={v:i.value,d:i.disabled}});
-  return {inputs,os:S.os,dona:S.dona,canal:S.canal,cats:[...S.cats],promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,desc:L.desc??null})),
-    armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},autoP:{...S.autoP},ssCli:S.ssCli||null,atacCli:S.atacCli||null,pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],solRef:S.solRef||null,solRefTxt:S.solRefTxt||null,paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
+function snap(){const toque=S.toque||S.ini||Date.now(),inputs={};document.querySelectorAll('#s-venda input').forEach(i=>{if(i.id)inputs[i.id]={v:i.value,d:i.disabled}});
+  return {toque,inputs,os:S.os,dona:S.dona,canal:S.canal,cats:[...S.cats],promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,k:L.sel?lensK(L.sel):null,desc:L.desc??null})),
+    armModo:{...S.armModo},dot:{...S.dot},qtd3:{...(S.qtd3||{})},acs:(S.acs||[]).map(i=>({...i})),autoP:{...S.autoP},ssCli:S.ssCli||null,atacCli:S.atacCli||null,pags:S.pags.map(p=>({...p})),sinal:{...S.sinal},fotos:{1:[...(S.fotos?.[1]||[])],2:[...(S.fotos?.[2]||[])]},oculos:JSON.parse(JSON.stringify(S.oculos||[])),ocPos:S.ocPos,recFotos:[...(S.recFotos||[])],solRef:S.solRef||null,solRefTxt:S.solRefTxt||null,paraQuem:{...(S.paraQuem||{tipo:'cliente'})},hist:[...S.hist],cliente:val('nome'),fase:faseAtual(),ini:S.ini||Date.now(),t:Date.now()};}
 function restore(x,operador){
-  S.os=x.os;S.dona=x.dona;S.pessoa=operador;S.canal=x.canal;S.cats=new Set(x.cats);S.promo=x.promo;
-  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.autoP=x.autoP;S.ssCli=x.ssCli||null;S.atacCli=x.atacCli||null;S.atacForm=null;S.ssNao=null;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.solRef=x.solRef||null;S.solRefTxt=x.solRefTxt||null;S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
+  S.toque=x.toque||x.t||Date.now();S.os=x.os;S.dona=x.dona;S.pessoa=operador;S.canal=x.canal;S.cats=new Set(x.cats);S.promo=x.promo;
+  S.lens=x.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:lensAcha(L.sel,L.k),desc:L.desc??null}));S.armModo=x.armModo;S.dot=x.dot;S.qtd3=x.qtd3||{};S.acs=(x.acs||[]).map(i=>({...i}));if(!x.acs&&x.inputs&&x.inputs.acDesc&&x.inputs.acDesc.v){const v=acMoeda((x.inputs.acPreco||{}).v);S.acs=[{ref:null,d:x.inputs.acDesc.v,q:1,p:v,pt:v,un:'UN'}];}S.autoP=x.autoP;S.ssCli=x.ssCli||null;S.atacCli=x.atacCli||null;S.atacForm=null;S.ssNao=null;S.pags=x.pags;S.sinal=x.sinal;S.fotos=x.fotos||{1:[],2:[]};S.oculos=x.oculos||[];S.recFotos=x.recFotos||[];S.solRef=x.solRef||null;S.solRefTxt=x.solRefTxt||null;S.ocPos=x.ocPos??S.oculos.length;S.paraQuem=x.paraQuem||{tipo:'cliente'};S.ini=x.ini||x.t;S.hist=x.hist;S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{const v=x.inputs[i.id];i.value=v?v.v:'';i.disabled=v?v.d:false});
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.toggle('on',S.cats.has(b.dataset.cat)));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal===S.canal));
   document.querySelectorAll('[data-sg]').forEach(b=>{const p=S.sinal[b.dataset.sg]==='+';b.textContent=p?'+':'−';b.classList.toggle('pos',p)});
   [1,2,3].forEach(i=>{armModoUI(i);armCodigo(i)});$('feito').hidden=true;ssCpf();
-  topo();show('venda');render();
+  topo();show('venda');render();S.vaSig=vaSig(snap());
+  if(JSON.stringify([x.fotos,x.recFotos,x.oculos]).includes('"idb:'))vaFotosTela(x);
 }
 const temVenda=()=>!!S.os&&!S.feito;
-function guardaAtual(){if(temVenda()){S.salvas[S.os]=snap();}S.os=null;}
+/* 22/12/2026 (pedido do Synnuhê): entrou na venda e saiu sem preencher nem escolher nada = não houve venda.
+   Não fica cliente em aberto, o número da OS volta para a próxima venda deste aparelho e a vez na fila é devolvida. */
+/* ---------- VENDA ABERTA NA NUVEM (22/12/2026, regra do Synnuhê) ----------
+   Cada coisa digitada é salva sozinha: no aparelho na hora e no banco em ~2 s (tabela estado, chave "venda:<OS>"; fotos em "foto:<id>", uma vez só).
+   Acabou a bateria ou ela pegou outro celular: entra com o PIN e a venda está lá, no ponto em que parou.
+   - vale a cópia com a mudança mais recente; aparelho que volta com cópia velha recebe a nova e não apaga nada;
+   - concluiu, cancelou ou virou orçamento: a chave vira {fim:true} e some dos outros aparelhos;
+   - sem internet continua salvando no aparelho e manda quando voltar. */
+const lensK=o=>[o.fab,o.produto,o.indice,o.material,o.tratamento,o.cod||'',o.preco].join('|');
+const lensAcha=(i,k)=>{const o=LENTES[i];return !k||(o&&lensK(o)===k)?o||null:LENTES.find(l=>lensK(l)===k)||null;};
+const VA={env:{},rem:{},fot:{},t:0};try{const g=JSON.parse(localStorage.getItem('nave-venda-nuvem')||'null');if(g){VA.env=g.env||{};VA.fot=g.fot||{};}}catch(_){}
+const vaGuarda=()=>{try{localStorage.setItem('nave-venda-nuvem',JSON.stringify({env:VA.env,fot:VA.fot}));}catch(_){}};
+function vaSt(){try{return window.NaveNuvem&&NaveNuvem.status?NaveNuvem.status():null;}catch(_){return null;}}
+function vaSig(x){return hashTxt(JSON.stringify(Object.assign({},x,{t:0,toque:0,ap:0,v:0,fase:0}),fotoRep));}
+function vaMuda(){if(!temVenda())return;const g=vaSig(snap());if(g!==S.vaSig){S.vaSig=g;S.toque=Date.now();}}
+const vaIds=txt=>[...new Set((txt.match(/"idb:([^"]+)"/g)||[]).map(x=>x.slice(5,-1)))];
+function vaManda(){clearTimeout(VA.t);VA.t=0;const st=vaSt();if(!st||!st.logado||!st.pronto||S.nvAplicando)return;const L=Object.values(S.salvas);if(temVenda()&&!vendaVazia()){vaMuda();L.push(snap());}
+  for(const x of L){const g=vaSig(x),R=VA.rem[x.os];if(VA.env[x.os]===g||S.regs.some(r=>r.os===x.os&&!r.ex))continue;if(R&&(R.fim||(R.ap!==st.aparelho&&R.toque>(x.toque||x.t||0))))continue;
+    const txt=JSON.stringify(Object.assign({},x,{ap:st.aparelho,v:window.NAVE_VERSAO||''}),fotoRep),ids=vaIds(txt).filter(i=>!VA.fot[i]);VA.env[x.os]=g;
+    const vai=()=>NaveNuvem.salvarEstado('venda:'+x.os,JSON.parse(txt),nvQuem());
+    if(ids.length)Promise.all(ids.map(i=>Promise.resolve(FOTOS.get(i)||idbGet(i)).then(u=>{if(u){NaveNuvem.salvarEstado('foto:'+i,{u,os:x.os},nvQuem());VA.fot[i]=1;}}))).then(()=>{vaGuarda();vai();}).catch(vai);else vai();}
+  vaGuarda();}
+function vaAgenda(){if(!VA.t)VA.t=setTimeout(vaManda,1500);}
+function vaFim(os,x){try{const tinha=VA.env[os]||VA.rem[os];VA.rem[os]={fim:true};delete VA.env[os];if(tinha&&vaSt()&&vaSt().logado){NaveNuvem.salvarEstado('venda:'+os,{fim:true,os,em:Date.now()},nvQuem());
+    vaIds(JSON.stringify(x||snap(),fotoRep)).forEach(i=>{if(VA.fot[i]){delete VA.fot[i];NaveNuvem.salvarEstado('foto:'+i,{fim:true},nvQuem());}});}vaGuarda();}catch(e){console.error('vaFim',e);}}
+async function vaFotosTela(x){try{await fotosResolve(x);const falta=vaIds(JSON.stringify([x.fotos,x.recFotos,x.oculos]));
+    if(falta.length&&vaSt()&&vaSt().logado){for(const i of falta){const r=await NaveNuvem.api('GET','estado?select=dados&chave=eq.'+encodeURIComponent('foto:'+i));const u=r&&r[0]&&r[0].dados&&r[0].dados.u;if(u){VA.fot[i]=1;FOTOS.set(i,u);FOTO_ID.set(u,i);idbPut(i,u).catch(()=>{});}}await fotosResolve(x);}
+    if(S.os!==x.os||S.feito)return;S.fotos={1:[...((x.fotos||{})[1]||[])],2:[...((x.fotos||{})[2]||[])]};S.recFotos=[...(x.recFotos||[])];render();}catch(e){console.error('fotos',e);}}
+/* a venda que está na tela mudou em outro aparelho */
+function vaSaiDaTela(os,tit,msg){const naTela=S.tela==='venda';S.os=null;S.dona=null;S.feito=false;topo();renderFila();if(naTela){show('fila');
+  folha(tit,msg,[...(S.salvas[os]?[{html:'<div class="av">✓</div><div><b>Continuar aqui</b><small>Abre do ponto em que o outro parou</small></div>',on:()=>{fechaSheet();vaAbre(os);}}]:[]),{html:'<div><b>Ok</b></div>',on:fechaSheet}]);}}
+function vaAbre(os){const x=S.salvas[os];if(!x)return;guardaAtual();delete S.salvas[os];restore(x,S.sess||S.pessoa||x.dona);loga((S.sess||x.dona)[0],'voltou ao cliente '+(x.cliente||'sem nome'));}
+function vaRecebe(os,d){const eu=(vaSt()||{}).aparelho;
+  if(d.fim){VA.rem[os]={fim:true};delete VA.env[os];delete S.salvas[os];if(temVenda()&&S.os===os)vaSaiDaTela(os,'Venda encerrada','A '+os+' já foi concluída ou cancelada em outro aparelho.');else if(S.tela==='fila')renderFila();return;}
+  if(!d.dona||S.regs.some(r=>r.os===os&&!r.ex))return;const aberta=temVenda()&&S.os===os,meu=aberta?(S.toque||0):S.salvas[os]?(S.salvas[os].toque||S.salvas[os].t||0):0;
+  VA.rem[os]={toque:d.toque||d.t||0,ap:d.ap};if(meu&&(d.ap===eu||meu>=(d.toque||d.t||0)))return;
+  d.dona=pessoa(d.dona[0])||d.dona;S.salvas[os]=d;VA.env[os]=vaSig(d);vaGuarda();fotosResolve(d).catch(()=>{});
+  if(aberta)vaSaiDaTela(os,'Esta venda continuou em outro celular',(d.cliente||'Cliente sem nome')+' · '+os+'. Lá tem dados mais novos do que aqui.');else if(S.tela==='fila')renderFila();}
+/* cliente com venda em aberto: digitou o CPF, oferece continuar de onde parou */
+function vaCpf(){if(!temVenda()||S.feito)return;const c=val('cpf').replace(/\D/g,'');if((c.length!==11&&c.length!==14)||S.vaCpfVisto===S.os+c)return;
+  const doc=x=>String(((x.inputs||{}).cpf||{}).v||'').replace(/\D/g,''),A=Object.values(S.salvas).filter(x=>x.os!==S.os&&doc(x)===c),C=S.regs.filter(r=>r.cancelada&&!r.retomada&&r.rasc&&String(r.cli.cpf||'').replace(/\D/g,'')===c).slice(0,2);
+  if(!A.length&&!C.length)return;S.vaCpfVisto=S.os+c;const largar=()=>{if(!(totais().tot>0)&&!S.pags.length&&!S.lens.some(l=>l.sel)&&!(S.oculos||[]).length)descartaVazia();else guardaAtual();};
+  folha('Este cliente já tem venda em aberto','Quer continuar de onde parou?',[
+    ...A.map(x=>({html:`<div class="av">${esc((x.cliente||'?')[0])}</div><div><b>${esc(x.cliente||'Cliente sem nome')} · ${esc(x.os)}</b><small>Venda de ${esc(x.dona[1])} · parou em: ${esc(x.fase||'atendimento')} · ${ha(x.t)}</small></div><span class="tag t-mute">Continuar</span>`,on:()=>{fechaSheet();largar();vaAbre(x.os);}})),
+    ...C.map(r=>({html:`<div class="av" style="--c:#FF5A6E">✕</div><div><b>${esc(r.cli.nome||'Cliente sem nome')} · ${esc(r.os)}</b><small>Venda cancelada · ${esc(r.semPagMotivo||'')} · ${brl(r.total)}</small></div><span class="tag t-mute">Retomar</span>`,on:()=>{fechaSheet();largar();retomaCancelada(r.os);}})),
+    {html:'<div class="av">+</div><div><b>Não, é outra compra</b><small>Segue nesta venda</small></div>',on:fechaSheet}]);}
+['pagehide','visibilitychange'].forEach(ev=>addEventListener(ev,()=>{if(ev==='pagehide'||document.hidden)try{vaMuda();grava();vaManda();}catch(_){}} ,true));
+function vendaVazia(){return temVenda()&&!S.pags.length&&!(S.oculos||[]).length&&!(S.acs||[]).length&&!(S.recFotos||[]).length&&!(S.hist||[]).length&&!Object.values(S.qtd3||{}).some(q=>q>0)
+  &&!Object.values(S.fotos||{}).some(f=>f&&f.length)&&!S.lens.some(l=>l.sel)&&!S.atacCli&&!S.ssCli&&[...document.querySelectorAll('#s-venda input')].every(i=>i.type==='checkbox'||i.type==='radio'||!i.value.trim());}
+/* ---------- VENDA CANCELADA (22/12/2026, regra do Synnuhê) ----------
+   A OS nasce ao abrir a venda e só vale quando a venda é concluída. Se ela desiste, ou se a venda fica VENDA_ABERTA_DIAS dias sem ninguém mexer (o cliente pode voltar com os dados),
+   vira "venda cancelada": fica guardada inteira (cliente, itens, sub-OS, quem atendeu e o motivo), vai para o banco e NÃO conta como venda
+   (usa as mesmas marcas semPag + perdida, que os relatórios, metas e comissão já deixam de fora). Venda com dinheiro registrado nunca é cancelada sozinha. */
+const VENDA_ABERTA_DIAS=7;
+function cancelaVenda(motivo,auto){const rasc=JSON.parse(JSON.stringify(Object.assign(snap(),{fotos:{1:[],2:[]},recFotos:[],pags:[]})));(rasc.oculos||[]).forEach(o=>{if(o.fotos)o.fotos=[];});
+  const os=S.os,q=S.pessoa||S.dona,t=Date.now();totais();
+  try{registraVenda(motivo);}catch(e){console.error('cancelar',e);S.regs=S.regs.filter(r=>r.os!==os);S.regs.unshift({os,sub:[],avulsos:[],cli:{nome:val('nome'),tel:val('tel'),cpf:val('cpf')},dona:S.dona[0],fin:q[0],data:t,canal:S.canal||'varejo',itens:[],bruto:0,desc:0,promo:0,total:0,pags:[],v:2,etapa:4,grau:false,fichas:[],hist:[],eventos:[]});}
+  const r=S.regs[0];Object.assign(r,{semPag:true,semPagDesde:t,semPagMotivo:motivo,perdida:true,perdidaEm:t,cancelada:true,canceladaEm:t,canceladaAuto:!!auto,abertaEm:rasc.ini||t,fiscal:null,nf:true,rasc});
+  r.eventos=[[rasc.ini||t,'Venda aberta por '+S.dona[1]],[t,'Venda cancelada: '+motivo+(auto?'':' · por '+q[1])]];return r;}
+/* cada aparelho cancela só as vendas em que ele mexeu por último; os outros esperam mais 12 h (se aquele aparelho sumiu), para não cancelar em dobro */
+function expiraVendas(){try{if(S.nvAplicando||!$('sheet').hidden||!['fila','pin'].includes(S.tela))return 0;const nv=vaSt();if(nv&&nv.logado&&(!nv.pronto||!nv.online))return 0;
+    const eu=nv?nv.aparelho:'',lim=x=>Date.now()-VENDA_ABERTA_DIAS*864e5-(x.ap&&x.ap!==eu?12*3600e3+(parseInt(hashTxt(eu+x.os).replace(/\D/g,'').slice(-3)||'0',10)%60)*6e4:0);
+    if(temVenda()&&(S.toque||0)<lim({})&&!S.pags.length)guardaAtual();
+    if(temVenda())return 0;const L=Object.values(S.salvas).filter(x=>(x.toque||x.t||0)<lim(x)&&!(x.pags||[]).length);if(!L.length)return 0;
+    const P=S.pessoa,D=S.dona,tela=S.tela;let n=0;
+    for(const x of L){delete S.salvas[x.os];restore(x,x.dona);if(vendaVazia()){vaFim(x.os,x);S.os=null;continue;}cancelaVenda('ficou '+VENDA_ABERTA_DIAS+' dias sem concluir',true);loga(x.dona[0],'venda '+x.os+' cancelada: '+VENDA_ABERTA_DIAS+' dias sem concluir','#FF5A6E');S.os=null;n++;}
+    S.os=null;S.feito=false;S.pessoa=P;S.dona=D;topo();renderFila();show(tela);return n;}catch(e){console.error('expira',e);return 0;}}
+setInterval(expiraVendas,10*60e3);setTimeout(expiraVendas,6000);
+/* cliente voltou: abre uma venda nova já preenchida; a cancelada continua guardada, apontando para a nova */
+function retomaCancelada(os){const r=S.regs.find(x=>x.os===os);if(!r||!r.rasc)return;porPin('Quem vai atender?',p0=>{const p=pessoa(p0[0])||p0;novaVenda(p);const n=S.os;
+  restore(Object.assign(JSON.parse(JSON.stringify(r.rasc)),{os:n,dona:p,pags:[],hist:['Retomada da '+os],ini:Date.now()}),p);r.retomada=n;(r.eventos=r.eventos||[]).push([Date.now(),'Cliente voltou: retomada na '+n+' por '+p[1]]);grava();});}
+function telaCancelada(r){S.osAberta=r.os;$('osd').innerHTML=`<div class="sec"><header><h2>${r.os}</h2><span class="tag" style="background:rgba(255,77,106,.18);color:#FF8FA3">venda cancelada</span></header>
+    <p class="note">${esc(r.semPagMotivo||'')} · aberta por ${esc((pessoa(r.dona)||['',''])[1])} em ${fmtData(r.abertaEm||r.data)}. Não conta como venda.</p>
+    <div class="kv"><span>Cliente</span><b>${esc(r.cli.nome||'Sem nome')}</b>${r.cli.tel?`<span>Telefone</span><b>${esc(r.cli.tel)}</b>`:''}${(r.sub||[]).length?`<span>Sub-OS</span><b>${r.sub.map(esc).join(' · ')}</b>`:''}</div></div>
+  <div class="sec"><header><h2>O que tinha na venda</h2></header><div class="sum">${viaItens(r).map(i=>`<div${i.cab?' style="font-weight:700"':''}><span>${esc(i.t)}</span><b>${i.v==null||i.cab&&!i.v?'':(i.neg?'− ':'')+brl(Math.abs(i.v))}</b></div>`).join('')||'<p class="note">Nenhum produto escolhido.</p>'}<div class="tot"><span>Total</span><b>${brl(r.total)}</b></div></div>
+    ${r.retomada?`<p class="note">Cliente voltou: a venda continuou na <b>${esc(r.retomada)}</b>.</p>`:r.rasc?'<button class="btn" type="button" id="cxRetoma">Cliente voltou: retomar esta venda</button>':''}</div>
+  <div class="sec"><header><h2>Histórico</h2></header>${(r.eventos||[]).map(e=>`<p class="note" style="margin:4px 0">${fmtData(e[0])} ${new Date(e[0]).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${esc(e[1])}</p>`).join('')}</div>`;
+  $('cxRetoma')&&($('cxRetoma').onclick=()=>retomaCancelada(r.os));show('osd');}
+function descartaVazia(){const d=S.dona;vaFim(S.os);const m=String(S.os).match(/^OS([A-Z]{2})(\d+)$/);if(m){S.osLivre=S.osLivre||{};S.osLivre[m[1]]=+m[2];}
+  if(d&&S.filaAntes&&S.fila[S.fila.length-1]===d[0]&&S.filaAntes.length===S.fila.length&&S.filaAntes.every(x=>S.fila.includes(x)))S.fila=S.filaAntes;
+  if(d)loga(d[0],'abriu a venda e saiu sem atender','var(--muted)');S.filaAntes=null;S.os=null;S.dona=null;S.feito=false;topo();}
+function guardaAtual(){if(vendaVazia()){descartaVazia();return;}if(temVenda()){S.salvas[S.os]=snap();}S.os=null;}
 function topo(){
   const help=S.dona&&S.pessoa&&S.dona[0]!==S.pessoa[0];
   $('who').classList.toggle('help',help);
@@ -2202,16 +2304,18 @@ function orcDaVenda(){totais();const R=S.res||{L:[]},p=S.sess||S.pessoa||S.dona,
   return o;}
 function desisteVenda(motivo){if(!temVenda())return;const os=S.os,cli=val('nome')||'cliente sem nome',d=S.dona,p=S.sess||S.pessoa;
   loga(d[0],'desistiu da venda '+os+' ('+cli+')'+(motivo?' · '+motivo:''),'#FF5A6E');
+  if(!vendaVazia())try{cancelaVenda(motivo||'cliente não quis');}catch(e){console.error('cancelar',e);}
   if(window.NaveNuvem)NaveNuvem.evento('venda_desistida',os,{cliente:cli,motivo:motivo||'',total:(S.res||{}).tot||0,dona:d[0]},p?p[1]:null);
-  S.os=null;S.dona=null;S.feito=false;topo();renderFila();}
-function vendaVirarOrc(){if(!temVenda())return;const o=orcDaVenda();
+  vaFim(os);S.os=null;S.dona=null;S.feito=false;topo();renderFila();}
+function temDinheiro(){if(!S.pags.length)return false;folha('Tem pagamento registrado',brl(S.pags.reduce((s,p)=>s+p.valor,0))+' já registrado nesta venda. Devolva ao cliente e tire o pagamento da lista, ou conclua a venda.',[{html:'<div class="av">‹</div><div><b>Voltar para a venda</b></div>',on:()=>{fechaSheet();show('venda');}}]);return true;}
+function vendaVirarOrc(){if(!temVenda()||temDinheiro())return;const o=orcDaVenda();
   if(!o.itens.length){folha('Nada para orçar ainda','Ponha pelo menos uma armação, lente ou produto na venda para virar orçamento.',[{html:'<div class="av">‹</div><div><b>Voltar para a venda</b></div>',on:fechaSheet}]);return;}
   folha('Virar orçamento?',`${o.cli||'Cliente sem nome'} · ${brl(orcTotal(o))}. A venda ${S.os} é desistida e vira o orçamento ${o.num}, pronto para PDF, imprimir ou WhatsApp.`,[
     {html:'<div class="av" style="--c:var(--amber)">📄</div><div><b>Sim, virar orçamento</b><small>Válido por '+ORC_VALIDADE+' dias</small></div>',on:()=>{fechaSheet();
       S.orcs[o.id]=o;S.orc=o;orcGrava(true);desisteVenda('virou orçamento '+o.num);S.aba='produtos';abrirOrc();}},
     {html:'<div class="av">‹</div><div><b>Não, continuar a venda</b></div>',on:fechaSheet}]);}
-function confirmaDesistir(){if(!temVenda())return;
-  folha('Desistir da venda?',`${val('nome')||'Cliente sem nome'} · ${S.os}. A venda sai da sua lista e fica registrado que você desistiu.`,[
+function confirmaDesistir(){if(!temVenda()||temDinheiro())return;
+  folha('Desistir da venda?',`${val('nome')||'Cliente sem nome'} · ${S.os}. A venda sai da sua lista e fica guardada como venda cancelada, com os itens e o seu nome.`,[
     {html:'<div class="av" style="--c:#FF5A6E">✕</div><div><b>Sim, desistir</b><small>Cliente não quis</small></div>',on:()=>{fechaSheet();desisteVenda('cliente não quis');show('fila');}},
     {html:'<div class="av" style="--c:var(--amber)">📄</div><div><b>Virar orçamento antes</b><small>O cliente leva o orçamento</small></div>',on:()=>{fechaSheet();vendaVirarOrc();}},
     {html:'<div class="av">‹</div><div><b>Não, continuar a venda</b></div>',on:fechaSheet}]);}
@@ -2227,10 +2331,10 @@ function novaVenda(e){
   const naVez=e[0]===vezDe();loga(e[0],ehGer(e[0])?'começou uma venda da gerência (sem comissão)':naVez?'assumiu um cliente (na vez)':'assumiu um cliente fora da vez',ehGer(e[0])?'var(--violet,#8B5CFF)':naVez?'var(--cyan)':'var(--amber)');
   delete S.st[e[0]];
   guardaAtual(); // se a pessoa já tinha uma venda aberta, ela fica salva
-  S.ini=Date.now();
+  S.ini=S.toque=Date.now();
   S.dona=e;S.hist=[];
-  S.pessoa=e;if(!ehGer(e[0]))S.fila=[...S.fila.filter(x=>x!==e[0]),e[0]];
-  {const nr=window.NaveNuvem?NaveNuvem.proximaOSReservada(e[3]):null; /* número único vindo do banco; sem reserva usa a sequência do aparelho */
+  S.pessoa=e;S.filaAntes=[...S.fila];if(!ehGer(e[0]))S.fila=[...S.fila.filter(x=>x!==e[0]),e[0]];
+  {const lv=(S.osLivre||{})[e[3]];if(lv)delete S.osLivre[e[3]];const nr=lv||(window.NaveNuvem?NaveNuvem.proximaOSReservada(e[3]):null); /* número único vindo do banco; sem reserva usa a sequência do aparelho */
    S.seq[e[0]]=nr?Math.max(nr,S.seq[e[0]]||0):(S.seq[e[0]]||0)+1;S.os='OS'+e[3]+String(nr||S.seq[e[0]]).padStart(4,'0');
    /* auditoria 20/12/2026: sem número reservado no banco (sem internet), a sequência do aparelho podia repetir um número que o banco já deu a outro aparelho,
       e a OS nova sobrescrevia a outra venda no banco. O número provisório ganha a marca do aparelho, que nunca coincide com um número do banco. */
@@ -2238,7 +2342,7 @@ function novaVenda(e){
       e um aparelho terminado em "a12" fazia "OSJU0043-A12" virar "OSJU0043" (outra OS) na leitura da ficha. */
    if(!nr&&window.NaveNuvem&&NaveNuvem.status)S.os+='-P'+String(NaveNuvem.status().aparelho||'').slice(-3).toUpperCase();}
   // venda limpa
-  S.solRef=null;S.solRefTxt=null;S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.autoP={};S.ssCli=null;S.ssNao=null;S.atacCli=null;S.atacForm=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
+  S.solRef=null;S.solRefTxt=null;S.cats=new Set();S.canal='varejo';S.promo='nao';S.lens=[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];S.armModo={1:'cat',2:'cat',3:'cat'};S.dot={};S.qtd3={};S.acs=[];S.autoP={};S.ssCli=null;S.ssNao=null;S.atacCli=null;S.atacForm=null;S.pags=[];S.sinal={};S.fotos={1:[],2:[]};S.recFotos=[];S.oculos=[];S.ocPos=0;S.paraQuem={tipo:'cliente'};document.querySelectorAll('[data-sg]').forEach(b=>{b.textContent='−';b.classList.remove('pos')});S.feito=false;
   document.querySelectorAll('#s-venda input').forEach(i=>{i.value='';i.disabled=false});
   $('ssCli').hidden=true;$('ssCli').innerHTML='';
   $('solInfo').innerHTML='';SS.solOk='';
@@ -2246,16 +2350,27 @@ function novaVenda(e){
   document.querySelectorAll('[data-cat]').forEach(b=>b.classList.remove('on'));
   document.querySelectorAll('[data-canal]').forEach(b=>b.classList.toggle('on',b.dataset.canal==='varejo'));
   $('feito').hidden=true;topo();
-  renderFila();show('venda');render();
+  renderFila();show('venda');render();S.vaSig=vaSig(snap());
   $('hint').classList.remove('off');clearTimeout(S.hintT);S.hintT=setTimeout(()=>$('hint').classList.add('off'),5000);
 }
 
 /* ---------- conjunto óptico (par 1 e par 2) ---------- */
 /* armação: catálogo por código, loja sem marca (bolinhas) ou do cliente */
-const DOTS={azul:{nome:'Bolinha azul',preco:null,cls:'az',soAtac:true},amarela:{nome:'Bolinha amarela',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',preco:89.90,cls:'v'},
-  verde:{nome:'Bolinha verde',preco:99.00,cls:'vd'},prata:{nome:'Bolinha prata',preco:99.00,cls:'pr'},laranja:{nome:'Bolinha laranja',preco:99.00,cls:'la'},
-  preta:{nome:'Bolinha preta',preco:159.90,cls:'p'},marrom:{nome:'Bolinha marrom',preco:189.90,cls:'ma'},rosa:{nome:'Bolinha rosa',preco:null,cls:'ro',soAtac:true},
-  clipon:{nome:'Clip-on',preco:280.00,cls:'clip'},clippromo:{nome:'Clip-on promoção',preco:180.00,cls:'clip'}};
+/* cod: código do produto no catálogo do SS (conferido por cor e preço de atacado em 22/12/2026); rosa e clip-on de R$ 280 ainda sem código confirmado.
+   0059 são três produtos no SS (Rubia, 22/12/2026): armação marrom 116, clip-on CP0055 e solar S0059.
+   et: número que a equipe usa, quando é diferente do código (no SS ele está no nome do produto: a vermelha é o código 92, "Armacao para Oculos 0024") */
+const dotNum=d=>d.et||d.cod||'';
+/* produto do catálogo que é uma bolinha: o preço do SS é o de atacado, então vale sempre o preço da NAVE (varejo ou atacado) */
+const dotDoCod=ref=>Object.keys(DOTS).find(k=>DOTS[k].cod&&DOTS[k].cod===String(ref||'').toUpperCase());
+/* atacado sem preço na tabela da NAVE (clip-on): vale o do SS, que é de atacado */
+const atacSemTab=k=>S.canal==='atacado'&&ATAC[k]==null&&!(atacEsp()?.precos?.[k]!=null);
+const precoCat=x=>{const k=dotDoCod(x.ref);return k&&!atacSemTab(k)?precoDot(k):+x.preco||0;};
+const dotServe=ref=>{const k=dotDoCod(ref);return k&&!atacSemTab(k)&&precoDot(k)>0?k:null;};
+function usaDot(i,k){$('armCod'+i).value='';S.autoP[i]=null;document.querySelector('[data-arm="'+i+'"][data-amodo="loja"]').click();if(!(i==3?(S.qtd3||{})[k]>0:S.dot[i]===k))document.querySelector('[data-arm="'+i+'"][data-dot="'+k+'"]').click();}
+const DOTS={azul:{nome:'Bolinha azul',cod:'0019',preco:null,cls:'az',soAtac:true},amarela:{nome:'Bolinha amarela',cod:'0025',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',cod:'92',et:'0024',preco:89.90,cls:'v'},
+  verde:{nome:'Bolinha verde',cod:'0029',preco:99.00,cls:'vd'},prata:{nome:'Bolinha prata',cod:'0035',preco:99.00,cls:'pr'},laranja:{nome:'Bolinha laranja',cod:'0039',preco:99.00,cls:'la'},
+  preta:{nome:'Bolinha preta',cod:'0055',preco:159.90,cls:'p'},marrom:{nome:'Bolinha marrom',cod:'116',et:'0059',preco:189.90,cls:'ma'},rosa:{nome:'Bolinha rosa',preco:null,cls:'ro',soAtac:true},
+  clipon:{nome:'Clip-on',preco:280.00,cls:'clip'},clippromo:{nome:'Clip-on promoção',cod:'CP0055',nota:'Clip-on 0059',busca:'0059',preco:180.00,cls:'clip'}};
 /* ATACADO (tabela da loja enviada pelo Synnuhê em 12/12/2026): preço próprio por bolinha, não é desconto do varejo.
    Cliente de atacado pode ter preço especial por bolinha, lançado só pela gerência em Gerência › 📦 Atacado
    (nave_config 'atacado_precos', gravado pela função salvar_preco_atacado com o PIN da gerência), achado pelo CNPJ. */
@@ -2322,6 +2437,45 @@ function carrinho3(){const Q=S.qtd3||{},L=Object.entries(Q).filter(([k,q])=>q>0&
     $('arm3').value='Loja sem marca · '+L.map(([k,q])=>q+'× '+DOTS[k].nome.toLowerCase()).join(' + ');$('armP3').value=fmtP(Math.round(tot*100)/100);}
   else{$('arm3').value='';$('armP3').value='';}
   carrinhoUI();status();}
+/* ---------- ACESSÓRIOS POR CÓDIGO (22/12/2026, pedido do Synnuhê) ----------
+   Catálogo de acessórios do SS guardado no aparelho (abre na hora, até sem internet). Toque = +1; código + Enter põe na venda; 25x138 = 25 do 138.
+   S.acs é o carrinho; #acDesc e #acPreco (escondidos) continuam alimentando total, OS, orçamento e retomada da venda. */
+const AC={L:[],t:0};try{const g=JSON.parse(localStorage.getItem('nave-acessorios')||'null');if(g&&Array.isArray(g.L)){AC.L=g.L;AC.t=g.t||0;}}catch(_){}
+const acNum=v=>{const n=parseInt(String(v).replace(/\D/g,''),10);return Math.min(9999,Math.max(0,n||0));};
+const acMoeda=v=>{const d=String(v||'').replace(/\D/g,'');return d?Math.round(+d)/100:0;};
+async function acCarrega(){if(AC.L.length&&Date.now()-AC.t<3600e3)return;if(!window.NaveNuvem||!NaveNuvem.api)return;
+  try{const r=await NaveNuvem.api('POST','rpc/ss_acessorios',{});if(!Array.isArray(r)||!r.length)return;AC.L=r.map(x=>({ref:String(x.ref),d:x.descricao,p:+x.preco||0,un:x.un||'UN',g:x.grupo||null}));AC.t=Date.now();
+    try{localStorage.setItem('nave-acessorios',JSON.stringify(AC));}catch(_){}if(S.cats.has('acessorios'))acUI();}catch(_){}}
+function acBusca(q){q=norm(String(q||'')).trim();if(!q)return [];const W=q.split(/\s+/),ex=AC.L.filter(x=>norm(x.ref)===q||(/^\d+$/.test(q)&&/^\d+$/.test(x.ref)&&+x.ref===+q));
+  return ex.concat(AC.L.filter(x=>!ex.includes(x)&&W.every(w=>norm(x.ref+' '+x.d).includes(w)))).slice(0,10);}
+function acSepara(v){const m=String(v||'').trim().match(/^(\d{1,4})\s*[x*×]\s*(.+)$/i);return m?{q:Math.max(1,+m[1]),t:m[2].trim()}:{q:1,t:String(v||'').trim()};}
+function acPoe(x,q){S.acs=S.acs||[];const a=S.acs.find(i=>i.ref&&i.ref===x.ref);if(a)a.q=Math.min(9999,a.q+q);else S.acs.push({ref:x.ref,d:x.d,q,p:x.p,pt:x.p,un:x.un,g:x.g});acMudou();}
+function acLinhas(){return (S.acs||[]).filter(i=>i.q>0);}
+function acSoma(){const L=acLinhas();$('acDesc').value=L.map(i=>i.q+'× '+(i.d||'Outro item')).join(' + ');const v=r2(L.reduce((t,i)=>t+r2(i.q*i.p),0));$('acPreco').value=v?fmtP(v):'';
+  $('acDescBox').hidden=!L.length;if(!L.length)$('acDescP').value='';
+  document.querySelectorAll('[data-actot]').forEach(e=>{const i=S.acs[+e.dataset.actot];if(i){e.textContent=brl(r2(i.q*i.p));e.previousElementSibling.textContent=i.q+' × '+brl(i.p);}});status();}
+function acUI(){const L=S.acs||[];
+  $('acCar').innerHTML=L.map((i,n)=>`<div class="acl"><div class="nm">${i.ref?`<b>${esc(i.d)}</b><small>código ${esc(i.ref)}${i.pt!==i.p?' · tabela '+brl(i.pt):''}</small>`:`<input class="in" data-acd="${n}" autocomplete="off" placeholder="O que é?" aria-label="Descrição" value="${esc(i.d||'')}">`}</div>
+    <div class="qt"><button type="button" data-acm="${n}" aria-label="Tirar um">−</button><input class="in" data-acq="${n}" inputmode="numeric" aria-label="Quantidade" value="${i.q}"><button type="button" data-acp="${n}" aria-label="Pôr mais um">+</button></div>
+    <input class="in pu" data-acv="${n}" inputmode="numeric" aria-label="Preço de cada um" placeholder="0,00" value="${i.p?fmtP(i.p):''}"><button type="button" class="x" data-acx="${n}" aria-label="Tirar da venda">✕</button>
+    <div class="tt"><span>${i.q} × ${brl(i.p)}</span><b data-actot="${n}">${brl(r2(i.q*i.p))}</b></div></div>`).join('');acSoma();}
+function acMudou(){acUI();autoGrava();}
+function acResUI(){const {q,t}=acSepara($('acQ').value),L=acBusca(t);
+  $('acRes').innerHTML=!t?'':L.length?L.map(x=>`<button type="button" data-acref="${esc(x.ref)}" data-acn="${q}"><i>${esc(x.ref)}</i><span>${esc(x.d)}</span><em>${q>1?q+' × ':''}${brl(x.p)}</em></button>`).join(''):`<p class="note">${AC.L.length?'Não achei esse acessório. Confira o código ou use “Outro item”.':'A lista de acessórios ainda não chegou neste aparelho. Use “Outro item”.'}</p>`;}
+$('acQ').addEventListener('input',acResUI);
+$('acQ').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const {q,t}=acSepara($('acQ').value),L=acBusca(t);if(!L.length)return;
+  const certo=norm(L[0].ref)===norm(t)||(/^\d+$/.test(t)&&/^\d+$/.test(L[0].ref)&&+L[0].ref===+t);if(!certo&&L.length>1)return;acPoe(L[0],q);$('acQ').value='';acResUI();});
+$('acOutro').onclick=()=>{S.acs=S.acs||[];S.acs.push({ref:null,d:'',q:1,p:0,pt:0,un:'UN'});acMudou();const e=document.querySelector(`[data-acd="${S.acs.length-1}"]`);if(e)e.focus();};
+$('sec-acessorios').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.acref!==undefined){const x=AC.L.find(i=>i.ref===d.acref);if(x){acPoe(x,+d.acn||1);if(d.acn){$('acQ').value='';acResUI();$('acQ').focus();}}return;}
+  const n=d.acm??d.acp??d.acx;if(n===undefined||!S.acs||!S.acs[+n])return;const i=S.acs[+n];
+  if(d.acx!==undefined||(d.acm!==undefined&&i.q<=1))S.acs.splice(+n,1);else i.q=Math.min(9999,i.q+(d.acp!==undefined?1:-1));acMudou();});
+$('sec-acessorios').addEventListener('input',e=>{const d=e.target.dataset,i=S.acs&&S.acs[+(d.acq??d.acv??d.acd)];if(!i)return;
+  if(d.acq!==undefined)i.q=acNum(e.target.value);else if(d.acd!==undefined)i.d=e.target.value.trim().slice(0,80);
+  else{i.p=acMoeda(e.target.value);e.target.value=i.p?fmtP(i.p):'';}acSoma();});
+$('sec-acessorios').addEventListener('change',e=>{if(e.target.dataset.acq!==undefined&&!acNum(e.target.value)){S.acs.splice(+e.target.dataset.acq,1);acMudou();}});
+$('semNome').onclick=()=>{$('nome').value='Consumidor';render();status();autoGrava();};
+setTimeout(acCarrega,2500);
 /* ---------- Histórico do SS Ótica (só consulta; nada é gravado lá) ---------- */
 const SS={cache:new Map(),arm:new Map(),armT:{},cliT:0,atT:0,solT:0,solOk:'',prodT:0};
 async function ssRpc(fn,args){const k=fn+JSON.stringify(args);if(fn!=='ss_ficha_cliente'&&fn!=='atac_busca'&&SS.cache.has(k))return SS.cache.get(k);
@@ -2339,7 +2493,7 @@ function destaca(t,q){t=String(t||'');const W=semAc(q).split(/\s+/).filter(w=>w.
   let o='',dentro=false;for(let i=0;i<t.length;i++){if(marc[i]&&!dentro){o+='<mark class="hl">';dentro=true;}if(!marc[i]&&dentro){o+='</mark>';dentro=false;}o+=esc(t[i]);}return o+(dentro?'</mark>':'');}
 function ssNomesHTML(c,q){const f=ssNomeCli(c),r=c.nome&&c.tipo==='PJ'&&c.fantasia&&semAc(c.nome)!==semAc(c.fantasia)?c.nome:'';
   return {tit:destaca(f,q),raz:r?`<span class="razao">Razão social: ${destaca(r,q)}</span>`:''};}
-async function ssCpf(){atacPg();
+async function ssCpf(){atacPg();setTimeout(vaCpf,0);
   const box=$('ssCli');if(!box)return;const d=val('cpf').replace(/\D/g,'');
   if(S.canal==='atacado'){atacUI();return;}
   if(S.ssCli&&S.ssCli.doc!==d&&!(S.ssCli.doc===''&&d===''))S.ssCli=null;
@@ -2439,6 +2593,7 @@ function solBusca(){
   box.innerHTML='<p class="note">Procurando na loja…</p>';
   SS.solT=setTimeout(async()=>{
     const L=await ssRpc('ss_busca_armacoes',{q:raw});if(val('solDesc').trim()!==raw)return;
+    if(L)L.sort((a,b)=>(/solar/i.test(b.grupo||'')?1:0)-(/solar/i.test(a.grupo||'')?1:0));
     if(!L||!L.length){box.innerHTML=L?'<p class="note">Não achei no catálogo. Pode deixar escrito assim e pôr o preço.</p>':'';return;}
     box.innerHTML=`<p class="note">${L.length>=30?'Muitos':L.length} no catálogo. Toque no certo${L.length>=30?' ou digite também o modelo (ex.: evoke bomber)':' (ou continue escrevendo)'}:</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-sref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`;
     box.querySelectorAll('[data-sref]').forEach(b=>b.onclick=()=>{const x=L.find(y=>y.ref===b.dataset.sref);if(!x)return;
@@ -2455,7 +2610,7 @@ function armCodigo(i){
   const f=FRAMES.find(x=>x.cod===c);
   if(f){box.innerHTML=`<div class="fcard"><b>${f.marca} · ${f.modelo}</b><span class="pr">${brl(f.preco)}</span><small>Cor: ${f.cor} · código ${f.cod} · (exemplo)</small></div>`;
     $('arm'+i).value=`${f.marca} ${f.modelo} · ${f.cor}`; if(S.autoP[i]!==f.cod){$('armP'+i).value=fmtP(f.preco);S.autoP[i]=f.cod;} return;}
-  const ex=SS.arm.get(raw.toUpperCase()); if(ex){armSSCard(i,ex);return;}
+  const ex=SS.arm.get(raw.toUpperCase()); if(ex&&!dotServe(ex.ref)){armSSCard(i,ex);return;}
   if(!window.NaveNuvem){const sug=FRAMES.filter(x=>x.cod.startsWith(c)).slice(0,5);
     box.innerHTML=sug.length?`<div class="chips">${sug.map(x=>`<button class="chip" type="button" data-cod="${x.cod}" data-arm="${i}">${x.cod} · ${x.marca}</button>`).join('')}</div>`
       :`<p class="note warn">Código ${esc(c)} não está no catálogo. Digite marca, modelo e cor abaixo e o preço.</p>`;
@@ -2466,17 +2621,19 @@ function armCodigo(i){
     const L=await ssRpc('ss_busca_armacoes',{q:raw}); if(val('armCod'+i).trim()!==raw)return;
     if(L==null){box.innerHTML='<p class="note warn">Sem internet para buscar no catálogo. Digite marca, modelo e cor abaixo e o preço.</p>';return;}
     L.forEach(x=>SS.arm.set(String(x.ref).toUpperCase(),x));
-    const e=L.find(x=>String(x.ref).toUpperCase()===raw.toUpperCase()); if(e){armSSCard(i,e);status();return;}
-    box.innerHTML=L.length?`<p class="note">${L.length>=30?'Muitas armações':L.length+(L.length===1?' armação':' armações')} com “${esc(raw)}”. Toque na certa${L.length>=30?' ou digite também o modelo (ex.: evoke bomber)':''}:</p><div class="lista" style="margin-top:0">${L.map(x=>`<button class="osrow" type="button" data-ref="${esc(x.ref)}" style="--ec:var(--cyan)"><div><b>${esc(armNome(x))}</b><small>código ${esc(x.ref)}</small></div><span class="r">${x.preco>0?brl(+x.preco):''}</span></button>`).join('')}</div>`
+    const e=L.find(x=>String(x.ref).toUpperCase()===raw.toUpperCase()); if(e&&!dotServe(e.ref)){armSSCard(i,e);status();return;}
+    L.sort((a,b)=>(dotServe(b.ref)?1:0)-(dotServe(a.ref)?1:0));
+    box.innerHTML=L.length?`<p class="note">${L.length>=30?'Muitas armações':L.length+(L.length===1?' armação':' armações')} com “${esc(raw)}”. Toque na certa${L.length>=30?' ou digite também o modelo (ex.: evoke bomber)':''}:</p><div class="lista" style="margin-top:0">${L.map(x=>{const k=dotServe(x.ref);return `<button class="osrow" type="button" ${k?'data-dotk="'+k+'"':'data-ref="'+esc(x.ref)+'"'} style="--ec:var(--cyan)"><div><b>${esc(k?DOTS[k].nome:armNome(x))}</b><small>${k?'da loja, sem marca · ':'código '}${esc(k?DOTS[k].nota||dotNum(DOTS[k]):x.ref)}</small></div><span class="r">${precoCat(x)>0?brl(precoCat(x)):''}</span></button>`;}).join('')}</div>`
       :`<p class="note warn">Nada com “${esc(raw)}” no catálogo da loja. Confira o código ou digite marca, modelo e cor abaixo e o preço.</p>`;
+    box.querySelectorAll('[data-dotk]').forEach(b=>b.onclick=()=>usaDot(i,b.dataset.dotk));
     box.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{$('armCod'+i).value=b.dataset.ref;armCodigo(i);status();});
   },220);
 }
 function armNome(x){let d=String(x.descricao||'').replace(/\s*-\s*\.?\s*$/,'').replace(/^\d{8,}\s*/,'').replace(/\s+\d{10,}\s+/,' ').trim();const g=String(x.grife||'').trim();
   if(g&&!/^(diversos|aces geral|acrilica|oculos prontos)$/i.test(norm(g))&&!norm(d).includes(norm(g)))d=g+' · '+d;return d||x.ref;}
 function armSSCard(i,x){const box=$('armInfo'+i);
-  box.innerHTML=`<div class="fcard"><b>${esc(armNome(x))}</b><span class="pr">${x.preco>0?brl(+x.preco):''}</span><small>código ${esc(x.ref)}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`;
-  $('arm'+i).value=armNome(x)+' · '+x.ref; if(S.autoP[i]!==x.ref){if(x.preco>0)$('armP'+i).value=fmtP(+x.preco);S.autoP[i]=x.ref;}}
+  box.innerHTML=`<div class="fcard"><b>${esc(armNome(x))}</b><span class="pr">${precoCat(x)>0?brl(precoCat(x)):''}</span><small>código ${esc(x.ref)}${x.fornecedor?' · '+esc(x.fornecedor):''}</small></div>`;
+  $('arm'+i).value=armNome(x)+' · '+x.ref; if(S.autoP[i]!==x.ref){const p=precoCat(x);if(p>0)$('armP'+i).value=fmtP(p);else if(dotDoCod(x.ref))$('armP'+i).value='';S.autoP[i]=x.ref;}}
 const escA=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 /* ================= ORÇAMENTO =================
    A funcionária entra com o PIN, busca lentes e armações (pode bipar a etiqueta), monta a lista e envia ao cliente.
@@ -2508,11 +2665,11 @@ function orcBusca(q){q=String(q||'').trim();if(!q)return [];
   if(toks.length||fab){ls=ls.filter(o=>toks.every(t=>o.hay.includes(t)));
     L=ls.slice().sort((a,b)=>a.preco-b.preco).slice(0,60).map(o=>({t:'lente',k:o.fab,d:`${FAB[o.fab].nome} · ${o.produto}`,det:`${o.material} · ${o.linha} · ${o.tratamento}${o.cod?' · cód. '+o.cod:''}`,p:o.preco,info:`${o.material} · ${o.linha} · ${o.tratamento}`,em:o.fab==='LI'&&o.produto.includes('pronta')?'por par':''}));}
   if(!fab){const ns=norm(q).split(/\s+/).filter(Boolean);
-    L=Object.values(DOTS).filter(d=>ns.every(t=>norm('loja sem marca bolinha armacao '+d.nome).includes(t))).map(d=>({t:'armacao',k:'ARM',d:'Loja sem marca · '+d.nome,det:'Preço fixo da loja',p:d.preco})).concat(L);}
+    L=Object.values(DOTS).filter(d=>ns.every(t=>norm('loja sem marca bolinha armacao '+d.nome+' '+(d.cod||'')+' '+dotNum(d)+' '+(d.busca||'')).includes(t))).map(d=>({t:'armacao',k:'ARM',d:'Loja sem marca · '+d.nome+(dotNum(d)?' · '+dotNum(d):''),det:'Preço fixo da loja',p:d.preco})).concat(L);}
   return L;}
 async function orcBuscaCat(q){if(!window.NaveNuvem||fabDoTexto((q.split(/\s+/)[0])||'')||q.length<2)return [];
   const R=await ssRpc('ss_busca_produtos',{q,p_tipo:'todos'});
-  return (R||[]).map(x=>({t:x.tipo==='solar'?'solar':x.tipo==='armacao'?'armacao':'outro',k:x.tipo==='solar'?'SOL':x.tipo==='armacao'?'ARM':'ACE',d:armNome({descricao:x.descricao,grife:x.marca,ref:x.ref}),det:'código '+x.ref,p:+x.preco||0,cod:x.ref,info:'código '+x.ref}));}
+  return (R||[]).filter(x=>!dotServe(x.ref)).map(x=>({t:x.tipo==='solar'?'solar':x.tipo==='armacao'?'armacao':'outro',k:x.tipo==='solar'?'SOL':x.tipo==='armacao'?'ARM':'ACE',d:armNome({descricao:x.descricao,grife:x.marca,ref:x.ref}),det:'código '+x.ref,p:+x.preco||0,cod:x.ref,info:'código '+x.ref}));}
 function abrirOrc(){const o=S.orc;show('orc');
   $('orcCab').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1 style="margin:0">Orçamento</h1><span class="tag t-mute">${escA(o.num)}</span></div>
     <p class="sub">Feito por ${escA(o.por)} em ${dataCurta(o.em)} · válido até ${dataCurta(o.validade)}. ${o.deVenda?'Veio da venda '+escA(o.deVenda)+' (cliente não fechou).':'Não vira venda nem OS.'}</p>`;
@@ -2595,7 +2752,7 @@ $('orcSair').onclick=()=>{S.orc=null;abrirPasta('produtos');};
 S.pt='todos';
 function itensProd(){
   const fr=window.NaveNuvem?[]:FRAMES.map(f=>({tipo:f.tipo==='solar'?'solar':'armacao',titulo:`${f.marca} · ${f.modelo}`,det:`${f.cor} · código ${f.cod} · exemplo`,preco:f.preco,hay:norm([f.cod,f.marca,f.modelo,f.cor,f.tipo==='solar'?'solar oculos de sol':'armacao'].join(' '))}));
-  const dots=Object.values(DOTS).map(d=>({tipo:'armacao',titulo:'Loja sem marca · '+d.nome,det:'Preço fixo da loja',preco:d.preco,hay:norm('loja sem marca bolinha armacao '+d.nome)}));
+  const dots=Object.values(DOTS).map(d=>({tipo:'armacao',titulo:'Loja sem marca · '+d.nome+(dotNum(d)?' · '+dotNum(d):''),det:'Preço fixo da loja',preco:d.preco,hay:norm('loja sem marca bolinha armacao '+d.nome+' '+(d.cod||'')+' '+dotNum(d)+' '+(d.busca||''))}));
   return [...dots,...fr];
 }
 function buscaProd(){
@@ -2622,7 +2779,7 @@ function prodSS(ja){
   if(S.pt==='lente'||!window.NaveNuvem||q.length<2){box.innerHTML='';return;}
   box.innerHTML='<p class="note">Procurando no catálogo da loja…</p>';
   SS.prodT=setTimeout(async()=>{
-    const L=await ssRpc('ss_busca_produtos',{q,p_tipo:S.pt==='todos'?'todos':S.pt});if(val('pq').trim()!==q)return;
+    const L0=await ssRpc('ss_busca_produtos',{q,p_tipo:S.pt==='todos'?'todos':S.pt}),L=L0&&L0.filter(x=>!dotServe(x.ref));if(val('pq').trim()!==q)return;
     if(L==null){box.innerHTML='<p class="note warn">Sem internet para buscar no catálogo da loja.</p>';return;}
     const tag={armacao:['f','ARM'],solar:['s','SOL'],outro:['','ACE']};
     box.innerHTML=L.length?`<div class="count">${L.length>=60?'Mais de 60':L.length} no catálogo da loja${L.length>=60?' · digite mais uma palavra para filtrar':''}</div>`+L.map(x=>{const t=tag[x.tipo]||tag.outro;
@@ -2888,6 +3045,7 @@ function subOS(n){
 }
 
 /* ---------- etapas ---------- */
+addEventListener('scroll',e=>{const t=e.target===document?document.scrollingElement:e.target;if(t===document.scrollingElement||t.contains($('s-venda')))document.body.classList.toggle('rolou',Math.max(t.scrollTop,scrollY)>24);},{passive:true,capture:true});
 const pv=id=>num(val(id));
 const precoFinal=(p,d)=>{const a=pv(p),b=pv(d);return b>0&&b<=a?b:a};
 function pct(p,d,out){const a=pv(p),b=pv(d);const el=$(out);if(!el)return;el.className='note';
@@ -2958,10 +3116,15 @@ function estados(){
   st.lente2=S.lens[1].sel?(par2Ok()?'done':'part'):'todo';
   st.sol=val('solDesc')&&pv('solPreco')>0?'done':'todo';
   st.armacoes=pv('armP3')>0?'done':'todo';
-  st.acessorios=val('acDesc')&&pv('acPreco')>0?'done':'todo';
+  {const L=acLinhas();st.acessorios=L.length?(L.every(i=>i.p>0&&(i.ref||i.d))?'done':'part'):'todo';}
   st.pagamento=S.feito?'done':'todo';
   return st;
 }
+/* 22/12/2026: botão claro para sair de "escolher" e ir ao próximo passo (óculos de sol, armação avulsa e acessórios) */
+function segueUI(st){['sol','armacoes','acessorios'].forEach(k=>{const sec=$('sec-'+k);if(!sec)return;let b=sec.querySelector('.segue');
+  if(!b){b=document.createElement('button');b.type='button';b.className='btn segue';b.onclick=()=>ir(b.dataset.para,false);sec.appendChild(b);}
+  b.hidden=st[k]!=='done'||S.feito;if(b.hidden)return;const P=passos(),i=P.findIndex(p=>p[0]===k),n=P.slice(i+1).find(p=>st[p[0]]!=='done')||P[P.length-1];b.dataset.para=n[0];
+  b.textContent=n[0]==='pagamento'?'Pronto, ir para o pagamento · '+brl((S.res||{}).tot||0):'Pronto, ir para '+n[1];});}
 const proximo=st=>passos().find(p=>st[p[0]]!=='done')?.[0];
 function status(){
   const st=estados(), nx=proximo(st), P=passos();
@@ -2978,11 +3141,12 @@ function status(){
   [0,1].forEach(n=>{const c=subOS(n);$('subos'+(n+1)).textContent=c||('Lente a definir · Par '+(n+1));$('subos'+(n+1)).classList.toggle('def',!!c);
     const tg=$('conjPromo'+(n+1));tg.hidden=!promoAtiva();tg.textContent=familia()?'Em dobro família':'Promoção em dobro';});
   promoUI();
-  sumUI();
+  sumUI();segueUI(st);
 }
 function cartHTML(edit){const L=Object.entries(S.qtd3||{}).filter(([k,q])=>q>0&&DOTS[k]);if(!L.length)return '';
   return `<div class="cartl">${L.map(([k,q])=>`<div class="cr"><span class="dot ${DOTS[k].cls}"></span><span class="cn">${DOTS[k].nome}</span>${edit?`<span class="cst"><button type="button" class="sb" data-cq="${k}" data-cd="-1" aria-label="Tirar uma">−</button><b>${q}</b><button type="button" class="sb" data-cq="${k}" data-cd="1" aria-label="Pôr mais uma">+</button></span>`:`<span class="cst"><b>${q}×</b></span>`}<em>${brl(q*precoDot(k))}</em></div>`).join('')}</div>`;}
-function linhasHTML(L,edit){return L.map(([k,v,t,del])=>del==='armacoes'&&carrinhoTxt()?linhasHTML([[String(k).replace(/ · [^<]*/,''),v,t,'armacoes__']],edit).replace('armacoes__','armacoes')+cartHTML(edit):t==='och'?`<div class="och${edit?' del':''}"><span>${k}</span><b>${brl(v)}</b>${edit?`<span class="ocb"><button type="button" class="chip" data-edoc="${del.slice(3)}">Editar</button><button type="button" class="xdel" data-del="${del}" aria-label="Excluir este óculos">✕</button></span>`:''}</div>`:t==='oc'?`<div class="ocl${edit?' del':''}"><span>${k}</span><b>${brl(v)}</b>${edit?`<span class="ocb"><button type="button" class="chip" data-edoc="${del.slice(3)}">Editar</button><button type="button" class="xdel" data-del="${del}" aria-label="Excluir este óculos">✕</button></span>`:''}</div>`:t==='h'?`<div class="sh"><span>${k}</span></div>`:t==='s'?`<div class="ss"><span>${k}</span><b>${brl(v)}</b></div>`
+function acHTML(){const L=acLinhas();return L.length?`<div class="cartl">${L.map(i=>`<div class="cr"><span></span><span class="cn">${i.ref?esc(i.ref)+' · ':''}${esc(i.d||'Outro item')}</span><span class="cst"><b>${i.q}×</b></span><em>${brl(r2(i.q*i.p))}</em></div>`).join('')}</div>`:'';}
+function linhasHTML(L,edit){return L.map(([k,v,t,del])=>edit!==undefined&&del==='acessorios'&&acLinhas().length?linhasHTML([[k,v,t,'acessorios__']],edit).replace('acessorios__','acessorios')+acHTML():edit!==undefined&&del==='armacoes'&&carrinhoTxt()?linhasHTML([[String(k).replace(/ · [^<]*/,''),v,t,'armacoes__']],edit).replace('armacoes__','armacoes')+cartHTML(edit):t==='och'?`<div class="och${edit?' del':''}"><span>${k}</span><b>${brl(v)}</b>${edit?`<span class="ocb"><button type="button" class="chip" data-edoc="${del.slice(3)}">Editar</button><button type="button" class="xdel" data-del="${del}" aria-label="Excluir este óculos">✕</button></span>`:''}</div>`:t==='oc'?`<div class="ocl${edit?' del':''}"><span>${k}</span><b>${brl(v)}</b>${edit?`<span class="ocb"><button type="button" class="chip" data-edoc="${del.slice(3)}">Editar</button><button type="button" class="xdel" data-del="${del}" aria-label="Excluir este óculos">✕</button></span>`:''}</div>`:t==='h'?`<div class="sh"><span>${k}</span></div>`:t==='s'?`<div class="ss"><span>${k}</span><b>${brl(v)}</b></div>`
   :`<div class="${t==='falta'?'falta':''}${t==='dsc'||t==='pro'?'dsc':''}${edit&&del?' del':''}"><span>${k}</span><b>${t==='falta'?'—':v<0?'− '+brl(-v):brl(v)}</b>${edit&&del?`<button type="button" class="xdel" data-del="${del}" aria-label="Excluir ${String(k).replace(/<[^>]*>/g,'').replace(/"/g,'')}">✕</button>`:''}</div>`).join('');}
 function excluiItem(k){
   if(k==='lens0'){S.lens[0].sel=null;S.lens[1].sel=null;}
@@ -3052,6 +3216,7 @@ function sumUI(){
   const sal=$('saldo');
   if(saldo>0){sal.className='saldo falta'+(S.pags.length?' pulsa':'');sal.innerHTML=`<span>${S.pags.length?'Receber na entrega dos óculos':'Falta receber'}</span><b>${brl(saldo)}</b>`;}
   else if(saldo<0){sal.className='saldo falta pulsa';sal.innerHTML=`<span>Pagamento passou do total: remova um pagamento</span><b>${brl(-saldo)}</b>`;}
+  else if(!(tot>0)&&!S.pags.length){sal.className='saldo';sal.innerHTML='<span>Nada na venda ainda</span><b>—</b>';}
   else {sal.className='saldo ok';sal.innerHTML='<span>Venda quitada</span><b>✓</b>';}
   const g=grau(),pa=promoAtiva();
   const falta=!val('nome')?'Falta o nome do cliente'
@@ -3067,7 +3232,8 @@ function sumUI(){
 function render(){
   const g=grau();fotosUI(1);fotosUI(2);ocBanUI();typeof maisCatUI==='function'&&maisCatUI();if($('maisNome'))$('maisNome').textContent=(val('nome').trim().split(/\s+/)[0])||'o cliente';if($('maisBox'))$('maisBox').hidden=!!S.feito;
   $('conj1').hidden=!g; $('conj2').hidden=!(g&&promoAtiva());
-  ['sol','armacoes','acessorios'].forEach(c=>$('sec-'+c).hidden=!S.cats.has(c));
+  ['sol','armacoes','acessorios'].forEach(c=>{const e=$('sec-'+c),h=!S.cats.has(c);if(c==='acessorios'&&!h){acCarrega();acResUI();if(!e.contains(document.activeElement))acUI();}e.hidden=h;});
+  $('semNomeBox').hidden=!!val('nome')||g||S.canal==='atacado'||!S.cats.size;
   $('docLbl').textContent=S.canal==='atacado'?'CPF / CNPJ (obrigatório no atacado)':'CPF (11 números)';
   $('cpf').placeholder=S.canal==='atacado'?'CPF ou CNPJ':'000.000.000-00';
   if(val('cpf')&&!cpfOk(val('cpf')))$('w-doc').className='f need';
@@ -3083,7 +3249,17 @@ $('tel').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').s
 $('cpf').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,S.canal==='atacado'?14:11);e.target.value=d.length<=11?d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'):d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/,'$1.$2.$3/$4-$5');ssQuente();ssCpf();});
 function cpfOk(v){const d=(v||'').replace(/\D/g,'');if(!d)return true;if(d.length===14)return S.canal==='atacado';if(d.length!==11||/^(\d)\1+$/.test(d))return false;
   const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);const r=s*10%11;return r===10?0:r;};return dv(9)===+d[9]&&dv(10)===+d[10];}
-document.querySelectorAll('[data-canal]').forEach(b=>b.onclick=()=>{S.canal=b.dataset.canal;if(S.canal==='varejo'&&$('cpf').value.replace(/\D/g,'').length>11){$('cpf').value='';}document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x===b));S.atacCli=null;S.atacForm=null;if($('ssCli'))$('ssCli').innerHTML='';atacPg();dotPrecosUI();render();ssCpf();});
+document.querySelectorAll('[data-canal]').forEach(b=>b.onclick=()=>{S.canal=b.dataset.canal;if(S.canal==='varejo'&&$('cpf').value.replace(/\D/g,'').length>11){$('cpf').value='';}document.querySelectorAll('[data-canal]').forEach(x=>x.classList.toggle('on',x===b));S.atacCli=null;S.atacForm=null;if($('ssCli'))$('ssCli').innerHTML='';
+  /* 22/12/2026: no atacado as bolinhas já abrem na frente, com o preço; voltou para o varejo sem escolher nada, a seção some */
+  const vazio3=!val('arm3')&&!val('armP3')&&!val('armCod3');
+  if(S.canal==='atacado'){if(!S.cats.size){S.cats.add('armacoes');S.autoArm=true;}if(vazio3)S.armModo[3]='loja';}
+  else if(vazio3){S.armModo[3]='cat';if(S.autoArm&&S.cats.size===1)S.cats.delete('armacoes');}
+  if(S.canal!=='atacado')S.autoArm=false;armModoUI(3);document.querySelectorAll('[data-cat="armacoes"]').forEach(x=>x.classList.toggle('on',S.cats.has('armacoes')));
+  atacPg();dotPrecosUI();render();ssCpf();});
+/* PIN pelo teclado do computador (22/12/2026): os números e o Apagar valem em qualquer teclado de PIN aberto */
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const k=/^[0-9]$/.test(e.key)?e.key:e.key==='Backspace'?'⌫':null;if(!k)return;
+  const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.offsetParent!==null)return;
+  const kp=['shKp','enKp','kp'].map(i=>$(i)).find(x=>x&&x.offsetParent!==null);if(!kp)return;const b=kp.querySelector(`button[data-k="${k}"]`);if(b){e.preventDefault();b.click();}});
 $('nome').addEventListener('input',()=>{const t0=val('nome').trim();
   if(S.canal==='atacado'&&S.atacCli&&!S.atacForm){const a=S.atacCli,nm=(a.fantasia||a.nome||'').trim();
     if(t0!==nm){if(val('tel')===(a.tel||''))$('tel').value='';if(val('cpf').replace(/\D/g,'')===String(a.doc||'').replace(/\D/g,''))$('cpf').value='';
@@ -3113,7 +3289,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-arm]');if(
   if(i==='3'&&b.dataset.dot==='outra'){S.qtd3={};carrinhoUI();}
   if(b.dataset.dot&&S.dot[i]===b.dataset.dot){S.dot[i]=null;$('arm'+i).value='';$('armP'+i).value='';armModoUI(i);status();return;} /* tocar de novo na mesma: desmarca */
   if(b.dataset.dot){S.dot[i]=b.dataset.dot;const d=DOTS[b.dataset.dot];
-    if(d){$('armP'+i).value=fmtP(precoDot(b.dataset.dot));$('arm'+i).value='Loja sem marca · '+d.nome.toLowerCase();}else{$('armP'+i).value='';$('arm'+i).value='Loja sem marca · outra bolinha';$('armP'+i).focus();}
+    if(d){$('armP'+i).value=fmtP(precoDot(b.dataset.dot));$('arm'+i).value='Loja sem marca · '+d.nome.toLowerCase()+(dotNum(d)?' · '+dotNum(d):'');}else{$('armP'+i).value='';$('arm'+i).value='Loja sem marca · outra bolinha';$('armP'+i).focus();}
     armModoUI(i);status();}});
 [1,2,3].forEach(i=>{$('armCod'+i).addEventListener('input',()=>{armCodigo(i);});armCodigo(i);armModoUI(i);});
 $('copiaRx').onclick=()=>{['OD','OE'].forEach(o=>['esf','cil','eixo','add'].forEach(c=>{$(`rx2-${o}-${c}`).value=val(`rx1-${o}-${c}`);
@@ -3132,8 +3308,10 @@ $('fim').onclick=()=>{const {saldo}=totais();
   const pg=S.pags.map(p=>`${p.meio}${p.meio==='Crédito'?' '+p.parc+'x':''} ${brl(p.valor)}`).join(' + ')||'sem entrada';
   $('feito').hidden=false;$('feito').innerHTML=`<b>Venda concluída (teste).</b> ${val('nome')}<br>Venda de ${S.dona[1]}${ajuda?` · <b>Finalizada por ${S.pessoa[1]}</b>`:''}${S.hist.length?'<br><small>'+S.hist.join(' · ')+'</small>':''}<div class="codes"><div><span>OS principal</span><b>${S.os}</b></div>${r0.sub.map(c=>`<div><span>Sub-OS lente</span><b>${c}</b></div>`).join('')}${(r0.avulsos||[]).filter(a=>a.cod!==S.os).map(a=>`<div><span>${a.tipo}</span><b>${a.cod}</b></div>`).join('')}</div>${(()=>{const pv=viaPrevisao(r0);return pv?`<div class="pvbox">📅 Previsão de entrega: <b>${fmtPv(pv)}</b><small>conta só dias úteis (sem sábado, domingo e feriado) + ${cfgPrazo().montagem||0} de montagem</small></div>`:'';})()}Pagamento: ${pg}${saldo>0?`<br><b style="color:#FFD27A">Saldo para a entrega: ${brl(saldo)}</b>`:''}<br><small>A OS já está na pasta OS (só neste aparelho, é protótipo).</small>
     ${faltasOS(r0).length?`<div class="faltabox"><b>⚠ Faltam dados para o laboratório</b>${faltasOS(r0).map(x=>`<div><span>${x.sub}</span><em>${x.itens.join(' · ')}</em></div>`).join('')}<button type="button" class="chip on" id="feitoCompletar">Completar agora</button></div>`:''}
-    ${r0.semPag?`<div class="faltabox"><b>⏳ Cliente ainda não pagou · ${esc(r0.semPagMotivo||'')}</b><div><span>A ficha do laboratório e a via do cliente liberam quando o cliente pagar.</span></div><div><span>Quando ele voltar: abra a OS e registre o pagamento.</span></div></div><div class="chips" style="margin-top:12px"><button class="chip on" type="button" id="feitoOS">Abrir a OS</button></div>`:''}<div class="chips" style="margin-top:12px${r0.semPag?';display:none':''}">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button>${r0.semPag?'':'<button class="chip" type="button" id="feitoOS">Abrir a OS</button>'}</div>`;status();
-  const os=S.os;hstUI();$('feitoCompletar')&&($('feitoCompletar').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),80);});$('feitoFicha')&&($('feitoFicha').onclick=()=>imprimirFicha(os));$('feitoOS').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);};$('feitoVia').onclick=()=>imprimirVia(os);};
+    ${r0.semPag?`<div class="faltabox"><b>⏳ Cliente ainda não pagou · ${esc(r0.semPagMotivo||'')}</b><div><span>A ficha do laboratório e a via do cliente liberam quando o cliente pagar.</span></div><div><span>Quando ele voltar: abra a OS e registre o pagamento.</span></div></div><div class="chips" style="margin-top:12px"><button class="chip on" type="button" id="feitoOS">Abrir a OS</button></div>`:''}<div class="chips" style="margin-top:12px${r0.semPag?';display:none':''}">${grau()?`<button class="chip${faltasOS(r0).length?'':' on'}" type="button" id="feitoFicha">🖨 Imprimir ficha${faltasOS(r0).length?' (incompleta)':' do laboratório'}</button>`:''}${levouNaHora(r0)?'<button class="chip on" type="button" id="feitoCupom">🧾 Emitir cupom fiscal</button><button class="chip" type="button" id="feitoVia">Imprimir comprovante de compra</button>':'<button class="chip on" type="button" id="feitoVia">🧾 Imprimir via do cliente</button>'}${r0.semPag?'':'<button class="chip" type="button" id="feitoOS">Abrir a OS</button>'}</div>`;status();
+  const os=S.os;hstUI();$('feitoCompletar')&&($('feitoCompletar').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);setTimeout(()=>$('edFaltas')?.scrollIntoView({behavior:'smooth',block:'start'}),80);});$('feitoFicha')&&($('feitoFicha').onclick=()=>imprimirFicha(os));$('feitoOS').onclick=()=>{S.aba='os';abrirOS(os,S.pessoa);};$('feitoVia').onclick=()=>imprimirVia(os);$('feitoCupom')&&($('feitoCupom').onclick=()=>abrirCupom(r0,S.pessoa));};
+/* sem lente, sem saldo e pago: a mercadoria sai agora, então o cupom é o passo principal */
+function levouNaHora(r){return !!r&&!!window.NaveCupom&&!r.semPag&&r.etapa===4&&!fichasDe(r).length&&saldoDe(r)<=0.004;}
 
 function ir(k,auto){
   if(k==='fila'){show('fila');return}
@@ -3692,7 +3870,7 @@ function fotosResolve(obj){const refs=[];const anda=(o)=>{if(Array.isArray(o))o.
     else if(o&&typeof o==='object')for(const k in o){const v=o[k];if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,k]);else if(v&&typeof v==='object')anda(v);}};
   anda(obj);if(!refs.length)return Promise.resolve(false);
   return Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);const u=FOTOS.get(id);if(u){o[k]=u;return;}return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);o[k]=u;}});})).then(()=>true);}
-function grava(){try{let atual=null;try{if(temVenda())atual=Object.assign(snap(),{pessoaId:S.pessoa&&S.pessoa[0]});}catch(_){}
+function grava(){try{let atual=null;try{vaMuda();if(temVenda())atual=Object.assign(snap(),{pessoaId:S.pessoa&&S.pessoa[0]});}catch(_){}
     const txt=JSON.stringify({regs:arqSepara(),seq:S.seq,fila:S.fila,log:S.log,st:S.st,salvas:S.salvas,atual},fotoRep);
     localStorage.setItem(BASE,txt);if(S.gravaErro){S.gravaErro=false;avisoGrava();}nuvemEnvia();return true;}
   catch(e){S.gravaErro=true;avisoGrava();nuvemEnvia();return false;}}
@@ -3700,7 +3878,7 @@ function grava(){try{let atual=null;try{if(temVenda())atual=Object.assign(snap()
 const NV={os:{},loja:null};
 function nvQuem(){return S.pessoa?S.pessoa[1]:(S.ger?S.ger[1]||null:null);}
 function nvLoja(){return {fila:S.fila,st:S.st,log:S.log.slice(0,300)};}
-function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;
+function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;vaAgenda();
   try{for(const r of S.regs){if(r.ex)continue;const j=JSON.stringify(r);if(NV.os[r.os]!==j){NV.os[r.os]=j;
       if(j.includes('"idb:')){const c=JSON.parse(j),q=nvQuem();fotosResolve(c).then(()=>{const cj=JSON.stringify(c);if(!cj.includes('"idb:'))NaveNuvem.salvarOS(r.os,c,q);else{NV.os[r.os]=null;console.error('nuvem: foto não encontrada no aparelho',r.os);}});}
       else NaveNuvem.salvarOS(r.os,JSON.parse(j),nvQuem());}}
@@ -3708,7 +3886,7 @@ function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;
 function nuvemRecebe(tipo,k,d){if(!d)return;S.nvAplicando=true;try{
   if(tipo==='os'){if(NV.os[k]===JSON.stringify(d))return;migra(d);const i=S.regs.findIndex(r=>r.os===k);
     if(i>=0)S.regs[i]=d;else{S.regs.push(d);S.regs.sort((a,b)=>(b.data||0)-(a.data||0));}
-    NV.os[k]=JSON.stringify(d);delete S.salvas[k];
+    NV.os[k]=JSON.stringify(d);delete S.salvas[k];VA.rem[k]={fim:true};if(temVenda()&&S.os===k)vaSaiDaTela(k,d.cancelada?'Venda cancelada':'Venda concluída','A '+k+' já foi '+(d.cancelada?'cancelada':'concluída')+' em outro aparelho.');
     const e=EQUIPE.find(x=>k.startsWith('OS'+x[3]));if(e){const n=parseInt(k.slice(2+e[3].length,6+e[3].length),10);if(n>(S.seq[e[0]]||0))S.seq[e[0]]=n;}
     atualizaPend();if(S.tela==='os')renderOS();
     else if(S.tela==='osd'&&S.osAberta===k&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('input,textarea,select,#edFaltas')))abrirOS(k);}
@@ -3716,6 +3894,8 @@ function nuvemRecebe(tipo,k,d){if(!d)return;S.nvAplicando=true;try{
     if(d.fila&&d.fila.length===EQUIPE.length)S.fila=d.fila;S.st=d.st||{};
     const vis=new Set(),log=[];for(const x of [...(d.log||[]),...S.log]){const c=x[0]+'|'+x[1]+'|'+x[2];if(!vis.has(c)){vis.add(c);log.push(x);}}
     S.log=log.sort((a,b)=>b[0]-a[0]).slice(0,400);NV.loja=JSON.stringify(nvLoja());if(S.tela==='fila')renderFila();}
+  else if(tipo==='estado'&&String(k).startsWith('venda:'))vaRecebe(String(k).slice(6),d);
+  else if(tipo==='estado'&&String(k).startsWith('foto:')){const id=String(k).slice(5);if(d.u){VA.fot[id]=1;FOTOS.set(id,d.u);FOTO_ID.set(d.u,id);idbPut(id,d.u).catch(()=>{});Object.values(S.salvas).forEach(x=>{if(JSON.stringify(x).includes(id))fotosResolve(x).catch(()=>{});});}}
   else if(tipo==='estado'&&String(k).startsWith('orc:')){const id=String(k).slice(4);if(!(S.orc&&S.orc.id===id)){S.orcs[id]=d;orcGrava(false);if(S.tela==='prod')renderOrcs();}}
   else if(tipo==='estado'&&k==='prazos'){S.prazo=d;try{localStorage.setItem('nave-prazos-v1',JSON.stringify(d));}catch(_){}}
   grava();}catch(e){console.error('nuvem',e);}finally{S.nvAplicando=false;}}
@@ -3801,11 +3981,13 @@ function fiscItem(tipo,desc,vBruto,extra){const v=r2(vBruto);return Object.assig
 function fiscDesconto(alvo,d){d=r2(d);if(!(d>0)||!alvo)return;const A=(Array.isArray(alvo)?alvo:[alvo]).filter(x=>x.vLiq>0);if(!A.length)return;
   const base=A.reduce((t,x)=>t+x.vLiq,0);let resto=d;
   A.forEach((x,i)=>{let p=i===A.length-1?resto:r2(d*x.vLiq/base);p=Math.min(p,x.vLiq);x.vDesc=r2(x.vDesc+p);x.vLiq=r2(x.vBruto-x.vDesc);resto=r2(resto-p);});}
+const nomeDot=k=>DOTS[k].nota?DOTS[k].nota:/^Bolinha /.test(DOTS[k].nome)?'Armação para óculos '+(dotNum(DOTS[k])?dotNum(DOTS[k])+' ':'')+'('+DOTS[k].nome.slice(8)+')':'Armação '+DOTS[k].nome;
+function fiscDot(k,v,x){return fiscItem('armacao',nomeDot(k),v,Object.assign({cad:'loja',ref:DOTS[k].cod||'BOLINHA-'+String(k).toUpperCase()},x||{}));}
 function fiscArm(i,v){const txt=(val('arm'+i)||'').trim(),ref=S.autoP&&S.autoP[i];
   if(i==3&&S.armModo[3]==='loja'){const Q=Object.entries(S.qtd3||{}).filter(([k,q])=>q>0&&DOTS[k]);
-    if(Q.length){const L=Q.map(([k,q])=>{const pu=r2(precoDot(k));return fiscItem('armacao','Armação loja sem marca · '+DOTS[k].nome.toLowerCase(),pu*q,{qtd:q,vUnit:pu,cad:'loja',ref:'BOLINHA-'+k.toUpperCase()});});
+    if(Q.length){const L=Q.map(([k,q])=>{const pu=r2(precoDot(k));return fiscDot(k,pu*q,{qtd:q,vUnit:pu});});
       const soma=r2(L.reduce((t,x)=>t+x.vBruto,0)),dif=r2(v-soma);if(dif){const u=L[L.length-1];u.vBruto=r2(u.vBruto+dif);u.vLiq=r2(u.vLiq+dif);u.vUnit=r2(u.vBruto/u.qtd);}return L;}}
-  if(S.dot&&S.dot[i]&&DOTS[S.dot[i]])return fiscItem('armacao','Armação loja sem marca · '+DOTS[S.dot[i]].nome.toLowerCase(),v,{cad:'loja',ref:'BOLINHA-'+String(S.dot[i]).toUpperCase()});
+  if(S.dot&&S.dot[i]&&DOTS[S.dot[i]])return fiscDot(S.dot[i],v);
   if(ref&&txt.includes(String(ref))){const x=SS.arm&&SS.arm.get(String(ref).toUpperCase());return fiscItem('armacao',txt,v,{cad:'ss',ref:String(ref),grupo:x&&x.grupo||null});}
   return fiscItem('armacao',txt?'Armação · '+txt:'Armação',v,{cad:'digitado'});}
 function fiscLente(sel,v){if(!sel)return fiscItem('lente','Lente',v,{un:'PAR'});
@@ -3819,6 +4001,8 @@ function fiscInfo(del,label,v){
   if(del==='lens0'||del==='lens1')return fiscLente(S.lens[+del.slice(4)].sel,v);
   if(del==='sol'){const t=(val('solDesc')||'').trim(),ok=S.solRef&&S.solRefTxt===t;return fiscItem('solar','Óculos de sol'+(t?' · '+t:''),v,{cad:ok?'ss':'digitado',ref:ok?S.solRef:null,ncmSug:'90041000'});}
   if(del==='armacoes')return fiscArm(3,v);
+  if(del==='acessorios'&&acLinhas().length){const L=acLinhas().map(i=>fiscItem('acessorio',i.d||'Acessório',r2(i.q*i.p),{qtd:i.q,vUnit:r2(i.p),un:i.un||'UN',cad:i.ref?'ss':'digitado',ref:i.ref||null,grupo:i.g||null}));
+    const soma=r2(L.reduce((t,x)=>t+x.vBruto,0)),dif=r2(v-soma);if(dif){const u=L[L.length-1];u.vBruto=r2(u.vBruto+dif);u.vLiq=r2(u.vLiq+dif);u.vUnit=r2(u.vBruto/u.qtd);}return L;}
   if(del==='acessorios'){const t=(val('acDesc')||'').trim();return fiscItem('acessorio','Acessórios'+(t?' · '+t:''),v,{cad:'digitado'});}
   return fiscItem('outro',label,v,{cad:'digitado'});}
 /* anda pelas linhas da tela: linha com valor vira item; desconto e "2º par grátis" abatem do item de cima */
@@ -3862,6 +4046,9 @@ function registraVenda(semPag,entReg){setTimeout(grava,0);
     fotos:[...(S.oculos||[]).flatMap(o=>o.fotos||[]),...(S.fotos?.[1]||[]),...(promoAtiva()?S.fotos?.[2]||[]:[])],
     fichas:fichasTodas,recFotos:[...(S.recFotos||[])]});
   try{S.regs[0].fiscal=fiscalVenda(lista,R);}catch(e){console.error('fiscal',e);S.regs[0].fiscal={v:1,itens:[],erro:String(e&&e.message||e),pend:['Itens da nota não montados: conferir esta venda']};}
+  vaFim(S.os);
+  if(S.cats.has('armacoes')&&carrinhoTxt())S.regs[0].arms=Object.entries(S.qtd3).filter(([k,q])=>q>0&&DOTS[k]).map(([k,q])=>({ref:dotNum(DOTS[k])||null,d:DOTS[k].nota||'Armação '+DOTS[k].nome.replace(/^Bolinha /,''),q,p:r2(precoDot(k))}));
+  if(S.cats.has('acessorios')&&acLinhas().length)S.regs[0].acs=acLinhas().map(i=>({ref:i.ref,d:i.d,q:i.q,p:i.p,pt:i.pt,un:i.un}));
   if(entReg){const r0=S.regs[0];r0.entBaixa=entReg;r0.eventos.push([Date.now(),`Entrada de ${entReg.pct}% (abaixo de 30%) · fechada por ${S.pessoa[1]} · comissão só conta quando o cliente pagar`]);}
   if(semPag){const r0=S.regs[0];r0.semPag=true;r0.semPagDesde=Date.now();r0.semPagMotivo=semPag;r0.eventos.push([Date.now(),'Cliente ainda não pagou ('+semPag+') · venda guardada por '+S.pessoa[1]]);}
   sinc(S.regs[0]);
@@ -3873,7 +4060,7 @@ function registraVenda(semPag,entReg){setTimeout(grava,0);
    Não conta como venda, a ficha do laboratório e a via do cliente só imprimem depois que o cliente pagar.
    Passou de 7 dias sem pagar: vira "venda perdida" (com o motivo). O app avisa: "Ficaram 2 vendas paradas sem pagamento". */
 const SEMPAG_DIAS=7;
-function semPagBloqueia(os,oque){const r=S.regs.find(x=>x.os===os);if(!r||!r.semPag)return false;
+function semPagBloqueia(os,oque){const r=S.regs.find(x=>x.os===os);if(!r||!r.semPag)return false;if(r.cancelada){folha('Venda cancelada','A '+r.os+' não foi concluída.',[{html:'<div><b>Fechar</b></div>',on:fechaSheet}]);return true;}
   folha(r.perdida?'Venda perdida':'Cliente ainda não pagou',(r.cli.nome||'O cliente')+' ainda não pagou'+(r.semPagMotivo?' ('+r.semPagMotivo+')':'')+'. '+oque.charAt(0).toUpperCase()+oque.slice(1)+' só libera depois do pagamento.',
     [{html:'<div class="av">💳</div><div><b>Registrar o pagamento agora</b><small>Abre a OS '+r.os+'</small></div>',on:()=>{fechaSheet();abrirPasta('os');abrirOS(r.os,S.sess||opAtual());setTimeout(()=>$('acVal')?.scrollIntoView({behavior:'smooth',block:'center'}),120);}},
      {html:'<div class="av">💬</div><div><b>Chamar o cliente no WhatsApp</b><small>Mensagem pronta</small></div>',on:()=>{fechaSheet();semPagZap(r);}},
@@ -3892,9 +4079,9 @@ setInterval(()=>{try{const h=new Date().getHours();if(h>=17&&S.sess&&$('sheet').
 function renderOS(){
   const q=norm(val('osq'));
   const busca=r=>!q||norm([r.os,r.sub.join(' '),r.cli.nome,r.cli.tel,(pessoa(r.dona)||['',''])[1]].join(' ')).includes(q);
-  const base=S.regs.filter(r=>!S.osDona||r.dona===S.osDona).filter(busca);
+  const todos=S.regs.filter(r=>!S.osDona||r.dona===S.osDona).filter(busca),base=todos.filter(r=>!r.cancelada),canc=todos.filter(r=>r.cancelada);
   /* filtro por funcionária: uma linha de avatares; toque para ver só as OS dela, toque de novo para ver todas */
-  const conta=id=>S.regs.filter(r=>(!id||r.dona===id)&&r.etapa<4&&busca(r)).length;
+  const conta=id=>S.regs.filter(r=>(!id||r.dona===id)&&!r.cancelada&&r.etapa<4&&busca(r)).length;
   $('donas').innerHTML=`<button class="dn todas${!S.osDona?' on':''}" type="button" data-dn=""><span class="dav">✦${conta(null)?`<b>${conta(null)}</b>`:''}</span><span class="dnm">Todas</span></button>`+
     EQUIPE.map(e=>{const n=conta(e[0]);return `<button class="dn${S.osDona===e[0]?' on':''}${n?'':' vz'}" type="button" data-dn="${e[0]}" aria-pressed="${S.osDona===e[0]}"><span class="dav">${e[1][0]}${n?`<b>${n}</b>`:''}</span><span class="dnm">${e[1]}</span></button>`}).join('')+
     /* 20/12/2026: OS vendidas pelo Synnuhê ou pela Rubia aparecem para todas (dourado, só quando existem) */
@@ -3905,11 +4092,13 @@ function renderOS(){
     {i:7,t:'Nota fiscal pendente',c:P.nf,cor:'var(--amber)',pulsa:P.nf>0}];
   if(S.osEtapa===8&&!P.ass)S.osEtapa=0;
   if(P.ass)abas.push({i:8,t:'🛠 Em assistência',c:P.ass,cor:'#FF8A3D',pulsa:true,cls:' assx'});
+  if(S.osEtapa===9&&!canc.length)S.osEtapa=0;
+  if(canc.length)abas.push({i:9,t:'Vendas canceladas',c:canc.length,cor:'#FF5A6E'});
   $('etabs').innerHTML=abas.map(a=>`<button class="etab${a.i===S.osEtapa?' on':''}${a.pulsa?' pulsa':''}${a.cls||''}" type="button" role="tab" aria-selected="${a.i===S.osEtapa}" data-et="${a.i}" style="--ec:${a.cor}"><span class="etn"><i></i><b>${a.c}</b></span><span class="ett">${a.t}</span></button>`).join('');
   $('etabs').querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{S.osEtapa=+b.dataset.et;renderOS();});
-  const L=base.filter(r=>S.osEtapa===8?temAss(r):S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
-  $('oslist').innerHTML=L.slice(0,80).map(r=>{const sd=saldoDe(r),ac=acaoDe(r);return `<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}">
-    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}${r.semPag?(r.perdida?' <span class="tag" style="padding:2px 8px;background:rgba(255,77,106,.18);color:#FF8FA3">venda perdida</span>':' <span class="tag" style="padding:2px 8px;background:rgba(255,196,0,.18);color:#FFD27A">⏳ cliente ainda não pagou</span>'):''}<small>${esc(r.cli.nome||'Sem nome')} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
+  const L=S.osEtapa===9?canc.sort((a,b)=>b.data-a.data):base.filter(r=>S.osEtapa===8?temAss(r):S.osEtapa===7?!r.nf:r.etapa===S.osEtapa).sort((a,b)=>S.osEtapa===6?b.data-a.data:a.data-b.data);
+  $('oslist').innerHTML=L.slice(0,80).map(r=>{const sd=r.cancelada?0:saldoDe(r),ac=r.cancelada?[]:acaoDe(r);return `<button class="osrow" type="button" data-os="${r.os}" style="--ec:${ETCOR[r.etapa]}">
+    <div><b>${r.os}</b>${r.dobro?' <span class="tag t-green" style="padding:2px 8px">em dobro</span>':''}${(r.fichas||[]).some(f=>assAberta(f))?' <span class="asstag">Assistência</span>':''}${r.ex?' <span class="tag t-mute" style="padding:2px 8px">exemplo</span>':''}${r.semPag?(r.perdida?' <span class="tag" style="padding:2px 8px;background:rgba(255,77,106,.18);color:#FF8FA3">'+(r.cancelada?'venda cancelada':'venda perdida')+'</span>':' <span class="tag" style="padding:2px 8px;background:rgba(255,196,0,.18);color:#FFD27A">⏳ cliente ainda não pagou</span>'):''}<small>${esc(r.cli.nome||'Sem nome')} · ${pessoa(r.dona)[1]} · ${fmtData(r.data)}${r.grau?'':' · venda avulsa'}</small>
     ${ac.length?`<span class="acs">${ac.map(a=>`<span class="ac"><i></i>${a}</span>`).join('')}</span>`:''}</div>
     <span class="r">${brl(r.total)}${sd>0?`<em>falta ${brl(sd)}</em>`:''}</span></button>`}).join('')||'<p class="note">Nada aqui. Tudo em dia.</p>';
   $('oslist').querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>abrirOS(b.dataset.os));
@@ -3925,12 +4114,12 @@ function acaoDe(r){const a=[];
   if(!r.nf)a.push('Emitir nota');
   return a;}
 function temAss(r){return (r.fichas||[]).some(f=>{const A=f.ass||[],a=A[A.length-1];return a&&!a.tEnt;});}
-function pendencias(R=S.regs){return {ass:R.filter(temAss).length,enviar:R.filter(r=>r.etapa===0).length,lab:R.filter(r=>r.etapa===1).length,arrumar:R.filter(r=>r.etapa===2).length,
+function pendencias(R=S.regs){R=R.filter(r=>!r.cancelada);return {ass:R.filter(temAss).length,enviar:R.filter(r=>r.etapa===0).length,lab:R.filter(r=>r.etapa===1).length,arrumar:R.filter(r=>r.etapa===2).length,
   retirada:R.filter(r=>r.etapa===3).length,avisar:R.filter(r=>r.etapa===3&&!r.avisado).length,nf:R.filter(r=>!r.nf).length};}
 /* ---------- Prazos, passo 3: OS em alerta (previsão vencida ou vencendo no próximo dia útil) ---------- */
 function proxUtil(d0){const d=new Date(d0);d.setHours(12,0,0,0);do{d.setDate(d.getDate()+1);}while(!diaConta(d,Object.assign({},cfgPrazo(),{conta:'uteis'})));return d;}
 function emAlerta(R=S.regs){const h=new Date();h.setHours(0,0,0,0);const lim=proxUtil(h);lim.setHours(23,59,59,999);const L=[];
-  R.forEach(r=>{if(!r.grau)return;(r.fichas||[]).forEach(f=>{if((f.st||0)>=3)return;const pv=prevFicha(r,f);if(!pv||pv>lim.getTime())return;
+  R.forEach(r=>{if(!r.grau||r.cancelada)return;(r.fichas||[]).forEach(f=>{if((f.st||0)>=3)return;const pv=prevFicha(r,f);if(!pv||pv>lim.getTime())return;
     const atr=Math.round((h.getTime()-new Date(pv).setHours(0,0,0,0))/864e5);L.push({r,f,pv,atr});});});
   return L.sort((a,b)=>a.pv-b.pv);}
 const fmtPv=t=>new Date(t).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');
@@ -4392,7 +4581,7 @@ function porPin(tit,cb){const g=opAtual();if(g){cb(g);return;}
   escolher(tit,'Toque no seu nome e digite o PIN. Fica registrado com o seu nome.',EQUIPE,p=>pedirPin(p,'Olá, '+p[1],'Digite seu PIN para salvar',cb));}
 document.addEventListener('pointerdown',e=>{if(S.opOS&&e.target.closest&&e.target.closest('#s-osd,#s-os,#sheet,#qrBox'))S.opOS.t=Date.now();},true);
 function abrirOS(os){
-  const r=S.regs.find(x=>x.os===os);if(!r)return;
+  const r=S.regs.find(x=>x.os===os);if(!r)return;if(r.cancelada)return telaCancelada(r);
   S._fotoTentou=S._fotoTentou||new Set();
   if(!S._fotoTentou.has(os)&&JSON.stringify(r).includes('"idb:')&&!S._fotoAbrindo){S._fotoAbrindo=os;S._fotoTentou.add(os);const j0=NV.os[os];fotosResolve(r).then(()=>{if(j0===NV.os[os])NV.os[os]=JSON.stringify(r);S._fotoAbrindo=null;if(S.osAberta===os&&S.tela==='osd')abrirOS(os);}).catch(()=>{S._fotoAbrindo=null;});}S.osAberta=os;S.acertoMeio=S.acertoMeio||'Pix';const op=opAtual();
   sinc(r);const sd=saldoDe(r),pago=pagoDe(r);
@@ -4417,7 +4606,7 @@ function abrirOS(os){
       <button class="btn alt" type="button" id="acOk"></button></div>`:''}
   </div>
   <div class="acoes">
-    <div class="acx${r.nf?' ok':' pulsa'}" style="--ec:var(--amber)"><div class="ico">NF</div><div><b>${r.nf?'Nota fiscal emitida':'Nota fiscal pendente'}</b><small>${r.nf?'Pronto.':'Na versão final emite a NF-e pela integração. No protótipo só marca como emitida.'}</small></div>${r.nf?'<span class="tag t-green">✓</span>':'<button class="chip on" type="button" id="nfOk">Emitir</button>'}</div>
+    <div class="acx${r.nf?' ok':' pulsa'}" style="--ec:var(--amber)"><div class="ico">NF</div><div><b>${r.nf?'Nota fiscal emitida':'Nota fiscal pendente'}</b><small>${r.nf?'Pronto.':r.etapa===4&&!(saldoDe(r)>0.004)?'O cupom sai pela Receita, com ou sem CPF.':'O cupom é emitido na entrega ao cliente.'}</small></div>${r.nf?'<span class="tag t-green">✓</span>':'<button class="chip on" type="button" id="nfOk">Emitir</button>'}</div>
     <div class="acx${r.avisado?' ok':''}" style="--ec:var(--green)"><div class="ico">WA</div><div><b>${r.avisado?'Cliente avisado no WhatsApp':'WhatsApp do cliente'}</b><small>${r.avisado?'“'+zapMsg(r)+'”':'A mensagem sai sozinha quando tocar em “Pedido arrumado”.'}</small></div>${r.avisado?'<span class="tag t-green">✓</span>':''}</div>
   </div>
   ${FL.length||(S.edTodas||{})[r.os]?editorFaltas(r):(r.grau&&(r.fichas||[]).length?`<button type="button" class="btn alt" id="edAbre">✏️ Editar dados das fichas (receita e medidas)</button>`:'')}
@@ -4425,12 +4614,12 @@ function abrirOS(os){
     <div class="fprevs" id="fprevs">${fichasDe(r).map(f=>`<div class="fprev"><div class="fpi">${fichaCorpo(f)}</div></div>`).join('')}</div>
     <button class="btn alt" type="button" id="fImp">🖨 Imprimir ficha · meia folha A4</button>
     <p class="note">${fichasDe(r).length>1?'As duas fichas (1º e 2º par) saem na mesma folha A4: corte na linha do meio.':'Sai na metade de cima da folha A4: corte na linha pontilhada.'}</p></div>`:''}
-  <div class="sec"><header><h2>Via do cliente</h2><span class="tag t-mute">via + cartão de cada óculos</span></header>
-    <button class="btn alt" type="button" id="fVia">🧾 Imprimir via do cliente</button>
-    <p class="note">Em cima, o pedido: o que comprou, como pagou e o que falta pagar. Embaixo, um cartão com QR para cada óculos.</p></div>
-  ${r.fiscal&&!r.semPag&&!r.ex?`<div class="sec"><header><h2>Cupom fiscal</h2><span class="tag ${r.cupom&&r.cupom.numero?'t-green':'t-mute'}">${r.cupom&&r.cupom.numero?'nº '+r.cupom.numero+(r.cupom.amb!=='producao'?' (teste)':''):'emitir na entrega'}</span></header>
-    <button class="btn alt" type="button" id="fCupom">🧾 ${r.cupom&&r.cupom.numero?'Ver, imprimir ou mandar o cupom':'Emitir cupom fiscal'}</button>
-    <p class="note">O cupom sai na entrega dos óculos, com o valor total da venda. O sinal não leva cupom.</p></div>`:''}
+  <div class="sec"><header><h2>${viaNome(r)}</h2><span class="tag t-mute">${soCompra(r)?'não é o cupom fiscal':'via + cartão de cada óculos'}</span></header>
+    <button class="btn alt" type="button" id="fVia">🧾 Imprimir ${soCompra(r)?'comprovante de compra':'via do cliente'}</button>
+    <p class="note">${soCompra(r)?'O que comprou, quantidade, preço e como pagou.':'Em cima, o pedido: o que comprou, como pagou e o que falta pagar. Embaixo, um cartão com QR para cada óculos.'}</p></div>
+  ${r.fiscal&&!r.semPag&&!r.ex?`<div class="sec"><header><h2>Cupom fiscal</h2><span class="tag ${cupomDe(r).numero&&!cupomDe(r).cancelado?'t-green':'t-mute'}">${cupomTxt(r)}</span></header>
+    <button class="btn alt" type="button" id="fCupom">🧾 ${cupomDe(r).numero&&!cupomDe(r).cancelado?'Ver, imprimir ou mandar o cupom':'Emitir cupom fiscal'}</button>
+    <p class="note">${soCompra(r)?'O cliente já levou: o cupom sai agora, com ou sem CPF.':'O cupom sai na entrega dos óculos, com o valor total da venda. O sinal não leva cupom.'}</p></div>`:''}
   <div class="sec"><header><h2>Cliente</h2></header>
     <div class="kv"><span>Nome</span><b>${esc(r.cli.nome||'—')}</b><span>Telefone</span><b>${r.cli.tel||'—'}</b><span>Venda de</span><b>${pessoa(r.dona)[1]}</b>${r.fin!==r.dona?`<span>Finalizada por</span><b>${pessoa(r.fin)[1]}</b>`:''}<span>Data</span><b>${new Date(r.data).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b></div>
   </div>
@@ -4459,10 +4648,10 @@ function abrirOS(os){
     if(r.semPag){r.semPag=false;r.perdida=false;r.semPagPagoEm=Date.now();r.data=Date.now();ev('Cliente pagou · venda concluída, ficha do laboratório liberada',p);}
     ev('Recebido '+brl(v)+' no '+(S.acertoMeio==='Crédito'?'crédito em '+pc+'x':S.acertoMeio)+(saldoDe(r)>0.004?' · falta '+brl(saldoDe(r)):' · saldo quitado'),p);
     S.acVal='';S.acParc=1;grava();abrirOS(os);});});
-  $('nfOk')&&($('nfOk').onclick=()=>porPin('Quem emitiu a nota?',p=>{r.nf=true;ev('Nota fiscal emitida',p);abrirOS(os);}));
+  $('nfOk')&&($('nfOk').onclick=()=>abrirCupom(r));
   $('fImp')&&($('fImp').onclick=()=>imprimirFicha(os));
   $('fVia')&&($('fVia').onclick=()=>imprimirVia(os));
-  $('fCupom')&&($('fCupom').onclick=()=>abrirCupom(r));
+  $('fCupom')&&($('fCupom').onclick=()=>abrirCupom(r));cupomConfere(r);
   $('spZap')&&($('spZap').onclick=()=>semPagZap(r));
   ligaEditor(r);
 }
@@ -4478,7 +4667,7 @@ function fichaDaVenda(i,sub){
   const dono=S.paraQuem&&S.paraQuem.tipo==='familiar'&&S.paraQuem.nome?S.paraQuem.nome:val('nome');
   return {sub,os:S.os,cliente:i===2&&familia()?val('familiar'):dono,data:Date.now(),fab:o.fab?FAB[o.fab].nome:'',produto:o.produto||'',familia:o.familia||'',
     material:o.material||'',linha:o.linha||'',trat:o.tratamento||'',cod:o.cod||'',
-    arm:val('arm'+i),armOrigem:modo==='cli'?'Própria do cliente':modo==='loja'?'Da loja · sem marca':'Da loja · catálogo',armCod:modo==='cat'?val('armCod'+i).toUpperCase():'',
+    arm:val('arm'+i),armOrigem:modo==='cli'?'Própria do cliente':modo==='loja'?'Da loja · sem marca':'Da loja · catálogo',armCod:modo==='cat'?val('armCod'+i).toUpperCase():modo==='loja'&&DOTS[S.dot[i]]?dotNum(DOTS[S.dot[i]]):'',
     rx,md,obs:val('obs'+i),par:promoAtiva()?(i===1?'1º par':familia()?'2º par · dobro família':'2º par · promoção em dobro'):''};
 }
 function fichaExemplo(sub,os,cliente,o,f){
@@ -4560,9 +4749,12 @@ function prevFicha(r,f){let d=f.entregaProm||null;if(!d){try{d=entregaSugerida(r
 /* cartões da via: um por óculos; venda sem lente = um cartão do pedido com o QR da OS */
 function viaCartoes(r){const F=fichasDe(r);if(F.length)return F;
   return [{sub:r.os,cliente:r.cli.nome,par:'Pedido sem lente',semLente:true,itens:viaItens(r).filter(o=>!o.cab).map(o=>o.t)}];}
-function viaPrevisao(r){const F=fichasDe(r);if(!F.length)return null;let m=0;F.forEach(f=>{const t=prevFicha(r,f);if(t>m)m=t;});return m||null;}
+/* cartão e aviso de retirada só para o que ainda está na loja ou no laboratório: o que o cliente já levou não tem o que retirar */
+const faltaRetirar=r=>fichasDe(r).filter(f=>!(f.st>=3));
+const nadaRetirar=r=>!faltaRetirar(r).length&&saldoDe(r)<=0.004;
+function viaPrevisao(r){const F=faltaRetirar(r);if(!F.length)return null;let m=0;F.forEach(f=>{const t=prevFicha(r,f);if(t>m)m=t;});return m||null;}
 function viaItens(r){const lim=x=>String(x||'').replace(/<em class="cod">([^<]*)<\/em>/g,' · $1').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
-  return (r.itens||[]).filter(([,v,t])=>t!=='s'&&t!=='falta'&&!(t===''&&!v&&v!==0)).map(([k,v,t])=>({t:lim(k),v,cab:t==='h'||t==='och',neg:v!=null&&v<0}));}
+  return (r.itens||[]).filter(([,v,t])=>t!=='s'&&t!=='falta'&&!(t===''&&!v&&v!==0)).flatMap(([k,v,t])=>/^Armação avulsa/.test(lim(k))&&v>0&&(r.arms||[]).length&&Math.abs(r.arms.reduce((x,i)=>x+i.q*i.p,0)-v)<0.01?[{t:'Armações',v:null,cab:true},...r.arms.map(i=>({t:(i.ref?i.ref+' ':'')+i.d+' · '+i.q+' × '+fmtP(+i.p||0),v:r2(i.q*i.p),cab:false,neg:false}))]:/^Acessórios/.test(lim(k))&&v>0&&(r.acs||[]).length?[{t:'Acessórios',v:null,cab:true},...r.acs.map(i=>({t:(i.ref?i.ref+' ':'')+(i.d||'Outro item')+' · '+i.q+' '+(i.un||'UN')+' × '+fmtP(+i.p||0),v:r2(i.q*i.p),cab:false,neg:false}))]:[{t:lim(k),v,cab:t==='h'||t==='och',neg:v!=null&&v<0}]);}
 function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   const F=(pt,w)=>c.font=(w||400)+' '+mm(pt*0.3528)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
   const T=(t,x,y,cor,al)=>{c.fillStyle=cor||'#111';c.textAlign=al||'left';c.fillText(t,mm(x),mm(y));c.textAlign='left';};
@@ -4575,7 +4767,7 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   // ===== lado esquerdo =====
   const L=7,R=100;
   if(logo){const h=13,w=logo.width*h/logo.height;c.drawImage(logo,mm(L),mm(6),mm(w),mm(h));}
-  F(6.5,700);T('VIA DO CLIENTE',R,9,'#666','right');F(14,800);T(r.os,R,15.5,'#111','right');
+  F(6.5,700);T(viaNome(r).toUpperCase(),R,9,'#666','right');F(14,800);T(r.os,R,15.5,'#111','right');
   F(6.5);T('Data da compra: '+new Date(r.data).toLocaleDateString('pt-BR'),R,19.5,'#444','right');
   c.fillStyle='#111';c.fillRect(mm(L),mm(22),mm(R-L),mm(.5));
   F(6.5,700);T('CLIENTE',L,27,'#666');F(10,700);T(corta(r.cli.nome||'—',R-L),L,31.5);
@@ -4587,16 +4779,16 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
     const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});T(corta(dt.charAt(0).toUpperCase()+dt.slice(1),R-L-6),L+3,50.6);
     F(7,700);T('Você vai receber um WhatsApp avisando',L+3,54.6,'#111');T('quando o óculos estiver pronto para retirar.',L+3,57.6,'#111');}
   else if(sdR>0.004){F(6.5,700);T('RETIRADA',L+3,43.2,'#555');F(12.5,800);T('Na loja, ao pagar o restante',L+3,50.6);F(7);T('Traga esta via no dia da retirada.',L+3,55.6,'#333');}
-  else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T('Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
+  else{F(6.5,700);T('ENTREGA',L+3,43.2,'#555');F(14,800);T(fichasDe(r).length?'Já retirado':'Entregue na hora',L+3,50.6);F(7);T('Guarde esta via: ela vale como garantia.',L+3,55.6,'#333');}
   // lista dos óculos (o QR de cada um fica no cartão embaixo, nunca na via)
   {const FS=viaCartoes(r),dois=FS.length>4,cw=dois?(R-L)/2:R-L,rows=dois?Math.ceil(FS.length/2):FS.length,lh=Math.min(4.6,20/rows);
-    F(6.5,700);T(FS[0].semLente?'SEU PEDIDO':FS.length===1?'SEU ÓCULOS':'SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T(FS.length===1?'O QR está no cartão abaixo':'O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
+    F(6.5,700);T(FS[0].semLente?'SEU PEDIDO':FS.length===1?'SEU ÓCULOS':'SEUS ÓCULOS · '+FS.length+' NESTE PEDIDO',L,63.5,'#555');F(6);T(FS[0].semLente?(soCompra(r)?'':'O QR está no cartão abaixo'):!faltaRetirar(r).length?'':FS.length===1?'O QR está no cartão abaixo':'O QR de cada um está no cartão abaixo',R,63.5,'#555','right');
     c.fillStyle='#111';c.fillRect(mm(L),mm(64.6),mm(R-L),mm(.3));
     FS.forEach((f,i)=>{const col=dois?Math.floor(i/rows):0,row=dois?i%rows:i,x=L+col*cw,y=68.4+row*lh,pv=prevFicha(r,f);
       F(dois?6:7,800);T(String(i+1),x,y,'#111');F(dois?6:7,700);T(corta(f.sub,dois?24:30),x+3.5,y,'#111');F(dois?5.6:6.6);
       const dt=pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—';const wd=c.measureText(dt).width/s;
-      T(f.semLente?(saldoDe(r)>0.004?'ao pagar o restante':'levou na hora'):dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
-  F(6.5,700);T('Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
+      T(f.semLente?(saldoDe(r)>0.004?'ao pagar o restante':'levou na hora'):f.st>=3?'já retirado':dt,x+cw-(dois?2:0),y,'#111','right');T(corta((f.cliente||'').split(' ')[0],cw-(dois?28:36)-wd),x+(dois?27:35),y,'#444');});}
+  F(6.5,700);T(nadaRetirar(r)?'Obrigado pela compra!':'Apresente esta via para retirar.',(L+R)/2,89,'#111','center');
   F(5.6);T('Litz Armações · R. Desembargador Westphalen, 295, 5º andar, sala 55',(L+R)/2,92.4,'#555','center');T('Centro · Curitiba/PR · WhatsApp (41) 99604-1359',(L+R)/2,95,'#555','center');
   // ===== lado direito =====
   const L2=110,R2=203;F(6.5,700);T('O QUE VOCÊ COMPROU',L2,9,'#666');
@@ -4622,7 +4814,7 @@ function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
 function desenhaCartoes(c,r,W,Y0){const s=W/210,mm=x=>x*s;const F=(pt,w)=>c.font=(w||400)+' '+mm(pt*0.3528)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
   const T=(t,x,y,cor,al)=>{c.fillStyle=cor||'#111';c.textAlign=al||'left';c.fillText(t,mm(x),mm(Y0+y));c.textAlign='left';};
   const corta=(t,max)=>{t=String(t||'');if(c.measureText(t).width<=mm(max))return t;while(t.length>1&&c.measureText(t+'…').width>mm(max))t=t.slice(0,-1);return t+'…';};
-  const FS=viaCartoes(r),cw=52.5,ch=49.5;c.setLineDash([mm(1.2),mm(1)]);c.strokeStyle='#aaa';c.lineWidth=mm(.25);
+  const FS=viaCartoes(r).filter(f=>!(f.st>=3)),cw=52.5,ch=49.5;c.setLineDash([mm(1.2),mm(1)]);c.strokeStyle='#aaa';c.lineWidth=mm(.25);
   FS.forEach((_,i)=>{const x=(i%4)*cw,y=Y0+Math.floor(i/4)*ch;c.beginPath();c.moveTo(mm(x+cw),mm(y));c.lineTo(mm(x+cw),mm(y+ch));c.moveTo(mm(x),mm(y+ch));c.lineTo(mm(x+cw),mm(y+ch));c.stroke();});c.setLineDash([]);
   FS.forEach((f,i)=>{const x=(i%4)*cw,y=Math.floor(i/4)*ch,q=22;
     F(5.5,700);T('litz · VIA DO CLIENTE · '+r.os,x+4,y+5.5,'#666');
@@ -4635,9 +4827,9 @@ function desenhaCartoes(c,r,W,Y0){const s=W/210,mm=x=>x*s;const F=(pt,w)=>c.font
     const pv=prevFicha(r,f);F(5.3,700);T('PREVISÃO',tx,y+25,'#666');F(7.5,800);T(pv?new Date(pv).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.',''):'—',tx,y+29);
     F(5.8);T(corta('Lente: '+(f.produto&&f.fab&&norm(f.produto).startsWith(norm(f.fab))?f.produto:[f.fab,f.produto].filter(Boolean).join(' ')),cw-7),x+4,y+36,'#333');T(corta('Armação: '+(f.arm||'—'),cw-7),x+4,y+39.3,'#333');
     F(5.6,700);T('Apresente este cartão para retirar.',x+cw/2,y+45,'#111','center');});}
-async function viaCanvas(r){const W=2480,h3=Math.round(W*99/210),lin=Math.ceil(viaCartoes(r).length/4),H=Math.round(W*Math.min(297,99+3+lin*49.5+1)/210);
+async function viaCanvas(r){const W=2480,h3=Math.round(W*99/210),lin=Math.ceil(viaCartoes(r).filter(f=>!(f.st>=3)).length/4),H=Math.round(W*Math.min(297,99+3+lin*49.5+1)/210);
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
-  desenhaVia(c,r,W,h3,await fichaImg(LOGO));desenhaCartoes(c,r,W,99+3);return cv;}
+  desenhaVia(c,r,W,h3,await fichaImg(LOGO));if(!nadaRetirar(r))desenhaCartoes(c,r,W,99+3);return cv;}
 function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=0;const add=x=>{const u=typeof x==='string'?enc.encode(x):x;partes.push(u);tam+=u.length;};
   const obj=(id,f)=>{offs[id]=tam;add(id+' 0 obj\n');f();add('\nendobj\n');};const hpt=Math.min(841.89,595.28*ph/pw).toFixed(2),cs='q 595.28 0 0 '+hpt+' 0 '+(841.89-hpt).toFixed(2)+' cm /Im0 Do Q';
   add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');obj(1,()=>add('<</Type/Catalog/Pages 2 0 R>>'));obj(2,()=>add('<</Type/Pages/Count 1/Kids[3 0 R]>>'));
@@ -4647,33 +4839,47 @@ function viaPDF(jp,pw,ph){const enc=new TextEncoder(),partes=[],offs=[];let tam=
   const xref=tam;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
   add('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF');return new Blob(partes,{type:'application/pdf'});}
 /* 19/12/2026: cupom fiscal (NFC-e) pela Focus. A tela é a mesma da Gestão (cupom.js). Antes de emitir, garante que a OS já foi para a nuvem. */
+/* 22/12/2026 (FIS-056): a situação do cupom vem do servidor (cancelado, emitido pela Gestão ou pela fila). Fica só na memória do aparelho:
+   não grava na OS, para não criar conflito de versão. Sem internet, vale o que está na OS. */
+const CUP={},CUPT={};
+const cupomDe=r=>(CUP[r.os]!==undefined?CUP[r.os]:r.cupom)||{};
+const cupomTxt=r=>{const c=cupomDe(r);return c.numero?'nº '+Number(c.numero)+(c.cancelado?' cancelado':'')+(c.amb!=='producao'?' (teste)':''):'emitir na entrega';};
+function cupomGuarda(os,n){const a=JSON.stringify(CUP[os]);CUP[os]=n&&(n.status==='autorizado'||n.status==='cancelado')?{numero:n.numero,serie:n.serie,amb:n.ambiente,cancelado:n.status==='cancelado'}:null;return JSON.stringify(CUP[os])!==a;}
+function cupomConfere(r){try{const nv=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status();
+  if(!window.NaveCupom||!nv||!nv.logado||!navigator.onLine||!r.fiscal||r.semPag||r.ex||!(r.entregue||r.etapa===4||r.cupom)||Date.now()-(CUPT[r.os]||0)<60000)return;CUPT[r.os]=Date.now();
+  const antes=cupomTxt(r);NaveCupom.chama({acao:'status',os:r.os}).then(j=>{if(!j||j.erro||j._http!==200)return;cupomGuarda(r.os,j.nota);if(cupomTxt(r)!==antes&&S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);}).catch(()=>{});}catch(_){}}
 function abrirCupom(r,p){const nv=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status();
   if(!window.NaveCupom||!nv||!nv.logado){folha('Cupom fiscal','Este aparelho não está ligado à nuvem. Entre com o login da loja para emitir o cupom.',[]);return;}
   const q=p||S.leitor||opAtual()||S.pessoa||[];fechaSheet&&fechaSheet();
   NaveCupom.abrir({os:r.os,nome:r.cli.nome,cpf:r.cli.cpf,tel:r.cli.tel,total:r.total,pags:r.pags,quem:q[0]||'',
     antes:async()=>{grava();for(let i=0;i<20;i++){try{await NaveNuvem.sincronizar();}catch(_){}if(!NaveNuvem.status().pendentes)return true;await new Promise(o=>setTimeout(o,600));}return false;},
-    aoEmitir:n=>{r.cupom={numero:n.numero,serie:n.serie,amb:n.ambiente,t:Date.now(),por:q[0]||null};ev2(r,'🧾 Cupom fiscal nº '+n.numero+' emitido'+(n.ambiente!=='producao'?' (teste)':'')+(q[1]?' por '+q[1]:''));grava();},
+    aoNota:n=>cupomGuarda(r.os,n),
+    aoEmitir:n=>{r.nf=true;r.cupom={numero:n.numero,serie:n.serie,amb:n.ambiente,t:Date.now(),por:q[0]||null};ev2(r,'🧾 Cupom fiscal nº '+n.numero+' emitido'+(n.ambiente!=='producao'?' (teste)':'')+(q[1]?' por '+q[1]:''));grava();},
     aoMudar:()=>{if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);}});}
+/* 22/12/2026: três papéis, três nomes. Comprovante de compra = sem lente, pago e levado na hora. Via do cliente = tem óculos a retirar (receita, prazo, QR).
+   Cupom fiscal = a nota da Receita (NFC-e). Os dois primeiros não são documento fiscal. */
+const soCompra=r=>!fichasDe(r).length&&saldoDe(r)<=0.004;
+const viaNome=r=>soCompra(r)?'Comprovante de compra':'Via do cliente';
 function imprimirVia(os){const r=S.regs.find(x=>x.os===os);if(!r)return;if(semPagBloqueia(os,'a via do cliente'))return;
   const nuvem=window.NaveNuvem&&NaveNuvem.status&&NaveNuvem.status().logado,ops=[];
-  if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Bematech MP-4200 TH</b><small>Via do cliente, de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
+  if(nuvem)ops.push({html:'<div class="av">🧾</div><div><b>Bematech MP-4200 TH</b><small>'+viaNome(r)+', de qualquer celular</small></div>',on:()=>viaParaTermica(r)});
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(!ios)ops.push({html:'<div class="av">🖨</div><div><b>Térmica ligada neste computador</b><small>Escolha MP-4200 TH · papel Print width 80mm</small></div>',on:async()=>{fechaSheet();registraImpressao(r,'via','térmica deste computador');try{imprimirTermicaAqui(await viaTermica(r,8),r.os);}catch(e){console.error(e);}}});
   ops.push({html:'<div class="av">📄</div><div><b>Folha A4</b><small>Via do pedido e cartões com QR</small></div>',on:()=>{fechaSheet();registraImpressao(r,'via','folha A4');imprimirViaA4(os);}});
-  folha('Via do cliente '+r.os,'Onde imprimir?',ops);}
+  folha(viaNome(r)+' '+r.os,soCompra(r)?'Não é o cupom fiscal. Onde imprimir?':'Onde imprimir?',ops);}
 async function imprimirViaA4(os){const r=S.regs.find(x=>x.os===os);if(!r)return;if(semPagBloqueia(os,'a via do cliente'))return;
   let cv;try{cv=await viaCanvas(r);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const url=cv.toDataURL('image/jpeg',0.92);
-  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Via do cliente ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${(cv.height/cv.width*210).toFixed(1)}mm}</style></head><body><img src="${url}" alt="Via do cliente ${r.os}"></body></html>`;
+  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${viaNome(r)} ${r.os}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}img{display:block;width:210mm;height:${(cv.height/cv.width*210).toFixed(1)}mm}</style></head><body><img src="${url}" alt="${viaNome(r)} ${r.os}"></body></html>`;
   if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'imprimir',html}));return;}
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const tela=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
-  if(ios||window.NAVE_PRINT_SAFARI){let arq=null;try{const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));arq=new File([viaPDF(new Uint8Array(await b.arrayBuffer()),cv.width,cv.height)],'Via do cliente '+r.os+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
+  if(ios||window.NAVE_PRINT_SAFARI){let arq=null;try{const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92));arq=new File([viaPDF(new Uint8Array(await b.arrayBuffer()),cv.width,cv.height)],viaNome(r)+' '+r.os+'.pdf',{type:'application/pdf'});}catch(e){console.error(e);}
     const pode=arq&&navigator.canShare&&navigator.canShare({files:[arq]});const ops=[];
-    if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a via</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:'Via do cliente '+r.os}).catch(()=>{});}});
+    if(pode)ops.push({html:'<div class="av">🖨</div><div><b>Imprimir ou enviar a via</b><small>Abre Compartilhar: Imprimir, WhatsApp, Arquivos</small></div>',on:()=>{navigator.share({files:[arq],title:viaNome(r)+' '+r.os}).catch(()=>{});}});
     if(!tela)ops.push({html:'<div class="av">↗</div><div><b>Imprimir por esta página</b><small>Outra forma de imprimir</small></div>',on:()=>{fechaSheet();imprimirNaPagina(html);}});
     if(arq&&!pode)ops.push({html:'<div class="av">↗</div><div><b>Abrir o PDF</b><small>Depois toque em Compartilhar → Imprimir</small></div>',on:()=>{fechaSheet();window.open(URL.createObjectURL(arq),'_blank');}});
-    folha('Via do cliente '+r.os+' pronta','Em cima a via do pedido (dobre no meio); embaixo um cartão com QR para cada óculos. Corte nas linhas pontilhadas.',ops);return;}
+    folha(viaNome(r)+' '+r.os+(soCompra(r)?' pronto':' pronta'),soCompra(r)?'Não é o cupom fiscal.':'Em cima a via do pedido (dobre no meio); embaixo um cartão com QR para cada óculos. Corte nas linhas pontilhadas.',ops);return;}
   if(window.NAVE_PRINT_PAGINA){imprimirNaPagina(html);return;}
   let fr=$('printFrame');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
@@ -4694,14 +4900,14 @@ async function viaTermica(r,pxmm){pxmm=pxmm||8;const W=72,cv=document.createElem
     const d=t.getImageData(0,0,tc.width,tc.height),p=d.data;for(let i=0;i<p.length;i+=4){const a=p[i+3],lum=.3*p[i]+.59*p[i+1]+.11*p[i+2];const preto=a>110&&lum<235;p[i]=p[i+1]=p[i+2]=preto?0:255;p[i+3]=255;}t.putImageData(d,0,0);c.drawImage(tc,mm(W/2-w/2),mm(y));y+=h+3.5;}
   F(7.5,700);T('Litz Armações · (41) 99604-1359',W/2,y,'#000','center');y+=3.6;F(6.8);T('R. Des. Westphalen, 295, 5º andar, sala 55',W/2,y,'#000','center');y+=3.2;T('Centro · Curitiba/PR',W/2,y,'#000','center');y+=3;
   linha(y,.5);y+=5;
-  F(7.5,800);T('VIA DO CLIENTE',W/2,y,'#000','center');y+=7;F(20,900);T(r.os,W/2,y,'#000','center');y+=4.6;
+  F(7.5,800);T(viaNome(r).toUpperCase(),W/2,y,'#000','center');if(soCompra(r)){y+=3.4;F(7,700);T('NÃO É DOCUMENTO FISCAL',W/2,y,'#000','center');}y+=7;F(20,900);T(r.os,W/2,y,'#000','center');y+=4.6;
   F(7.5);T(new Date(r.data).toLocaleDateString('pt-BR')+' · Atendido por '+(pessoa(r.dona)||['',''])[1],W/2,y,'#000','center');y+=3;linha(y);y+=4.6;
   F(7,700);T('CLIENTE',0,y);y+=4.6;F(11,800);quebra(r.cli.nome||'—',W).forEach(l=>{T(l,0,y);y+=4.6;});if(r.cli.tel){F(8);T(r.cli.tel,0,y);y+=3.8;}y+=1.4;
   // retirada (caixa preta)
-  const FS=fichasDe(r);let prev=0;FS.forEach(f=>{const t=prevFicha(r,f);if(t>prev)prev=t;});const sd=saldoDe(r);
+  const FS=faltaRetirar(r);let prev=0;FS.forEach(f=>{const t=prevFicha(r,f);if(t>prev)prev=t;});const sd=saldoDe(r);
   const bh=prev?17:14;c.fillStyle='#000';c.fillRect(0,mm(y),cv.width,mm(bh));
   if(prev){F(7,800);T('DATA PREVISTA PARA RETIRADA',W/2,y+4.6,'#fff','center');const dt=new Date(prev).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});F(12.5,900);T(dt.charAt(0).toUpperCase()+dt.slice(1),W/2,y+11.6,'#fff','center');}
-  else{F(7,800);T(sd>0.004?'RETIRADA':'ENTREGA',W/2,y+4.6,'#fff','center');F(12.5,900);T(sd>0.004?'Na loja, ao pagar o restante':'Entregue na hora',W/2,y+11,'#fff','center');}
+  else{F(7,800);T(sd>0.004?'RETIRADA':'ENTREGA',W/2,y+4.6,'#fff','center');F(12.5,900);T(sd>0.004?'Na loja, ao pagar o restante':fichasDe(r).length?'Já retirado':'Entregue na hora',W/2,y+11,'#fff','center');}
   y+=bh+4.2;if(prev){F(8,800);T('Você vai receber um WhatsApp',W/2,y,'#000','center');y+=3.6;T('quando o óculos estiver pronto.',W/2,y,'#000','center');y+=3;}
   linha(y);y+=4.6;
   // o que comprou
@@ -4716,7 +4922,8 @@ async function viaTermica(r,pxmm){pxmm=pxmm||8;const W=72,cv=document.createElem
   else{F(10,900);T('✓ PAGO: '+brl(pagoDe(r)),0,y+3.5);y+=7.5;}
   F(6.8);T('Garantia de 3 meses a partir da entrega.',W/2,y,'#000','center');y+=3.1;T('Não é documento fiscal.',W/2,y,'#000','center');y+=6;
   // um bloco por óculos, com o QR dele (separados por linha de corte)
-  const CS=FS.length?FS:[{sub:r.os,cliente:r.cli.nome,semLente:true}];
+  /* levou na hora e está pago: não há o que retirar, então não sai cartão de retirada */
+  const CS=FS.length?FS:sd>0.004?[{sub:r.os,cliente:r.cli.nome,semLente:true}]:[];
   CS.forEach((f,i)=>{tracej(y,f.semLente?'✂  PEDIDO  ✂':CS.length>1?'✂  ÓCULOS '+(i+1)+' DE '+CS.length+'  ✂':'✂  SEU ÓCULOS  ✂');
     y+=6;F(7,800);T(f.semLente?'CARTÃO DO PEDIDO':'CARTÃO DE RETIRADA',W/2,y,'#000','center');y+=3;
     const q=30,svg=NAVEQR('NAVE:'+f.sub,62),vb=(svg.match(/viewBox="0 0 (\d+)/)||[])[1],pd=(svg.match(/ d="([^"]+)"/)||[])[1];
@@ -4733,18 +4940,18 @@ function htmlTermica(url,os){return `<!doctype html><html><head><meta charset="u
 
 /* registro das impressões no histórico da OS (conta 1ª via, 2ª via...) */
 function registraImpressao(r,tipo,onde,subs){const quem=(S.pessoa||[])[1]||'';r.impressoes=r.impressoes||[];
-  const n=r.impressoes.filter(x=>x.tipo===tipo).length+1;const nome=tipo==='ficha'?'Ficha do laboratório'+(subs&&subs.length?' '+subs.join(', '):''):'Via do cliente';
+  const n=r.impressoes.filter(x=>x.tipo===tipo).length+1;const nome=tipo==='ficha'?'Ficha do laboratório'+(subs&&subs.length?' '+subs.join(', '):''):viaNome(r);
   const reg={t:Date.now(),tipo,onde,por:(S.pessoa||[])[0]||null,subs:subs||[],via:n,ok:false};r.impressoes.push(reg);
   ev2(r,`${nome} · ${n}ª via · ${onde}`+(quem?` · pedida por ${quem}`:''));try{sinc(r);grava();}catch(_){}return reg;}
-function confirmaImpressao(r,reg,onde){if(!reg||reg.ok)return;reg.ok=Date.now();ev2(r,`✓ ${reg.tipo==='ficha'?'Ficha do laboratório':'Via do cliente'} (${reg.via}ª via) impressa na ${onde}`);try{sinc(r);grava();}catch(_){}}
+function confirmaImpressao(r,reg,onde){if(!reg||reg.ok)return;reg.ok=Date.now();ev2(r,`✓ ${reg.tipo==='ficha'?'Ficha do laboratório':viaNome(r)} (${reg.via}ª via) impressa na ${onde}`);try{sinc(r);grava();}catch(_){}}
 async function viaParaTermica(r){
-  folha('Enviando para a impressora…','Via do cliente '+r.os+' · Bematech MP-4200 TH',[]);
+  folha('Enviando para a impressora…',viaNome(r)+' '+r.os+' · Bematech MP-4200 TH',[]);
   let cv;try{cv=await viaTermica(r,8);}catch(e){console.error(e);folha('Não deu para montar a via','Tente de novo.',[]);return;}
   const img=cv.toDataURL('image/png'),alt=Math.round(cv.height/8);
   const reg=registraImpressao(r,'via','Bematech MP-4200 TH');
   let job;try{job=await NaveNuvem.imprimirTermica({os:r.os,tipo:'via-cliente',por:(S.pessoa||[])[0]||null,imagem:img,altura_mm:alt});}
-  catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em Imprimir via do cliente.',[]);return;}
-  acompanhaImpressao(job,'termica','Via do cliente '+r.os,'saiu na Bematech MP-4200 TH.',()=>confirmaImpressao(r,reg,'Bematech MP-4200 TH'));}
+  catch(e){console.error(e);folha('Sem internet agora','A via não foi enviada. Confira a internet e toque de novo em imprimir.',[]);return;}
+  acompanhaImpressao(job,'termica',viaNome(r)+' '+r.os,'saiu na Bematech MP-4200 TH.',()=>confirmaImpressao(r,reg,'Bematech MP-4200 TH'));}
 function acompanhaImpressao(job,imp,nome,saiu,aoImprimir){const t0=Date.now(),ok=[{html:'<div class="av">✓</div><div><b>Ok</b></div>',on:fechaSheet}],qual=imp==='ficha'?'Brother DCP-8157DN':'Bematech MP-4200 TH';
   const ve=async()=>{let st=null;try{st=await NaveNuvem.situacaoImpressao(job.id);}catch(_){}
     if(st&&st.status==='impresso'){aoImprimir&&aoImprimir();folha('✓ Impresso',nome+' '+saiu,ok);return;}
@@ -4846,7 +5053,7 @@ addEventListener('resize',ajustaPrev);
 /* ---------- Clientes ---------- */
 function clientes(){
   const m=new Map();
-  S.regs.forEach(r=>{if(!r.cli.nome)return;const k=norm(r.cli.nome)+'|'+(r.cli.tel||'');const c=m.get(k)||{k,nome:r.cli.nome,tel:r.cli.tel,cpf:r.cli.cpf,regs:[],ex:r.ex};c.regs.push(r);m.set(k,c);});
+  S.regs.forEach(r=>{if(!r.cli.nome||r.cancelada)return;const k=norm(r.cli.nome)+'|'+(r.cli.tel||'');const c=m.get(k)||{k,nome:r.cli.nome,tel:r.cli.tel,cpf:r.cli.cpf,regs:[],ex:r.ex};c.regs.push(r);m.set(k,c);});
   return [...m.values()];
 }
 /* receitas do cliente: um cartão por receita, em tabela OD / OE */
@@ -5024,7 +5231,7 @@ function dashboard(){
 }
 function osAtrasadas(){
   const lim=[2,8,2,10];const dias=r=>Math.floor((Date.now()-r.data)/864e5);
-  const L=S.regs.filter(r=>r.grau&&r.etapa<4&&dias(r)>=(lim[r.etapa]||3)).sort((a,b)=>a.data-b.data);
+  const L=S.regs.filter(r=>r.grau&&!r.cancelada&&r.etapa<4&&dias(r)>=(lim[r.etapa]||3)).sort((a,b)=>a.data-b.data);
   const P=pendencias();
   return `<div class="tiles"><div class="tile"><span>Para enviar ao laboratório</span><b>${P.enviar}</b></div><div class="tile"><span>No laboratório</span><b>${P.lab}</b></div><div class="tile"><span>Voltaram: arrumar</span><b>${P.arrumar}</b></div><div class="tile"><span>Aguardando retirada</span><b>${P.retirada}</b></div><div class="tile"><span>Notas a emitir</span><b>${P.nf}</b></div></div>
   ${(()=>{const A=emAlerta();return `<div class="lbl">Previsão de entrega vencida ou vencendo (dias úteis)</div>${A.length?`<div class="lista">${A.map(a=>`<button class="osrow" type="button" data-osg="${a.r.os}" style="--ec:${a.atr>0?'#FF5A6E':'var(--amber)'}"><div><b>${a.f.sub||a.r.os}</b><small>${escH(a.r.cli.nome||'')} · ${rotAlerta(a)}</small></div><span class="r">${fmtPv(a.pv)}</span></button>`).join('')}</div>`:'<p class="note">Todas as previsões em dia.</p>'}`;})()}
@@ -5210,7 +5417,7 @@ function renderMais(){
     .map(([t,d])=>`<div class="osrow" style="--ec:var(--blue)"><div><b>${t}</b><small>${d}</small></div></div>`).join('')
     +`<div class="osrow" style="--ec:var(--red)"><div><b>Base de teste</b><small>${S.regs.length} OS · Zerar limpa só este aparelho e baixa de novo do banco</small></div><span class="r"><button class="chip" type="button" id="zera">Zerar</button> <button class="chip" type="button" id="exemplo">Carregar exemplos</button></span></div>`;
   $('zera').onclick=()=>{if(!confirmaZera.ok){confirmaZera.ok=true;$('zera').textContent='Toque de novo para apagar tudo';setTimeout(()=>{confirmaZera.ok=false},4000);return}
-    confirmaZera.ok=false;S.regs=[];S.seq={};S.salvas={};S.log=[];S.st={};S.fila=EQUIPE.map(e=>e[0]);try{localStorage.removeItem(BASE)}catch(_){}NV.os={};S.nvAplicando=true;grava();S.nvAplicando=false;if(window.NaveNuvem)NaveNuvem.repuxar();renderMais();};
+    confirmaZera.ok=false;Object.values(S.salvas).forEach(x=>vaFim(x.os,x));if(temVenda())vaFim(S.os);S.regs=[];S.seq={};S.salvas={};S.log=[];S.st={};S.fila=EQUIPE.map(e=>e[0]);try{localStorage.removeItem(BASE)}catch(_){}NV.os={};S.nvAplicando=true;grava();S.nvAplicando=false;if(window.NaveNuvem)NaveNuvem.repuxar();renderMais();};
   $('exemplo').onclick=()=>{seedExemplo();grava();renderMais();};
 }
 
@@ -5314,14 +5521,14 @@ function ocAtual(){ // o óculos que está na tela, pronto para guardar
   return {linhas:LG.map(r=>[r[0],r[1],r[2]]),fi,nome:nomeOcAtual(),paraQuem:{...S.paraQuem},fab:a?a.fab:null,dobro:dob,familia:familia(),total:Math.round(tot*100)/100,desc,promo,
     descr:a?`${FAB[a.fab].nome} ${a.produto}${dob?' · em dobro (2 pares)':''}`:'Óculos sem lente',
     fichas:[a?fichaDaVenda(1,''):null,dob?fichaDaVenda(2,''):null].filter(Boolean),fotos:[...(S.fotos[1]||[]),...(dob?S.fotos[2]||[]:[])],
-    g:{inputs,promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,desc:L.desc??null})),armModo:{1:S.armModo[1],2:S.armModo[2]},dot:{1:S.dot[1],2:S.dot[2]},
+    g:{inputs,promo:S.promo,lens:S.lens.map(L=>({q:L.q,chips:{...L.chips},sel:L.sel?L.sel.id:null,k:L.sel?lensK(L.sel):null,desc:L.desc??null})),armModo:{1:S.armModo[1],2:S.armModo[2]},dot:{1:S.dot[1],2:S.dot[2]},
       sinal:Object.fromEntries(Object.entries(S.sinal).filter(([k])=>/^rx[12]-/.test(k))),fotos:{1:[...(S.fotos[1]||[])],2:[...(S.fotos[2]||[])]}}};
 }
 function ocCarrega(g,copiaRx){ // põe um óculos na tela (ou limpa para um novo)
   const keep={};if(copiaRx)GRAU_IDS().filter(id=>/^rx1-|^m1-(dnp|perto|alt)/.test(id)).forEach(id=>keep[id]=$(id).value);
   const sinKeep=copiaRx?Object.fromEntries(Object.entries(S.sinal).filter(([k])=>/^rx1-/.test(k))):{};
   GRAU_IDS().forEach(id=>{const e=$(id);e.value=g?(g.inputs[id]||''):(keep[id]||'');e.disabled=false;e.dataset.ant=e.value;e.classList.remove('ia','sug');});
-  S.promo=g?g.promo:'nao';S.lens=g?g.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:LENTES[L.sel],desc:L.desc??null})):[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];
+  S.promo=g?g.promo:'nao';S.lens=g?g.lens.map(L=>({q:L.q,chips:L.chips,sel:L.sel==null?null:lensAcha(L.sel,L.k),desc:L.desc??null})):[{q:'',chips:{},sel:null},{q:'',chips:{},sel:null}];
   S.armModo[1]=g?g.armModo[1]:'cat';S.armModo[2]=g?g.armModo[2]:'cat';S.dot[1]=g?g.dot[1]:null;S.dot[2]=g?g.dot[2]:null;
   Object.keys(S.sinal).filter(k=>/^rx[12]-/.test(k)).forEach(k=>delete S.sinal[k]);Object.assign(S.sinal,g?g.sinal:sinKeep);
   document.querySelectorAll('[data-sg]').forEach(b=>{const p=S.sinal[b.dataset.sg]==='+';b.textContent=p?'+':'−';b.classList.toggle('pos',p)});
@@ -5364,6 +5571,7 @@ document.querySelectorAll('[data-maiscat]').forEach(b=>b.onclick=()=>{const c=b.
 /* ✕ para tirar óculos de sol / armação avulsa / acessórios da venda */
 function tiraCat(c){S.cats.delete(c);const sec=$('sec-'+c);if(sec)sec.querySelectorAll('input').forEach(i=>{i.value='';i.dataset.ant='';});
   if(c==='armacoes'){S.armModo[3]='cat';S.dot[3]=null;S.qtd3={};armModoUI&&armModoUI(3);}
+  if(c==='acessorios'){S.acs=[];acResUI();acUI();}
   document.querySelectorAll(`[data-cat="${c}"]`).forEach(b=>b.classList.remove('on'));render();status();}
 ['sol','armacoes','acessorios'].forEach(c=>{const h=document.querySelector(`#sec-${c} > header`);if(!h||h.querySelector('.secx'))return;
   const b=document.createElement('button');b.type='button';b.className='secx';b.textContent='✕';b.setAttribute('aria-label','Tirar da venda');b.onclick=()=>tiraCat(c);h.appendChild(b);});
@@ -6913,7 +7121,7 @@ function processaQR(raw){const p=S.leitor||S.sess||(typeof opAtual==='function'&
     fim('✓ Recebido do laboratório',falta.length?`Voltou ${F.length-falta.length} de ${F.length}. Falta: ${falta.map(x=>x.sub+' ('+(x.cliente||'').split(' ')[0]+')').join(', ')}.`:F.length>1?`Os ${F.length} pares voltaram. Arrume o pedido e toque em “Pedido arrumado” para avisar o cliente.`:'Arrume o pedido e toque em “Pedido arrumado” para avisar o cliente.');}
   if(f.st===2){const sd=saldoDe(r),F=r.fichas,pend=F.filter(x=>x.st<3),prontos=pend.filter(x=>x.st===2),todos=pend.every(x=>x.st===2);
     const entrega=L=>{L.forEach(x=>{x.st=3;x.tEnt=Date.now();x.porEnt=p[0];{const a=assAberta(x);if(a){a.tEnt=x.tEnt;a.porEnt=p[0];if(!x.tEnt0&&(x.ass||[]).every(z=>!z.ant||z.ant.st<3))x.tEnt0=x.tEnt;}else if(!x.tEnt0&&!(x.ass||[]).length)x.tEnt0=x.tEnt;}(x.log=x.log||[]).push([Date.now(),'entregue ao cliente',p[0]]);ev2(r,x.sub+': entregue ao cliente por '+p[1]+de);});sinc(r);
-      if(r.entregue&&r.fiscal&&!(r.cupom&&r.cupom.numero)&&window.NaveCupom){sinc(r);grava();atualizaPend();if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);
+      if(r.entregue&&r.fiscal&&!(cupomDe(r).numero&&!cupomDe(r).cancelado)&&window.NaveCupom){sinc(r);grava();atualizaPend();if(S.osAberta===r.os&&!$('s-osd').hidden)abrirOS(r.os);
         folha('✓ Entregue','Pedido completo entregue. OS '+r.os+' finalizada. Agora emita o cupom fiscal com o valor total da venda.',[{html:'<div class="av">🧾</div><div><b>Emitir cupom fiscal</b><small>CPF na nota, imprimir e mandar no WhatsApp</small></div>',on:()=>abrirCupom(r,p)},...mais,abre]);return;}
       fim('✓ Entregue',r.entregue?'Pedido completo entregue. OS '+r.os+' finalizada.':`${L.map(x=>x.sub).join(', ')} entregue. Ainda falta entregar: ${r.fichas.filter(x=>x.st<3).map(x=>x.sub).join(', ')}.`);};
     /* entrega do pedido completo: todos os pares precisam ser bipados; vai conferindo um a um */
@@ -7165,14 +7373,17 @@ atualizaPend();
       if (st && st.status === 'erro') { b.disabled = false; b.textContent = '🖨 A impressora deu erro: tentar de novo'; return; }
       if (Date.now() - t0 < 25000) { setTimeout(ve, 1500); return; } b.textContent = '🖨 Na fila da Bematech (sai quando o computador da loja estiver ligado)'; };
     setTimeout(ve, 1200); }
+  /* avisa quem abriu a tela da situação real da nota (o app usa para mostrar na OS), inclusive cancelada ou emitida em outro aparelho */
+  function conta(n) { if (O && O.aoNota) try { O.aoNota(n || null); } catch (e) {} }
+  var avisoMudou = function (d) { return d ? '<div class="av"><b>A venda foi alterada depois deste cupom.</b> Cupom: R$ ' + brl(d.nota) + ' · venda agora: R$ ' + brl(d.venda) + '. O cupom não muda sozinho. Chame a gerência.</div>' : ''; };
   function vistaNota(n, extra) {
     var hom = n.ambiente !== 'producao', ehPc = !(/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-    var pode24 = Date.now() - new Date(n.criado_em).getTime() < 24 * 3600e3;
+    var aut = new Date(((n.resposta || {}).danfe || {}).dh_recbto || n.criado_em).getTime(), pode30 = Date.now() - aut < 30 * 60e3; /* PR: 30 min da autorização */
     modal('<h2>Cupom fiscal emitido' + (hom ? '<span class="hm">TESTE</span>' : '') + '</h2><p class="sub">OS ' + esc(n.os) + (O.nome ? ' · ' + esc(O.nome) : '') + '</p>' +
       '<div class="ok">✓ NFC-e nº ' + esc(n.numero || '') + ' · série ' + esc(n.serie || '') + '<br><span style="font-weight:600">R$ ' + brl(n.valor) + (n.cpf_cnpj ? ' · CPF ' + esc(fmtCpf(n.cpf_cnpj)) : ' · sem CPF') + '</span></div>' + (extra || '') +
       '<button class="bt p" data-cf="bema">🖨 Imprimir na Bematech</button>' + (ehPc ? '<button class="bt" data-cf="aqui">Imprimir neste computador</button>' : '') +
       (O.tel ? '<button class="bt v" data-cf="zap">💬 Mandar o cupom no WhatsApp do cliente</button>' : '') + (linkCupom(n) ? '<button class="bt" data-cf="link">🔗 Abrir o cupom</button>' : '') +
-      (O.podeCancelar && pode24 ? '<button class="bt r" data-cf="cancelar">Cancelar este cupom</button>' : '') + bFechar);
+      (O.podeCancelar && pode30 ? '<button class="bt r" data-cf="cancelar">Cancelar este cupom</button>' : '') + bFechar);
     liga(document.getElementById('cfM'));
   }
   function form(prev, msgErro) {
@@ -7181,7 +7392,8 @@ atualizaPend();
       (O.total != null ? '<div class="tot"><span>Valor do cupom</span><b>R$ ' + brl(O.total) + '</b></div>' : '') +
       (msgErro ? '<div class="er">' + msgErro + '</div>' : '') +
       '<label for="cfCpf">CPF na nota?</label><input type="text" id="cfCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="' + esc(fmtCpf(O.cpf || '')) + '">' +
-      '<label class="ck"><input type="checkbox" id="cfSem"' + (O.cpf ? '' : ' checked') + '> Cliente não quer CPF na nota</label>' +
+      '<label class="ck"><input type="checkbox" id="cfSem"' + (O.semCpf ? ' checked' : '') + '> Cliente não quer CPF na nota</label>' +
+      '<p class="sub">Pergunte antes: depois de emitido, não dá para colocar o CPF neste cupom.</p>' +
       (temPix ? '<label class="ck"><input type="checkbox" id="cfPix"> O PIX foi pela chave (CNPJ), venda online</label>' : '') +
       (prev && prev.avisos && prev.avisos.length ? '<div class="av"><b>Olhar:</b><ul>' + prev.avisos.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
       '<button class="bt p" data-cf="emitir">Emitir cupom</button>' + bFechar);
@@ -7195,15 +7407,23 @@ atualizaPend();
     if (!sem && !cp) { return form(O.prev, 'Digite o CPF ou marque “Cliente não quer CPF na nota”.'); }
     if (sem && +O.total >= 10000) { return form(O.prev, 'Venda de R$ 10 mil ou mais: o CPF do cliente é obrigatório no cupom.'); }
     if (!sem && !cpfValido(cp)) { return form(O.prev, 'Esse CPF não é válido. Confira os números.'); }
-    O.cpf = sem ? '' : cp;
+    O.cpf = sem ? '' : cp; O.semCpf = !!sem;
     carregando('Conferindo se a venda já está salva…');
     if (O.antes) { try { var okS = await O.antes(); if (okS === false) return form(O.prev, 'Esta venda ainda não foi salva na nuvem (sem internet?). Confira a internet e tente de novo.'); } catch (e) {} }
     carregando('Enviando para a Sefaz… (até 30 segundos)');
-    var j; try { j = await chama({ acao: 'emitir', os: O.os, cpf: O.cpf, pix_chave: pix, quem: O.quem || '' }); } catch (e) { return form(O.prev, 'Sem internet agora. Nada foi emitido. Confira a internet e tente de novo.'); }
+    var j; try { j = await chama({ acao: 'emitir', os: O.os, cpf: O.cpf, pix_chave: pix, quem: O.quem || '' }); } catch (e) { return semResposta(); }
     tratar(j);
   }
+  /* a internet caiu depois do envio: o cupom PODE ter saído. Nunca dizer que nada foi emitido; perguntar ao servidor antes. */
+  async function semResposta() {
+    carregando('A internet falhou. Vendo se o cupom saiu…');
+    for (var i = 0; i < 3; i++) { await new Promise(function (r) { setTimeout(r, 1500); });
+      try { var s = await chama({ acao: 'status', os: O.os }); if (s && !s.erro) { if (!s.nota || s.nota.status === 'cancelado') return form(O.prev, 'A internet falhou e o cupom não chegou a ser enviado. Pode tentar de novo.'); return tratar({ status: s.nota.status, nota: s.nota }); } } catch (e) {} }
+    modal('<h2>Não sei ainda se o cupom saiu</h2><p class="sub">OS ' + esc(O.os) + '</p><div class="av"><b>A internet caiu durante a emissão.</b> O cupom pode ter saído. Quando a internet voltar, toque em Conferir: o sistema mostra o que aconteceu e não faz outro cupom.</div><button class="bt p" data-cf="voltar">Conferir agora</button>' + bFechar);
+    liga(document.getElementById('cfM'));
+  }
   function tratar(j) {
-    if (j.nota) O.nota = j.nota;
+    if (j.nota) { O.nota = j.nota; conta(j.nota); }
     var st = j.status || (j.nota && j.nota.status);
     if (st === 'autorizado' && !j.ja_existia && O.aoEmitir) try { O.aoEmitir(j.nota); } catch (e) {}
     if (st === 'autorizado') return vistaNota(j.nota, j.ja_existia ? '<div class="av">Este cupom já tinha sido emitido antes. Não foi feito outro.</div>' : '');
@@ -7215,7 +7435,7 @@ atualizaPend();
     return form(O.prev, esc(j.msg || 'Não deu certo agora (' + (j.erro || j._http) + '). Tente de novo.'));
   }
   function telaCancelar() {
-    modal('<h2>Cancelar o cupom</h2><p class="sub">NFC-e nº ' + esc(O.nota.numero) + ' · OS ' + esc(O.os) + ' · só até 24 h depois de emitido</p>' +
+    modal('<h2>Cancelar o cupom</h2><p class="sub">NFC-e nº ' + esc(O.nota.numero) + ' · OS ' + esc(O.os) + ' · só até 30 minutos depois de emitido</p>' +
       '<label for="cfMot">Motivo (mínimo 15 letras)</label><input type="text" id="cfMot" placeholder="Ex.: cliente desistiu da compra na hora">' +
       '<label>Quem autoriza</label><div style="display:flex;gap:8px"><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="pai" checked> Synnuhê</label><label class="ck" style="margin:0"><input type="radio" name="cfPor" value="mae"> Rubia</label></div>' +
       '<label for="cfPin">PIN da gerência</label><input type="text" id="cfPin" inputmode="numeric" autocomplete="off" maxlength="4" style="-webkit-text-security:disc">' +
@@ -7228,15 +7448,15 @@ atualizaPend();
     if (pin.length !== 4) { er.innerHTML = '<div class="er">Digite o PIN de 4 números.</div>'; return; }
     carregando('Cancelando na Sefaz…');
     var j; try { j = await chama({ acao: 'cancelar', os: O.os, motivo: mot, por: por, pin: pin, quem: O.quem || por }); } catch (e) { j = { msg: 'Sem internet.' }; }
-    if (j.status === 'cancelado') { O.nota = j.nota; return modal('<h2>Cupom cancelado</h2><div class="ok">✓ O cupom nº ' + esc(O.nota.numero) + ' foi cancelado na Sefaz.</div><p class="sub" style="margin-top:10px">Se for refazer a venda, corrija a OS e emita um cupom novo.</p>' + bFechar), liga(document.getElementById('cfM')); }
+    if (j.status === 'cancelado') { O.nota = j.nota; conta(j.nota); return modal('<h2>Cupom cancelado</h2><div class="ok">✓ O cupom nº ' + esc(O.nota.numero) + ' foi cancelado na Sefaz.</div><p class="sub" style="margin-top:10px">Se for refazer a venda, corrija a OS e emita um cupom novo.</p>' + bFechar), liga(document.getElementById('cfM')); }
     telaCancelar(); document.getElementById('cfEr').innerHTML = '<div class="er">' + esc(j.msg || 'Não foi cancelado.') + '</div>';
   }
   async function inicio() {
     carregando('Abrindo…');
     var j; try { j = await chama({ acao: 'status', os: O.os }); } catch (e) { return modal('<h2>Cupom fiscal</h2><div class="er">Sem internet agora. Confira a conexão e tente de novo.</div>' + bFechar), liga(document.getElementById('cfM')); }
     if (j.erro) return tratar(j);
-    var n = j.nota; O.nota = n;
-    if (n && n.status === 'autorizado') return vistaNota(n);
+    var n = j.nota; O.nota = n; conta(n);
+    if (n && n.status === 'autorizado') return vistaNota(n, avisoMudou(j.venda_mudou));
     if (n && n.status === 'cancelado' && !O.emitirDeNovo) { O.emitirDeNovo = true; }
     if (n && ['erro_envio', 'enviando', 'processando_autorizacao'].indexOf(n.status) >= 0) return tratar({ status: n.status, nota: n });
     if (!j.ativo) return modal('<h2>Cupom fiscal</h2><p class="sub">OS ' + esc(O.os) + '</p><div class="av">A emissão de cupom ainda não foi ligada pela gerência. Por enquanto o cupom continua saindo pelo sistema antigo.</div>' + bFechar), liga(document.getElementById('cfM'));
