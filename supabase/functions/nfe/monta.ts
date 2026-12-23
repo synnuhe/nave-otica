@@ -46,7 +46,7 @@ export function ambienteFiscal(ambienteCfg: any, liberada: any) {
    Sem essa data, conta da criação da nota, que é sempre anterior: nunca libera além do prazo. */
 export function dentroDoPrazoCancelar(autorizadaEm: any, criadoEm: any, agora: Date) {
   const a = Date.parse(String(autorizadaEm || "")), t = isNaN(a) ? Date.parse(String(criadoEm || "")) : a;
-  return !isNaN(t) && agora.getTime() - t <= 30 * 60e3;
+  return !isNaN(t) && agora.getTime() - t <= 90 * 60e3;
 }
 /* FIS-057: a venda mudou depois da nota? Compara só itens e total (o pagamento pode mudar sem mexer na nota, ex.: saldo recebido depois).
    Só avisa; não decide o que fazer (isso depende da contadora). */
