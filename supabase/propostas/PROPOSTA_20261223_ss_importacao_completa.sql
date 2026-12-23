@@ -44,7 +44,7 @@ begin
     end if;
     tipo_ := 'ERRO_NA_GRAVACAO';                                            -- daqui em diante, qualquer erro desfaz a rodada inteira
     for x in select * from jsonb_array_elements(p->'vendas') loop
-      n := (x->>'num')::int; val := (x->>'valor')::numeric/100; tro := coalesce((x->>'troca')::numeric,0)/100;
+      n := (x->>'num')::int; val := round((x->>'valor')::numeric/100,2); tro := round(coalesce((x->>'troca')::numeric,0)/100,2);
       select * into v from public.ss_vendas z where z.num = n;
       if found and (abs(coalesce(v.valor,v.liq,0) - val) > 0.001 or v.data <> (x->>'data')::date) then s := 'VALOR OU DATA MUDOU NO SS';   -- só avisa
         res := jsonb_build_object('nave',coalesce(v.valor,v.liq),'ss',val,'data_nave',v.data,'data_ss',x->>'data');
@@ -62,14 +62,14 @@ begin
           select coalesce(sum((q->>'valor')::numeric),0)/100, count(*) into sp, tp from jsonb_array_elements(x->'pagamentos') q;
           if ni = 0 and ti > 0 and si = val + tro then                       -- item inteiro: o que o cliente pagou + o crédito de troca usado
             insert into public.ss_vendas_itens(venda,data,ref,produto,qtd,unit,total,funcionaria,dados)
-            select n,(x->>'data')::date,nullif(i->>'ref',''),i->>'produto',(i->>'qtd')::numeric,(i->>'unit')::numeric/100,(i->>'total')::numeric/100,x->>'func',
-              jsonb_build_object('qtd',(i->>'qtd')::numeric,'ref',i->>'ref','data',x->>'data','unit',(i->>'tabela')::numeric/100,'unit_liq',(i->>'unit')::numeric/100,'total',(i->>'total')::numeric/100,'venda',n,'ajuste',i->>'ajuste','desc_acres',i->>'desc_acres','produto',i->>'produto','funcionaria',x->>'func','lote',p_lote)
+            select n,(x->>'data')::date,nullif(i->>'ref',''),i->>'produto',(i->>'qtd')::numeric,round((i->>'unit')::numeric/100,2),round((i->>'total')::numeric/100,2),x->>'func',
+              jsonb_build_object('qtd',(i->>'qtd')::numeric,'ref',i->>'ref','data',x->>'data','unit',round((i->>'tabela')::numeric/100,2),'unit_liq',round((i->>'unit')::numeric/100,2),'total',round((i->>'total')::numeric/100,2),'venda',n,'ajuste',i->>'ajuste','desc_acres',i->>'desc_acres','produto',i->>'produto','funcionaria',x->>'func','lote',p_lote)
             from jsonb_array_elements(x->'itens') with ordinality o(i,ord) order by ord;
             it := it + ti; ei := si; ni := ti;
           end if;
           if np = 0 and tp > 0 and sp = val then
             insert into public.ss_vendas_pagamentos(venda,forma,valor,lancamento,dt,dados)
-            select n,q->>'forma',(q->>'valor')::numeric/100,q->>'lancamento',to_date(q->>'lancamento','DD/MM/YYYY'),(q || jsonb_build_object('valor',(q->>'valor')::numeric/100,'venda',n,'lote',p_lote))
+            select n,q->>'forma',round((q->>'valor')::numeric/100,2),q->>'lancamento',to_date(q->>'lancamento','DD/MM/YYYY'),(q || jsonb_build_object('valor',round((q->>'valor')::numeric/100,2),'venda',n,'lote',p_lote))
             from jsonb_array_elements(x->'pagamentos') with ordinality o(q,ord) order by ord;
             pg := pg + tp; ep := sp; np := tp;
           end if;

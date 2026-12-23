@@ -21,7 +21,7 @@ SUITES = [
     ('fiscal-telas', [PY, 'testes/fiscal_telas.py']), ('acessorios', [PY, 'testes/acessorios.py']), ('venda-cancelada', [PY, 'testes/venda_cancelada.py']),
     ('dois-aparelhos', [PY, 'testes/venda_dois_aparelhos.py']), ('trofeu', [PY, 'testes/trofeu_meta.py']), ('regressao', [PY, 'testes/regressao_main_vs_branch.py']),
     ('guardian-banco', [PY, 'testes/guardian_banco.py']),
-    ('ss-importacao', [PY, 'testes/ss_importacao.py']),
+    ('ss-importacao', [PY, 'testes/ss_importacao.py']), ('ss-leitor', [PY, 'testes/ss_leitor.py']),
     ('impressao', [PY, 'fonte/impressao-assinada/teste_assinatura.py']),
 ]
 BANCO = [('banco-seguranca', [PY, 'testes/banco/teste_seguranca.py']), ('banco-adversarial', [PY, 'testes/banco/teste_adversarial.py'])]
