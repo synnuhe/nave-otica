@@ -28,6 +28,14 @@ O Synnuhê vai trocar o SS Ótica por este sistema:
 - Juntar à `main` = publicar. Só com o OK do Synnuhê, depois de dizer a ele **tudo** o que vai junto: listar `git log --oneline origin/main..HEAD` e as mudanças de cada frente.
 - Mudou área fiscal, `fluxo.js` da Gestão ou segurança? O portão reprova em `liberacoes` até a autorização dele ser registrada em `testes/liberacoes.json`
   (impressão digital: `python3 testes/portao.py --digitais`). Registrar **só depois** da autorização e com as palavras dela. Nunca registrar por conta própria.
+- **Regra "Main protegida (NAVE)" ativa desde 23/12/2026, 13h57, sem exceções, nem para a conta de dono.** Provado no mesmo dia: push direto recusado, pull request reprovado bloqueado, aprovado integrado sem outra pessoa.
+- **Passo a passo para integrar (qualquer frente):**
+  1. `git fetch`; na sua branch, juntar a `origin/main` atual; rodar o portão local; enviar a branch.
+  2. Abrir o pull request: `gh api -X POST repos/synnuhe/nave-otica/pulls -f title=… -f head=… -f base=main -f body=…`. O corpo lista tudo o que vai junto, por frente.
+  3. Esperar o `portao` (cerca de 7 minutos). "Reprovado" se corrige na alteração, nunca na regra.
+  4. Se a `main` andou, atualizar a branch e esperar de novo: só entra branch atualizada. Uma frente integra por vez.
+  5. Com o OK do Synnuhê: juntar por merge ou squash, com o `sha` conferido. Depois, anotar no quadro das frentes.
+- **O GitHub NÃO protege o Supabase.** Migração e Edge Function vão direto para o banco. Continuam valendo: prova em homologação, desfazer pronto, uma por vez e autorização específica do Synnuhê.
 - Proibido: desligar ou mudar a regra da `main`, o workflow ou a fonte do Pages; push direto ou forçado; `continue-on-error`; tirar teste da lista; alterar teste ou evidência para passar.
 - Emergência: Actions > "Voltar versão" volta o app a um commit que já foi a `main`, sem tocar no banco.
 

@@ -382,10 +382,12 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 
 ## I. GUARDIAN (vigilância e continuidade; Fase B autorizada em 23/12/2026)
 
-### OPS-001 · Publicação · P1 · Integração autorizada pelo Synnuhê em 23/12/2026
+### OPS-001 · Publicação · P1 · Níveis 1 e 2 ativos e provados em 23/12/2026; falta o nível 3 (Pages)
 - **Defeito comprovado:** o `rodar-tudo.sh` passava cada teste por `| tail`; com uma regra fiscal quebrada de propósito, 3 testes reprovaram e o roteiro terminou com código 0. O GitHub Pages publicava todo push na `main`, sem teste, e a `main` não tinha proteção.
 - **Três níveis:** (1) `testes/portao.py` termina com erro se algo reprova; (2) a `main` exige pull request com a verificação `portao`, sem push forçado nem exclusão; (3) o job `publicar` de `.github/workflows/portao.yml` só roda depois de `portao` e `pacote`.
 - **Regra da `main`** (revisada em 23/12/2026): pull request obrigatório, 0 aprovações de outra pessoa, verificação `portao` (GitHub Actions) aprovada e branch atualizada; sem push forçado, sem exclusão, sem exceções. Junta por merge ou squash; rebase fica de fora para todo commit da `main` ter passado pelo portão.
+- **Provas da regra (23/12/2026, 13h58 a 14h05):** push direto na `main` com commit vazio recusado (GH013); pull request 4, com falha inofensiva, bloqueado enquanto o teste rodava e depois de reprovado, por merge e por squash; pull request 3, só documentação, aprovado e integrado sem revisor (`4e603ce`). Push forçado e exclusão estão bloqueados na configuração; não foram tentados, por segurança.
+- **Não coberto pela regra:** migrações e Edge Functions do Supabase, que não passam pelo GitHub.
 - **Se a regra travar tudo:** só o Synnuhê, pelo procedimento RB-09 do manual de emergência (documento privado). Nenhuma conversa desliga a regra.
 - **Volta rápida:** Actions > "Voltar versão". Estável de referência: `c67c12f` (22/12/2026 23:09).
 - **Nível 3 só vale com** Settings > Pages > Source = GitHub Actions (só o Synnuhê). Enquanto não trocar, o job `publicar` reprova de propósito e avisa.
