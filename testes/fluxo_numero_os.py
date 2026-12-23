@@ -20,6 +20,8 @@ with sync_playwright() as p:
     pg.evaluate("p => localStorage.setItem('nave-nuvem-reserva', JSON.stringify({[p]:[42]}))", pref)
     os1 = pg.evaluate('novaVenda(EQUIPE[0]); S.os')
     ok(os1 == 'OS%s0042' % pref, 'com reserva: %s' % os1)
+    ok(pg.evaluate('novaVenda(EQUIPE[0]); S.os') == os1, 'venda vazia devolve o número para a próxima')
+    pg.fill('#nome', 'CLIENTE EXEMPLO'); pg.wait_for_timeout(300)
     os2 = pg.evaluate('novaVenda(EQUIPE[0]); S.os')
     apar = pg.evaluate('NaveNuvem.status().aparelho')
     ok(os2 == 'OS%s0043-P%s' % (pref, apar[-3:].upper()), 'sem reserva: %s (aparelho %s)' % (os2, apar))

@@ -6,6 +6,11 @@ let falhas = 0; const ok = (c, m) => { if (!c) { falhas++; console.log('FALHOU:'
 const it = (n, v, q = 1, extra = {}) => ({ n, ref: 'X' + n, tipo: 'armacao', desc: 'Arm ' + n, qtd: q, vBruto: v, vDesc: 0, vLiq: v, cad: 'ss', ncm: '90031100', ...extra });
 const venda = (itens, total, pags) => ({ os: 'OSTE0001', total, pags, fiscal: { v: 1, total, itens } });
 
+/* bolinha com o código do SS: o código sai na nota e o NCM continua o definido pela gerência, não o do cadastro */
+{ const v = venda([it(1, 159.9, 1, { ref: '0055', cad: 'loja', ncm: null })], 159.9, [{ meio: 'Pix', valor: 159.9 }]), cat = { '0055': { ncm: '90031990', grupo: 'Armações' } };
+  const x = montaNFCe(v, { ...cfg, ncm_padrao: { bolinha: '90031100' } }, cat).payload.items[0];
+  ok(x.codigo_produto === '0055' && x.codigo_ncm === '90031100', 'bolinha: código do SS na nota, NCM da gerência'); }
+
 /* A1 — quantidade > 1 sem valor unitário exato: qtd × unitário tem de bater com o valor bruto (rejeição 629 da Sefaz) */
 { const m = montaNFCe(venda([it(1, 100, 7)], 100, [{ meio: 'Pix', valor: 100 }]), cfg, {});
   const x = m.payload.items[0];

@@ -79,7 +79,8 @@ export function montaNFCe(r: any, cfg: any, cat: Record<string, any>, op: { cpf?
     /* ajustes da gerência por código (nave_config fiscal.ajustes): corrigem o cadastro errado do SS sem mexer no SS */
     const aj = it.ref && cfg.ajustes ? cfg.ajustes[String(it.ref).toUpperCase()] : null;
     if (aj && aj.naoVende) problemas.push(`Item ${it.n} "${it.desc}": é material de loja (${aj.obs || "não é para venda"}). Tirar da venda.`);
-    let ncm = so((aj && aj.ncm) || it.ncm || (c && c.ncm) || it.ncmSug || "");
+    /* bolinha: o código do SS vai na nota, mas o NCM segue o que a gerência definiu (o cadastro do SS diverge em 7 das 8 cores: FIS-075) */
+    let ncm = so((aj && aj.ncm) || it.ncm || (it.cad === "loja" && ncmPad.bolinha) || (c && c.ncm) || it.ncmSug || "");
     if (!ncm && c && /j[oó]ia|bijou|semijoia/i.test(String(c.grupo || "")) && ncmPad.bijuteria) ncm = so(ncmPad.bijuteria);
     const tipoF = (aj && aj.tipo) || it.tipo;
     if (!ncm && /contato/i.test(it.desc)) ncm = ncmPad.lente_contato || "";

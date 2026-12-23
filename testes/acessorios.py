@@ -61,7 +61,7 @@ with sync_playwright() as pw:
     pg.evaluate("show('venda')"); pg.fill('#nome', ''); pg.wait_for_timeout(200)
     pg.click('[data-canal="atacado"]'); pg.wait_for_timeout(500); ok(pg.is_visible('[data-arm="3"][data-dot="preta"]') and pg.is_visible('[data-dprc="preta"] >> visible=true'), 'atacado: as bolinhas aparecem na hora, com preço'); foto(pg, 'ac-8-atacado')
     pg.click('[data-canal="varejo"]'); pg.wait_for_timeout(400); ok('quitada' not in pg.inner_text('#s-venda') and 'Nada na venda ainda' in pg.inner_text('#s-venda') and pg.is_hidden('#sec-armacoes'), 'voltar ao varejo sem itens: não diz "quitada"')
-    pg.click('[data-canal="atacado"]'); pg.wait_for_timeout(300); pg.click('[data-arm="3"][data-dot="preta"]'); pg.click('[data-canal="varejo"]'); pg.wait_for_timeout(300); ok(pg.is_visible('#sec-armacoes') and pg.evaluate("S.res.tot") > 0, 'bolinha escolhida não se perde ao trocar o canal'); pg.evaluate("tiraCat('armacoes')"); pg.wait_for_timeout(200)
+    pg.click('[data-canal="atacado"]'); pg.wait_for_timeout(300); pg.click('[data-arm="3"][data-dot="preta"]'); pg.click('[data-canal="varejo"]'); pg.wait_for_timeout(300); ok(pg.evaluate("fiscalVenda([],S.res).itens.map(i=>[i.ref,i.qtd,i.cad])") == [['0055', 1, 'loja']], 'pela tela: a bolinha preta entra com o código 0055'); ok(pg.is_visible('#sec-armacoes') and pg.evaluate("S.res.tot") > 0, 'bolinha escolhida não se perde ao trocar o canal'); pg.evaluate("tiraCat('armacoes')"); pg.wait_for_timeout(200)
     pg.click('[data-cat="acessorios"]'); pg.wait_for_timeout(900)
     ok(pg.locator('#sec-acessorios .dchip').count() == 0 and pg.inner_text('#acRes') == '', 'tela limpa: nenhuma lista antes de digitar')
     pg.click('#semNome'); ok(pg.input_value('#nome') == 'Consumidor' and pg.is_hidden('#semNomeBox'), 'venda sem identificar o cliente')
@@ -104,6 +104,11 @@ with sync_playwright() as pw:
     pg.click('#feitoCupom'); pg.wait_for_timeout(1500); ok(pg.locator('#cfSem').count() == 1 and not pg.is_checked('#cfSem'), 'cupom: a pergunta do CPF começa sem resposta'); foto(pg, 'ac-6-cpf')
     pg.click('[data-cf="emitir"]'); pg.wait_for_timeout(300); ok('Digite o CPF ou marque' in pg.inner_text('#cfM'), 'não emite sem perguntar do CPF'); ok(not [1 for m, c, b in PED if b.get('acao') == 'emitir'], 'nada foi enviado antes da resposta')
     pg.check('#cfSem'); pg.click('[data-cf="emitir"]'); pg.wait_for_timeout(600); e = [b for m, c, b in PED if b.get('acao') == 'emitir']; ok(len(e) == 1 and e[0]['cpf'] == '' and e[0]['quem'] == 'juliana', 'emite sem CPF, no nome da vendedora')
+    a = pg.evaluate('''async()=>{const P=CanvasRenderingContext2D.prototype,o=P.fillText,b=S.regs[0],k='preta',L=[];
+      const f=fiscDot(k,319.8,{qtd:2,vUnit:159.9}),r={...b,total:319.8,pags:[{meio:'Pix',valor:319.8}],acs:[],itens:[['Armação avulsa · 2× preta',319.8,'','armacoes']],arms:[{ref:DOTS[k].cod,d:'Armação preta',q:2,p:159.9}]};
+      P.fillText=function(t){L.push(String(t));return o.apply(this,arguments)};try{await viaTermica(r,8)}finally{P.fillText=o}
+      return [f.ref,f.desc,viaItens(r).map(i=>i.t),L.some(t=>t.includes('0055 Armação')),Object.entries(DOTS).filter(([,d])=>!d.cod).map(([k])=>k)]}''')
+    ok(a[0] == '0055' and a[1] == 'Armação para óculos (preta)' and a[2] == ['Armações', '0055 Armação preta · 2 × 159,90'] and a[3], 'bolinha preta: código 0055 do SS no comprovante e no item da nota'); ok(a[4] == ['rosa', 'clipon', 'clippromo'], 'sem código confirmado: só rosa e clip-on')
     tel = nav.new_context(viewport={'width': 390, 'height': 844}, service_workers='block'); tel.route('**/*', rota); tel.add_init_script("localStorage.setItem('nave-nuvem-sessao', JSON.stringify({access:'a',refresh:'r',expira:Date.now()+36e5,email:'loja@teste.invalid'}));")
     c = tel.new_page(); c.on('pageerror', lambda x: er.append(str(x))); c.goto(base + 'index.html'); c.wait_for_timeout(1500); c.evaluate("abreEntrada()"); c.click('#enBt')
     for d in '1470': c.click('#enKp button[data-k="%s"]' % d)

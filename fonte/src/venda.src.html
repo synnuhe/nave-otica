@@ -1930,9 +1930,10 @@ function novaVenda(e){
 
 /* ---------- conjunto óptico (par 1 e par 2) ---------- */
 /* armação: catálogo por código, loja sem marca (bolinhas) ou do cliente */
-const DOTS={azul:{nome:'Bolinha azul',preco:null,cls:'az',soAtac:true},amarela:{nome:'Bolinha amarela',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',preco:89.90,cls:'v'},
-  verde:{nome:'Bolinha verde',preco:99.00,cls:'vd'},prata:{nome:'Bolinha prata',preco:99.00,cls:'pr'},laranja:{nome:'Bolinha laranja',preco:99.00,cls:'la'},
-  preta:{nome:'Bolinha preta',preco:159.90,cls:'p'},marrom:{nome:'Bolinha marrom',preco:189.90,cls:'ma'},rosa:{nome:'Bolinha rosa',preco:null,cls:'ro',soAtac:true},
+/* cod: código do produto no catálogo do SS (conferido por cor e preço de atacado em 22/12/2026); rosa e clip-on ainda sem código confirmado */
+const DOTS={azul:{nome:'Bolinha azul',cod:'0019',preco:null,cls:'az',soAtac:true},amarela:{nome:'Bolinha amarela',cod:'0025',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',cod:'92',preco:89.90,cls:'v'},
+  verde:{nome:'Bolinha verde',cod:'0029',preco:99.00,cls:'vd'},prata:{nome:'Bolinha prata',cod:'0035',preco:99.00,cls:'pr'},laranja:{nome:'Bolinha laranja',cod:'0039',preco:99.00,cls:'la'},
+  preta:{nome:'Bolinha preta',cod:'0055',preco:159.90,cls:'p'},marrom:{nome:'Bolinha marrom',cod:'116',preco:189.90,cls:'ma'},rosa:{nome:'Bolinha rosa',preco:null,cls:'ro',soAtac:true},
   clipon:{nome:'Clip-on',preco:280.00,cls:'clip'},clippromo:{nome:'Clip-on promoção',preco:180.00,cls:'clip'}};
 /* ATACADO (tabela da loja enviada pelo Synnuhê em 12/12/2026): preço próprio por bolinha, não é desconto do varejo.
    Cliente de atacado pode ter preço especial por bolinha, lançado só pela gerência em Gerência › 📦 Atacado
@@ -2848,7 +2849,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-arm]');if(
   if(i==='3'&&b.dataset.dot==='outra'){S.qtd3={};carrinhoUI();}
   if(b.dataset.dot&&S.dot[i]===b.dataset.dot){S.dot[i]=null;$('arm'+i).value='';$('armP'+i).value='';armModoUI(i);status();return;} /* tocar de novo na mesma: desmarca */
   if(b.dataset.dot){S.dot[i]=b.dataset.dot;const d=DOTS[b.dataset.dot];
-    if(d){$('armP'+i).value=fmtP(precoDot(b.dataset.dot));$('arm'+i).value='Loja sem marca · '+d.nome.toLowerCase();}else{$('armP'+i).value='';$('arm'+i).value='Loja sem marca · outra bolinha';$('armP'+i).focus();}
+    if(d){$('armP'+i).value=fmtP(precoDot(b.dataset.dot));$('arm'+i).value='Loja sem marca · '+d.nome.toLowerCase()+(d.cod?' · '+d.cod:'');}else{$('armP'+i).value='';$('arm'+i).value='Loja sem marca · outra bolinha';$('armP'+i).focus();}
     armModoUI(i);status();}});
 [1,2,3].forEach(i=>{$('armCod'+i).addEventListener('input',()=>{armCodigo(i);});armCodigo(i);armModoUI(i);});
 $('copiaRx').onclick=()=>{['OD','OE'].forEach(o=>['esf','cil','eixo','add'].forEach(c=>{$(`rx2-${o}-${c}`).value=val(`rx1-${o}-${c}`);
@@ -3540,11 +3541,13 @@ function fiscItem(tipo,desc,vBruto,extra){const v=r2(vBruto);return Object.assig
 function fiscDesconto(alvo,d){d=r2(d);if(!(d>0)||!alvo)return;const A=(Array.isArray(alvo)?alvo:[alvo]).filter(x=>x.vLiq>0);if(!A.length)return;
   const base=A.reduce((t,x)=>t+x.vLiq,0);let resto=d;
   A.forEach((x,i)=>{let p=i===A.length-1?resto:r2(d*x.vLiq/base);p=Math.min(p,x.vLiq);x.vDesc=r2(x.vDesc+p);x.vLiq=r2(x.vBruto-x.vDesc);resto=r2(resto-p);});}
+const nomeDot=k=>/^Bolinha /.test(DOTS[k].nome)?'Armação para óculos ('+DOTS[k].nome.slice(8)+')':'Armação '+DOTS[k].nome;
+function fiscDot(k,v,x){return fiscItem('armacao',nomeDot(k),v,Object.assign({cad:'loja',ref:DOTS[k].cod||'BOLINHA-'+String(k).toUpperCase()},x||{}));}
 function fiscArm(i,v){const txt=(val('arm'+i)||'').trim(),ref=S.autoP&&S.autoP[i];
   if(i==3&&S.armModo[3]==='loja'){const Q=Object.entries(S.qtd3||{}).filter(([k,q])=>q>0&&DOTS[k]);
-    if(Q.length){const L=Q.map(([k,q])=>{const pu=r2(precoDot(k));return fiscItem('armacao','Armação loja sem marca · '+DOTS[k].nome.toLowerCase(),pu*q,{qtd:q,vUnit:pu,cad:'loja',ref:'BOLINHA-'+k.toUpperCase()});});
+    if(Q.length){const L=Q.map(([k,q])=>{const pu=r2(precoDot(k));return fiscDot(k,pu*q,{qtd:q,vUnit:pu});});
       const soma=r2(L.reduce((t,x)=>t+x.vBruto,0)),dif=r2(v-soma);if(dif){const u=L[L.length-1];u.vBruto=r2(u.vBruto+dif);u.vLiq=r2(u.vLiq+dif);u.vUnit=r2(u.vBruto/u.qtd);}return L;}}
-  if(S.dot&&S.dot[i]&&DOTS[S.dot[i]])return fiscItem('armacao','Armação loja sem marca · '+DOTS[S.dot[i]].nome.toLowerCase(),v,{cad:'loja',ref:'BOLINHA-'+String(S.dot[i]).toUpperCase()});
+  if(S.dot&&S.dot[i]&&DOTS[S.dot[i]])return fiscDot(S.dot[i],v);
   if(ref&&txt.includes(String(ref))){const x=SS.arm&&SS.arm.get(String(ref).toUpperCase());return fiscItem('armacao',txt,v,{cad:'ss',ref:String(ref),grupo:x&&x.grupo||null});}
   return fiscItem('armacao',txt?'Armação · '+txt:'Armação',v,{cad:'digitado'});}
 function fiscLente(sel,v){if(!sel)return fiscItem('lente','Lente',v,{un:'PAR'});
@@ -3604,6 +3607,7 @@ function registraVenda(semPag,entReg){setTimeout(grava,0);
     fichas:fichasTodas,recFotos:[...(S.recFotos||[])]});
   try{S.regs[0].fiscal=fiscalVenda(lista,R);}catch(e){console.error('fiscal',e);S.regs[0].fiscal={v:1,itens:[],erro:String(e&&e.message||e),pend:['Itens da nota não montados: conferir esta venda']};}
   vaFim(S.os);
+  if(S.cats.has('armacoes')&&carrinhoTxt())S.regs[0].arms=Object.entries(S.qtd3).filter(([k,q])=>q>0&&DOTS[k]).map(([k,q])=>({ref:DOTS[k].cod||null,d:'Armação '+DOTS[k].nome.replace(/^Bolinha /,''),q,p:r2(precoDot(k))}));
   if(S.cats.has('acessorios')&&acLinhas().length)S.regs[0].acs=acLinhas().map(i=>({ref:i.ref,d:i.d,q:i.q,p:i.p,pt:i.pt,un:i.un}));
   if(entReg){const r0=S.regs[0];r0.entBaixa=entReg;r0.eventos.push([Date.now(),`Entrada de ${entReg.pct}% (abaixo de 30%) · fechada por ${S.pessoa[1]} · comissão só conta quando o cliente pagar`]);}
   if(semPag){const r0=S.regs[0];r0.semPag=true;r0.semPagDesde=Date.now();r0.semPagMotivo=semPag;r0.eventos.push([Date.now(),'Cliente ainda não pagou ('+semPag+') · venda guardada por '+S.pessoa[1]]);}
@@ -4223,7 +4227,7 @@ function fichaDaVenda(i,sub){
   const dono=S.paraQuem&&S.paraQuem.tipo==='familiar'&&S.paraQuem.nome?S.paraQuem.nome:val('nome');
   return {sub,os:S.os,cliente:i===2&&familia()?val('familiar'):dono,data:Date.now(),fab:o.fab?FAB[o.fab].nome:'',produto:o.produto||'',familia:o.familia||'',
     material:o.material||'',linha:o.linha||'',trat:o.tratamento||'',cod:o.cod||'',
-    arm:val('arm'+i),armOrigem:modo==='cli'?'Própria do cliente':modo==='loja'?'Da loja · sem marca':'Da loja · catálogo',armCod:modo==='cat'?val('armCod'+i).toUpperCase():'',
+    arm:val('arm'+i),armOrigem:modo==='cli'?'Própria do cliente':modo==='loja'?'Da loja · sem marca':'Da loja · catálogo',armCod:modo==='cat'?val('armCod'+i).toUpperCase():modo==='loja'&&DOTS[S.dot[i]]?DOTS[S.dot[i]].cod||'':'',
     rx,md,obs:val('obs'+i),par:promoAtiva()?(i===1?'1º par':familia()?'2º par · dobro família':'2º par · promoção em dobro'):''};
 }
 function fichaExemplo(sub,os,cliente,o,f){
@@ -4310,7 +4314,7 @@ const faltaRetirar=r=>fichasDe(r).filter(f=>!(f.st>=3));
 const nadaRetirar=r=>!faltaRetirar(r).length&&saldoDe(r)<=0.004;
 function viaPrevisao(r){const F=faltaRetirar(r);if(!F.length)return null;let m=0;F.forEach(f=>{const t=prevFicha(r,f);if(t>m)m=t;});return m||null;}
 function viaItens(r){const lim=x=>String(x||'').replace(/<em class="cod">([^<]*)<\/em>/g,' · $1').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
-  return (r.itens||[]).filter(([,v,t])=>t!=='s'&&t!=='falta'&&!(t===''&&!v&&v!==0)).flatMap(([k,v,t])=>/^Acessórios/.test(lim(k))&&v>0&&(r.acs||[]).length?[{t:'Acessórios',v:null,cab:true},...r.acs.map(i=>({t:(i.ref?i.ref+' ':'')+(i.d||'Outro item')+' · '+i.q+' '+(i.un||'UN')+' × '+fmtP(+i.p||0),v:r2(i.q*i.p),cab:false,neg:false}))]:[{t:lim(k),v,cab:t==='h'||t==='och',neg:v!=null&&v<0}]);}
+  return (r.itens||[]).filter(([,v,t])=>t!=='s'&&t!=='falta'&&!(t===''&&!v&&v!==0)).flatMap(([k,v,t])=>/^Armação avulsa/.test(lim(k))&&v>0&&(r.arms||[]).length&&Math.abs(r.arms.reduce((x,i)=>x+i.q*i.p,0)-v)<0.01?[{t:'Armações',v:null,cab:true},...r.arms.map(i=>({t:(i.ref?i.ref+' ':'')+i.d+' · '+i.q+' × '+fmtP(+i.p||0),v:r2(i.q*i.p),cab:false,neg:false}))]:/^Acessórios/.test(lim(k))&&v>0&&(r.acs||[]).length?[{t:'Acessórios',v:null,cab:true},...r.acs.map(i=>({t:(i.ref?i.ref+' ':'')+(i.d||'Outro item')+' · '+i.q+' '+(i.un||'UN')+' × '+fmtP(+i.p||0),v:r2(i.q*i.p),cab:false,neg:false}))]:[{t:lim(k),v,cab:t==='h'||t==='och',neg:v!=null&&v<0}]);}
 function desenhaVia(c,r,W,H,logo){const s=W/210;const mm=x=>x*s;
   const F=(pt,w)=>c.font=(w||400)+' '+mm(pt*0.3528)+'px -apple-system,"Helvetica Neue",Arial,sans-serif';
   const T=(t,x,y,cor,al)=>{c.fillStyle=cor||'#111';c.textAlign=al||'left';c.fillText(t,mm(x),mm(y));c.textAlign='left';};
