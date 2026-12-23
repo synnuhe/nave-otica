@@ -399,8 +399,13 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 - **Se a regra travar tudo:** só o Synnuhê, pelo procedimento RB-09 do manual de emergência (documento privado). Nenhuma conversa desliga a regra.
 - **Volta rápida:** Actions > "Voltar versão". Estável de referência: `c67c12f` (22/12/2026 23:09).
 - **Nível 3 ativo:** Pages > Source = GitHub Actions desde 23/12/2026 (feito pelo Synnuhê). Primeira publicação pelo caminho novo às 16h20, `29c5818`, versão `2026-12-23 14:40`; 12 arquivos no ar iguais aos da `main`; app, Gestão e Painel sem erro em Chrome e Safari, e o app abrindo sem internet. Num ramo de ensaio com teste reprovado, `pacote` e `publicar` não rodaram (rodada 51417329859).
-- **Falta ensaiar** o "Voltar versão". O job `publicar` reprova se a fonte do Pages voltar a ser a branch.
+- **"Voltar versão" validado em ambiente isolado (23/12/2026), ainda não em produção:** `testes/voltar_versao.py` prova as recusas e um celular simulado que volta e avança de versão com venda aberta, fila e internet caída, sem perder nada. Voltar para antes de 23/12/2026 é recusado (sem portão).
 - **Risco residual:** quem tem a conta de dono pode desligar a regra. Os testes do banco isolado exigem réplica local e aparecem como NAO EXECUTADO.
+
+### OPS-003 · App · P2 · Aberta · 23/12/2026
+- **O quê:** se o site responder com página de erro (por exemplo 503), o app mostra o erro em vez da cópia guardada no aparelho. Só usa a cópia quando o site não responde.
+- **Onde:** `fetch` do `sw.js`, gerado por `fonte/build/build.py`. **Como corrigir:** tratar resposta 5xx como falta de internet. Não corrigido: aguarda autorização.
+- **Prova:** `NAVE_VER_503=1 python3 testes/voltar_versao.py`.
 
 ### OPS-002 · Vigilância · P1 · Testado em homologação, aguardando autorização para o principal · 23/12/2026
 - Sinal de vida do banco, da venda, da impressão e da cópia do SS: `supabase/propostas/PROPOSTA_20261223_guardian_sinal_de_vida.sql` (branch `guardian/sinal-de-vida`). Teste: `testes/guardian_banco.py`.

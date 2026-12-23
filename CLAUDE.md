@@ -37,7 +37,8 @@ O Synnuhê vai trocar o SS Ótica por este sistema:
   5. Com o OK do Synnuhê: juntar por merge ou squash, com o `sha` conferido. Depois, anotar no quadro das frentes.
 - **O GitHub NÃO protege o Supabase.** Migração e Edge Function vão direto para o banco. Continuam valendo: prova em homologação, desfazer pronto, uma por vez e autorização específica do Synnuhê.
 - Proibido: desligar ou mudar a regra da `main`, o workflow ou a fonte do Pages; push direto ou forçado; `continue-on-error`; tirar teste da lista; alterar teste ou evidência para passar.
-- Emergência: Actions > "Voltar versão" volta o app a um commit que já foi a `main`, sem tocar no banco.
+- **Emergência, "Voltar versão" (Actions):** só o Synnuhê autoriza. Aceita apenas commit que já foi a `main` e passou no `portao`, e confere o que a versão pede ao banco. Não toca no banco e não desliga proteção nenhuma.
+  A volta é **provisória**: a `main` continua com o defeito, e qualquer integração o recoloca no ar. Parar as outras frentes e integrar logo o `git revert` por pull request.
 
 ## Cuidados que já causaram bug
 - Nunca usar comentário `//` em código de uma linha só: ele apaga o resto da linha. Use `/* … */`.

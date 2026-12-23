@@ -1,10 +1,12 @@
 # Voltar o app para uma versão anterior (só telas e código; NUNCA mexe no banco). Uso: Actions > Voltar versão > Run workflow.
-# Só aceita commit que já esteve na main. Não roda os testes de novo, para a volta ser rápida numa emergência.
+# Só aceita commit que já foi a main E passou no portão. Não desliga a regra da main, o Pages nem o portão. Travas em testes/portao_voltar.sh.
+# A volta é PROVISÓRIA: a main continua com a versão defeituosa. Logo depois, integrar o git revert por pull request (com portão).
 name: Voltar versão
 on:
   workflow_dispatch:
     inputs:
       commit: { description: 'Código completo do commit bom (40 letras e números)', required: true }
+      motivo: { description: 'Motivo', required: true }
       confirma: { description: 'Escreva VOLTAR', required: true }
 permissions: { contents: read }
 concurrency: { group: publicar, cancel-in-progress: false }
@@ -14,18 +16,20 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions: { contents: read, pages: write, id-token: write }
+    permissions: { contents: read, actions: read, checks: read, pages: write, id-token: write }
     environment: { name: github-pages, url: 'https://app.navelitz.com.br' }
-    env: { COMMIT: '${{ inputs.commit }}', CONFIRMA: '${{ inputs.confirma }}' }
+    env: { COMMIT: '${{ inputs.commit }}', CONFIRMA: '${{ inputs.confirma }}', MOTIVO: '${{ inputs.motivo }}', GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0, persist-credentials: false }
       - name: Confere o pedido e monta a versão antiga
-        run: |
-          [ "$CONFIRMA" = VOLTAR ] || { echo "::error::Faltou escrever VOLTAR."; exit 1; }
-          echo "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Código do commit inválido."; exit 1; }
-          git rev-list --first-parent origin/main | grep -qx "$COMMIT" || { echo "::error::Este commit nunca foi a main."; exit 1; }
-          mkdir ../site && git archive "$COMMIT" | tar -x -C ../site && rm -rf ../site/.github && mv ../site _site && cat _site/versao.txt
+        run: bash testes/portao_voltar.sh
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with: { path: _site }
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - name: Confere no endereço real e deixa o aviso
+        run: |
+          quer=$(tr -d '\r\n' < _site/versao.txt)
+          for i in $(seq 1 40); do tem=$(curl -fsS "https://app.navelitz.com.br/versao.txt?t=$(date +%s)" | tr -d '\r\n' || true); [ "$tem" = "$quer" ] && break; sleep 15; done
+          [ "$tem" = "$quer" ] || { echo "::error::O endereço mostra '$tem' e deveria mostrar '$quer'."; exit 1; }
+          printf '## No ar: versão %s\nCommit: %s\nMotivo: %s\n\n**A volta é provisória.** A main ainda tem a versão defeituosa: qualquer integração a recoloca no ar. Não integrar nada até entrar o git revert.\n' "$quer" "$COMMIT" "$MOTIVO" >> "$GITHUB_STEP_SUMMARY"
