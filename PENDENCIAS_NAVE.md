@@ -248,6 +248,9 @@ Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2
 - Bolinhas: a NAVE usa um NCM único (9003.11.00, definido pela gerência em 19/12). No cadastro do SS só a vermelha tem esse NCM: a azul está com 9003.19.10 e as outras seis com 9003.19.90. A contadora confirmou o 9003.11.00 para plástico ou acetato.
 - Nada foi alterado no tratamento: perguntar o material/NCM de cada cor antes de ativar a emissão.
 
+### VEN-026 · Tela · P3 · Pronto na branch, aguardando aprovação · 22/12/2026
+- No celular, ao rolar a venda, o nome/Sair, o troféu e o "salvo" ficavam em cima do cabeçalho da venda (visto em vídeo do Synnuhê, iPhone). O cabeçalho agora para abaixo deles. Falta: conferir no iPhone real.
+
 ### FIS-074 · Fiscal · P2 · [C] · Pendente · 22/12/2026
 Venda mista: óculos com lente para retirar depois e item levado na hora na mesma OS. Hoje sai um cupom só, na entrega. Confirmar com a contadora se o item levado na hora precisa de cupom no dia.
 

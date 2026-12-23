@@ -820,6 +820,8 @@ html:not(.rn) .etapas::before{top:0!important}
 
 /* enquadramento: nada pode sair pela lateral no iPhone */
 .etapas::before{left:0!important;right:0!important}
+/* celular e iPad em pé: ao rolar, o cabeçalho da venda para embaixo dos botões fixos do topo (nome/Sair, troféu e salvo) */
+@media(max-width:1000px){.etapas{top:calc(env(safe-area-inset-top,0px) + 50px)!important;margin-bottom:24px!important}#s-venda .sec{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 136px)}.etapas::after{content:"";position:absolute;left:-20px;right:-20px;bottom:100%;height:calc(env(safe-area-inset-top,0px) + 52px);background:#050B1D!important;opacity:0;z-index:-1;pointer-events:none}body.rolou .etapas::after{opacity:1}}
 html,body{overflow-x:hidden;max-width:100%}
 .screen{overflow-x:clip;max-width:100vw}
 .conj{grid-template-columns:minmax(0,1fr)!important}
@@ -2619,6 +2621,7 @@ function subOS(n){
 }
 
 /* ---------- etapas ---------- */
+addEventListener('scroll',e=>{const t=e.target===document?document.scrollingElement:e.target;if(t===document.scrollingElement||t.contains($('s-venda')))document.body.classList.toggle('rolou',Math.max(t.scrollTop,scrollY)>24);},{passive:true,capture:true});
 const pv=id=>num(val(id));
 const precoFinal=(p,d)=>{const a=pv(p),b=pv(d);return b>0&&b<=a?b:a};
 function pct(p,d,out){const a=pv(p),b=pv(d);const el=$(out);if(!el)return;el.className='note';
