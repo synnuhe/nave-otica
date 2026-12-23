@@ -258,7 +258,7 @@ Desde 14/12/2026 a NF-e de saída não pode referenciar NFC-e (Ajuste SINIEF 7/2
 - O troféu da meta explode uma vez só, na hora em que a meta de hoje é batida. Antes, ao entrar, a vendedora via em sequência os troféus atrasados (3 dias e a semana). Agora os atrasados são gravados sem explodir e ficam no calendário; tocar mostra de novo.
 - Evidência: `testes/trofeu_meta.py`.
 
-### VEN-029 · PIN e metas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Publicado em 23/12/2026, 14h57, versão 14:40 (`29c5818`, pull request 6) · 23/12/2026
+### VEN-029 · PIN e metas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Publicado em 23/12/2026, 14h56, versão 14:40 (`29c5818`, pull request 6) · 23/12/2026
 - Ao trocar de pessoa tocando no nome (fila, "Trocar pessoa", "Passar venda" ou gerência), a tela mudava, mas a sessão do servidor continuava com a pessoa anterior. Visto no iPhone do Synnuhê: metas da Gláucia com a sessão da Nycole, e o app dizia "sem internet".
 - Agora a sessão do servidor troca junto; confirmar o PIN de uma colega (almoço, folga) continua sem trocar. As metas mostram o motivo certo.
 - Trocar sem internet também deixava a colega anterior aberta no servidor: agora toda troca encerra a sessão antiga. Sem internet, o servidor fica sem ninguém reconhecido ("não verificado") até entrar de novo com o PIN; nunca com a colega anterior.
