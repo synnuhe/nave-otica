@@ -1,0 +1,74 @@
+# Portão e publicação da NAVE (23/12/2026). Regra do Synnuhê: o app só vai para o ar depois que TODOS os testes passam.
+# portao  -> testa (todo pull request e tudo que entra na main). É a verificação obrigatória da main.
+# pacote  -> só existe se o portão aprovou.
+# publicar-> só na main, só com o pacote aprovado. É a ÚNICA porta de publicação (Settings > Pages > Source: GitHub Actions).
+# Mudar este arquivo exige autorização registrada em testes/liberacoes.json.
+name: Portão e publicação
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: portao-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  portao:
+    name: portao
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: '22' }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with: { python-version: '3.12' }
+      - run: pip install playwright==1.63.0 cryptography
+      - name: Testes (qualquer falha reprova)
+        run: python3 testes/portao.py --publicado
+      - name: Prova de que o portão barra falhas plantadas
+        run: git checkout -q . && python3 testes/portao_negativo.py --rapido
+
+  pacote:
+    name: pacote
+    needs: portao
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - name: Monta o que vai para o ar (os mesmos arquivos de sempre, sem o .git)
+        run: mkdir ../site && git archive HEAD | tar -x -C ../site && rm -rf ../site/.github && mv ../site _site && cat _site/versao.txt
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with: { path: _site, retention-days: 30 }
+
+  publicar:
+    name: publicar
+    needs: [portao, pacote]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: { group: publicar, cancel-in-progress: false }
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: 'https://app.navelitz.com.br' }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Confere que esta é a main de agora e que não existe outra porta de publicação aberta
+        run: |
+          atual=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [ "$atual" = "$GITHUB_SHA" ] || { echo "::error::A main já avançou para $atual. Esta rodada é antiga e não publica."; exit 1; }
+          tipo=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          [ "$tipo" = workflow ] || { echo "::error::O GitHub Pages ainda publica direto da branch ($tipo), sem esperar os testes. Trocar em Settings > Pages > Source: GitHub Actions."; exit 1; }
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - name: Confere no endereço real que a versão publicada chegou
+        run: |
+          quer=$(gh api "repos/$GITHUB_REPOSITORY/contents/versao.txt?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw' | tr -d '\r\n')
+          for i in $(seq 1 40); do tem=$(curl -fsS "https://app.navelitz.com.br/versao.txt?t=$(date +%s)" | tr -d '\r\n' || true); [ "$tem" = "$quer" ] && echo "No ar: $tem" && exit 0; sleep 15; done
+          echo "::error::O endereço mostra '$tem' e deveria mostrar '$quer'."; exit 1
