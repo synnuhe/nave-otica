@@ -1631,13 +1631,14 @@ $('resSalva').onclick=async()=>{const p=S.sess,cli=$('resCli').value.trim(),tel=
 setInterval(()=>{if(S.sess&&!document.hidden){tarefasAtualiza();escalaAtualiza();}},60e3);
 setInterval(()=>{if(S.sess&&!document.hidden)resCarrega();},180e3);
 /* 20/12/2026 (Synnuhê): fechou a tela e abriu de novo = pede o PIN (a venda fica guardada). Não bloqueia quando ela só foi tirar foto
-   ou escolher arquivo (câmera/galeria), nem numa olhada rápida de até 15 segundos. */
-const TRAVA={oculto:0,arq:0};
+   ou escolher arquivo (câmera/galeria), nem numa saída curta: até 10 minutos para as funcionárias (Synnuhê, 23/12/2026; antes 15 s).
+   A gerência continua nos 15 segundos até ele decidir o tempo dela. */
+const TRAVA={oculto:0,arq:0},TRAVA_EQUIPE=6e5,TRAVA_GER=15e3;
 {const ck=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file')TRAVA.arq=Date.now();return ck.apply(this,arguments);};}
 document.addEventListener('click',ev=>{if(ev.target&&ev.target.closest&&ev.target.closest('input[type=file],label'))TRAVA.arq=Date.now();},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){TRAVA.oculto=Date.now();return;}
   const fora=Date.now()-TRAVA.oculto,camera=TRAVA.arq&&TRAVA.oculto-TRAVA.arq<120000&&fora<300000;
-  if(S.sess&&TRAVA.oculto&&fora>15000&&!camera){TRAVA.oculto=0;sairSess();return;}
+  if(S.sess&&TRAVA.oculto&&fora>(ehGer(S.sess[0])?TRAVA_GER:TRAVA_EQUIPE)&&!camera){TRAVA.oculto=0;sairSess();return;}
   TRAVA.oculto=0;if(S.sess){tarefasAtualiza();escalaAtualiza();}});
 /* fase 3 (21/12/2026): no modo servidor, a gerência sai sozinha depois de 15 min sem tocar no aparelho (o aparelho da loja é compartilhado
    e a sessão da gerência abre as telas administrativas). Funcionárias seguem como antes. */
