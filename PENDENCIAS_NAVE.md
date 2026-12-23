@@ -86,6 +86,21 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
   é recusada e tudo segue como antes.
 - **Continua aberto (evolução, sem autorização):** a Gestão e rotinas do banco gravam OS sem versão (controle cooperativo).
 
+### VEN-031 · Vendas · P1 · ANTES-OPERAÇÃO-COMERCIAL · Em andamento (pull request, não publicado) · 23/12/2026
+- **O quê (investigação de regressão):** (a) editar uma venda durante o envio tirava OUTRA venda da fila (defeito antigo, anterior à auditoria); (b) resposta perdida gerava conflito falso;
+  (c) pedido sem resposta parava a fila até recarregar; (d) servidor ocupado (408/429) mandava a venda para "não salvas"; (e) erro passageiro na 1ª consulta liberava gravação sem conferir a versão.
+- **Evidência [L]:** `testes/nuvem-rede.test.mjs` (250 rodadas de rede ao acaso; na versão `4594acb` todas as rodadas falham). [I] histórico do banco conferido na réplica. **Falta:** [AF].
+
+### SEG-033 · Segurança · P1 · ANTES-OPERAÇÃO-COMERCIAL · Em andamento (pull request, não publicado) · 23/12/2026
+- **O quê:** PIN preso em "Conferindo…" com rede sem resposta (agora 6 s); duas falhas de rede após o PIN desligavam a identificação; funcionária só repete o PIN depois de 10 min com a tela fechada
+  (decisão do Synnuhê). **Gerência continua em 15 s** até ele aprovar a proposta própria. **Evidência [L]:** `testes/rede_ruim.py`. **Falta:** [AF].
+
+### GES-011 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Em andamento (pull request, não publicado) · 23/12/2026
+- **O quê:** sessão vencida mostrava R$ 0 e "Tudo em dia"; sem internet, a tela "Hoje" mostrava vendas e pessoas de exemplo do protótipo. Agora pede o PIN, mostra traço ou aviso. **Evidência [L]:** `testes/rede_ruim.py`.
+
+### OPS-003 · Operação · P2 · ANTES-OPERAÇÃO-COMERCIAL · Em andamento (pull request, não publicado) · 23/12/2026
+- **O quê:** site com erro 5xx ou sem resposta aparecia no lugar da cópia guardada; sem internet, a conferência de versão recebia a página inteira e recarregava o app. Corrigido no `sw.js`. **Evidência [L]:** `testes/rede_ruim.py`.
+
 ### VEN-016 · Vendas · P3 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
 - **O quê (achado na homologação [HA]):** quando uma OS do banco não tem o número dentro dos dados, o app tenta regravá-la sem número e o banco recusa (aviso "não salvas" na tela).
   Reproduzido de novo em 21/12/2026 com registros de teste da branch (o app envia a OS com número vazio). **Banco principal: 0 casos** (conferido só com leitura).

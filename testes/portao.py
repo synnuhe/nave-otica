@@ -16,7 +16,7 @@ PY = sys.executable; NODE = ['node', '--experimental-strip-types']
 SUITES = [
     ('build-app', [PY, 'fonte/build/build.py']), ('build-gestao', [PY, 'fonte/gestao/build_gestao.py']), ('build-painel', [PY, 'fonte/gestao/build_painel.py']),
     ('nota', NODE + ['supabase/functions/nfe/teste.mjs']), ('nota-montador', NODE + ['testes/nfe-monta-auditoria.test.mjs']), ('nota-funcao', NODE + ['testes/nfe-funcao.test.mjs']),
-    ('nuvem', ['node', 'testes/nuvem-auditoria.test.mjs']),
+    ('nuvem', ['node', 'testes/nuvem-auditoria.test.mjs']), ('nuvem-rede', ['node', 'testes/nuvem-rede.test.mjs']), ('rede-ruim', [PY, 'testes/rede_ruim.py']),
     ('carga', [PY, 'testes/carga_paginas.py']), ('numero-os', [PY, 'testes/fluxo_numero_os.py']), ('pin', [PY, 'testes/fluxo_pin.py']), ('nomes', [PY, 'testes/xss_nomes.py']),
     ('fiscal-telas', [PY, 'testes/fiscal_telas.py']), ('acessorios', [PY, 'testes/acessorios.py']), ('venda-cancelada', [PY, 'testes/venda_cancelada.py']),
     ('dois-aparelhos', [PY, 'testes/venda_dois_aparelhos.py']), ('trofeu', [PY, 'testes/trofeu_meta.py']), ('regressao', [PY, 'testes/regressao_main_vs_branch.py']),

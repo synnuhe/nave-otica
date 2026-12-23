@@ -301,9 +301,9 @@
 
   /* ---------- Autenticação ---------- */
   async function auth(caminho, corpo) {
-    var r = await fetch(URL_SB + '/auth/v1/' + caminho, { method: 'POST',
-      headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-    var j = await r.json().catch(function () { return {}; });
+    var r = await pede(URL_SB + '/auth/v1/' + caminho, { method: 'POST',
+      headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }, 15000);
+    var j = {}; try { j = JSON.parse(r.texto) || {}; } catch (e) {}
     if (!r.ok) throw new Error(j.error_description || j.msg || ('erro ' + r.status));
     return j;
   }
@@ -315,22 +315,57 @@
   async function token() {
     if (!S.sessao) throw new Error('sem login');
     if (Date.now() > S.sessao.expira - 60000) {
-      try { guardarSessao(await auth('token?grant_type=refresh_token', { refresh_token: S.sessao.refresh })); }
+      /* uma renovação por vez: vários pedidos juntos na reconexão usam a mesma */
+      try { await (S.renovando = S.renovando || auth('token?grant_type=refresh_token', { refresh_token: S.sessao.refresh }).then(guardarSessao).finally(function () { S.renovando = null; })); }
       catch (e) { if (/invalid|expired|not found/i.test(e.message)) { S.sessao = null; localStorage.removeItem(K_SESSAO); mostrarLogin(); } throw e; }
     }
     return S.sessao.access;
   }
   function sair() { S.sessao = null; localStorage.removeItem(K_SESSAO); avisar(); mostrarLogin(); }
 
+  /* ---------- Limite de espera e reconexão (23/12/2026, investigação de regressão) ----------
+     Rede que aceita o pedido e nunca responde vale como falta de internet (TypeError com .tempo). Antes o app esperava para sempre:
+     o PIN ficava em "Conferindo…" e a fila de vendas só voltava a andar recarregando.
+     Leitura e fila de envio: o limite dobra a cada estouro seguido (25 s até 120 s), para a rede lenta conseguir terminar.
+     Gravações fora da fila (caixa, metas, cadastro…) seguem SEM limite, como antes: repetir uma delas sem saber se valeu poderia duplicar. */
+  var ESPERA_MIN = 25000, ESPERA_MAX = 120000, espera = ESPERA_MIN, abertos = [];
+  var LEITURAS = /^rpc\/(ges_(dia|mes|sede|painel|vendas|corrida|financeiro|atividade|estoque|clientes_lista|comissoes|comissoes_detalhe|litzcam_mes)|minhas_metas|caixa_ver|caixa_esperado|ss_acessorios|ss_busca_clientes|ss_busca_produtos)$/;
+  function limiteDe(metodo, caminho, fila) {
+    var c = caminho.split('?')[0];
+    if (/^rpc\/(pin_entrar|pin_conferir|pin_sair|sessao_quem)$/.test(c)) return 6000;
+    if (c === 'rpc/proxima_os') return 15000;
+    if (fila) return espera;
+    return metodo === 'GET' || LEITURAS.test(c) ? 60000 : 0;
+  }
+  async function pede(url, op, ms, fila) { /* devolve {status, ok, texto}; o limite vale até o fim do corpo da resposta */
+    if (!ms || typeof AbortController === 'undefined') { var r0 = await fetch(url, op); return { status: r0.status, ok: r0.ok, texto: await r0.text() }; }
+    var c = new AbortController(), eu = { c: c, em: Date.now(), fila: !!fila }, estourou = false, t = setTimeout(function () { estourou = true; c.abort(); }, ms);
+    abertos.push(eu);
+    try {
+      var r = await fetch(url, Object.assign({}, op, { signal: c.signal })), x = await r.text();
+      if (fila) espera = ESPERA_MIN;
+      return { status: r.status, ok: r.ok, texto: x };
+    } catch (e) {
+      if (!c.signal.aborted) throw e;
+      if (estourou && fila) espera = Math.min(ESPERA_MAX, espera * 2);
+      var z = new TypeError('tempo esgotado'); z.tempo = true; throw z;
+    } finally { clearTimeout(t); abertos.splice(abertos.indexOf(eu), 1); }
+  }
+  /* voltou a internet ou a tela: larga os pedidos da sincronização que ficaram pendurados e tenta de novo na hora */
+  function reconecta() {
+    abertos.slice().forEach(function (a) { if (a.fila && Date.now() - a.em > 4000) a.c.abort(); });
+    espera = ESPERA_MIN; sincronizar();
+  }
+
   /* ---------- REST ---------- */
-  async function rest(metodo, caminho, corpo, extra) {
+  async function rest(metodo, caminho, corpo, extra, fila) {
     var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, cb = cabecalhos();
     for (var c in cb) h[c] = cb[c];
     for (var k in (extra || {})) h[k] = extra[k];
-    var r = await fetch(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined });
+    var r = await pede(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined }, limiteDe(metodo, caminho, fila), fila);
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
-    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
-    var txt = await r.text(); return txt ? JSON.parse(txt) : null;
+    if (!r.ok) { var t = r.texto; var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
+    return r.texto ? JSON.parse(r.texto) : null;
   }
 
   /* ---------- Fila de envio (offline primeiro) ---------- */
@@ -348,19 +383,44 @@
     if (S.versoes[it.k] != null) return S.versoes[it.k];
     return S.versoesProntas && !it.forcar ? 0 : null;  /* número que o banco nunca mostrou a este aparelho = OS nova */
   }
+  /* Resposta perdida (23/12/2026): a venda chegou ao banco, mas a resposta não voltou. A nova tentativa ia com a versão antiga e o banco a recusava
+     como "outro aparelho mudou" (conflito falso). Agora cada envio deixa anotado, no aparelho, de que versão partiu e o resumo do que mandou.
+     No 409, o app procura no histórico do banco a versão seguinte: se foi este aparelho, com o mesmo conteúdo, a gravação já valeu. */
+  var K_TENT = 'nave-nuvem-tentativas'; S.tent = ler(K_TENT, {}) || {};
+  function ordena(v) { if (Array.isArray(v)) return v.map(ordena); if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = ordena(v[k]); }); return o; } return v; }
+  function resumo(d) { /* o banco (jsonb) reordena as chaves: o resumo não pode depender da ordem */
+    var s = JSON.stringify(ordena(JSON.parse(JSON.stringify(d === undefined ? null : d)))), a = 0xdeadbeef, b = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    return s.length + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  /* cada tentativa sem resposta: [versão de que partiu (null = mandou sem conferir versão), resumo do conteúdo] */
+  function anotaTentativa(os, vb, h) { var t = S.tent[os] || []; if (!t.some(function (x) { return x[0] === vb && x[1] === h; })) t = t.concat([[vb, h]]).slice(-12); S.tent[os] = t; gravar(K_TENT, S.tent); }
+  function esqueceTentativa(os) { if (S.tent[os]) { delete S.tent[os]; gravar(K_TENT, S.tent); } }
+  /* devolve null (conflito de verdade) ou {v, igual}: v = versão que este aparelho gravou; igual = o que está na fila é exatamente aquilo */
+  async function jaGravada(it) {
+    var t = S.tent[it.k]; if (!t) return null;
+    var livre = t.some(function (x) { return x[0] === null; }), vs = t.map(function (x) { return x[0] + 1; }).filter(function (v, i, l) { return l.indexOf(v) === i; });
+    var L = await rest('GET', 'registros_hist?select=versao,dados,aparelho&os=eq.' + encodeURIComponent(it.k) + (livre ? '' : '&versao=in.(' + vs.join(',') + ')') + '&order=id.desc&limit=20', undefined, undefined, true), m = null;
+    (L || []).forEach(function (l) { if (l.aparelho !== aparelho) return; var h = resumo(l.dados);
+      if (t.some(function (x) { return x[1] === h && (x[0] === null || x[0] + 1 === l.versao); }) && (!m || l.versao > m.v)) m = { v: l.versao, igual: h === resumo(it.d) }; });
+    if (m) return m;
+    return null;
+  }
+  /* tira da fila o item que terminou. Antes tirava "o primeiro": se a mesma venda fosse editada durante o envio, o primeiro já era OUTRA venda, que sumia da fila sem ir ao banco */
+  function tiraDaFila(it) { var i = S.fila.indexOf(it); if (i >= 0) S.fila.splice(i, 1); gravarFila(); return i >= 0; }
   async function enviar() {
     if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
-    S.enviando = true;
+    S.enviando = true; var it = null;
     try {
       /* VEN-001 (21/12/2026): antes de mandar OS, o aparelho que ainda não sabe se o banco confere versão pergunta (consulta vazia, limit=0).
          Sem isso, a 1ª gravação depois da migração (ex.: OS editada sem internet) ia sem conferir a versão. Banco antigo: 400, segue como antes. */
       if (!S.temVersao && S.fila.some(function (x) { return x.t === 'os'; })) {
-        try { await rest('GET', 'registros?select=os,versao_base&limit=0');
+        try { await rest('GET', 'registros?select=os,versao_base&limit=0', undefined, undefined, true);
           S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; if (S.sinc.registros) S.versoes.__antigo = true; gravarVersoes(); setTimeout(sincronizar, 0);
-        } catch (e) { if (e instanceof TypeError) throw e; }
+        } catch (e) { if (e.status !== 400) { it = null; throw e; } } /* só o 400 quer dizer "banco antigo"; erro passageiro do servidor não pode liberar gravação sem conferir a versão */
       }
       while (S.fila.length) {
-        var it = S.fila[0];
+        it = S.fila[0];
         if (it.t === 'os') {
           /* VEN-001 (21/12/2026): aparelho que já tinha OS guardadas antes da migração (__antigo): enquanto relê o banco, uma OS de
              versão ainda desconhecida espera na fila (sem internet ela já esperaria). Antes ia sem conferir a versão e podia sobrescrever
@@ -370,18 +430,26 @@
              it.forcar = a funcionária viu o aviso de conflito e mandou gravar por cima da versão atual (o histórico guarda as duas). */
           var corpo = { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, vb = versaoBase(it);
           if (vb !== null) corpo.versao_base = vb;
-          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') });
+          anotaTentativa(it.k, vb, resumo(it.d));
+          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') }, true);
+          esqueceTentativa(it.k);
           if (resp && resp[0] && resp[0].versao != null) { S.versoes[it.k] = resp[0].versao; gravarVersoes(); }
         }
-        else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
-        else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' });
-        S.fila.shift(); gravarFila();
+        else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' }, true);
+        else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' }, true);
+        tiraDaFila(it); it = null;
       }
       S.online = true;
     } catch (e) {
       S.online = !(e instanceof TypeError); // TypeError = sem rede
-      if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
-        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+      if (it && it.t === 'os' && e.status === 409 && /conflito_versao/.test(String(e.message)) && S.tent[it.k]) {
+        var ja; try { ja = await jaGravada(it); } catch (x) { if (x instanceof TypeError || !x.status || x.status >= 500) { S.online = !(x instanceof TypeError); return; } ja = null; } /* rede ruim: a venda continua na fila e a conferência é refeita */
+        esqueceTentativa(it.k);
+        if (ja) { S.versoes[it.k] = ja.v; gravarVersoes(); if (ja.igual) tiraDaFila(it); setTimeout(enviar, 0); return; }
+      }
+      if (it && e.status && e.status >= 400 && e.status < 500 && [401, 408, 425, 429].indexOf(e.status) < 0) { /* (408/425/429 = servidor ocupado: continua na fila) dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
+        var it0 = tiraDaFila(it) ? it : null, erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+        if (!it0) { setTimeout(enviar, 0); return; } /* editada de novo durante o envio: vale a edição nova, que já está na fila */
         if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
         S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
         if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
@@ -428,7 +496,7 @@
       filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
     else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
     var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
-    var linhas = await rest('GET', q);
+    var linhas = await rest('GET', q, undefined, undefined, true);
     cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
     linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
@@ -444,8 +512,15 @@
     gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
   }
-  async function sincronizar() {
+  /* uma sincronização por vez: com rede ruim, a cada 5 s abria mais uma e elas se acumulavam */
+  function sincronizar() {
+    if (S.sincP) return S.sincQ = S.sincQ || S.sincP.then(function () { S.sincQ = null; return sincronizar(); });
+    S.sincP = sincronizaUma().finally(function () { S.sincP = null; }); return S.sincP;
+  }
+  async function sincronizaUma() {
     if (!S.sessao) return;
+    /* a identificação foi desligada porque a rede barrou os cabeçalhos: confere de tempos em tempos se já passa */
+    if (S.semCab && sessaoValida() && Date.now() - (S.semCabEm || 0) > 60000) { S.semCabEm = Date.now(); S.semCab = false; await testaCabecalho(); }
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
     if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
     try { await enviar(); var n = await puxar('registros', 'os');
@@ -531,10 +606,11 @@
     var vai = function () {
       selo(); avisar();
       if (!S.sessao) mostrarLogin(); else sincronizar();
-      setInterval(function () { if (document.visibilityState !== 'hidden') sincronizar(); }, op.intervalo || INTERVALO);
-      addEventListener('online', function () { S.online = true; sincronizar(); });
+      setInterval(function () { if (document.visibilityState !== 'hidden' && !S.sincP) sincronizar(); }, op.intervalo || INTERVALO);
+      addEventListener('online', function () { S.online = true; reconecta(); });
       addEventListener('offline', function () { S.online = false; avisar(); });
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sincronizar(); });
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reconecta(); });
+      addEventListener('pageshow', function (e) { if (e && e.persisted) reconecta(); });
     };
     document.body ? vai() : addEventListener('DOMContentLoaded', vai);
 
@@ -582,7 +658,8 @@
     catch (e) { return erroPin(e); }
     if (r && r.ok && r.token) {
       marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
-      await testaCabecalho(); avisar();
+      /* a conferência continua em segundo plano; quem digitou o PIN certo não espera por ela mais que 2,5 s */
+      var conf = testaCabecalho(); await Promise.race([conf, new Promise(function (ok) { setTimeout(ok, 2500); })]); avisar();
       return { ok: true, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em };
     }
     if (r && r.erro) marcaV2();
@@ -602,7 +679,14 @@
       try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
       catch (e0) { if (!(e0 instanceof TypeError) || i) { var e = e0; break; } await new Promise(function (ok) { setTimeout(ok, 800); }); }
     }
-    { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+    /* só desliga a identificação se a rede funciona SEM os cabeçalhos e continua barrando COM eles. Antes, duas falhas seguidas de internet
+       bastavam: o servidor deixava de saber quem era a funcionária até o próximo PIN */
+    var barrado = false;
+    if (e instanceof TypeError && !e.tempo) try {
+      await pede(URL_SB + '/auth/v1/health', { headers: { apikey: CHAVE } }, 4000);
+      try { await rest('POST', 'rpc/sessao_quem', {}); return null; } catch (e3) { barrado = e3 instanceof TypeError && !e3.tempo; }
+    } catch (e2) {}
+    { if (barrado) { S.semCab = true; S.semCabEm = Date.now(); evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
   }
   async function sairPin() {
     /* revisão final: apaga a sessão do aparelho ANTES de avisar o servidor — com rede lenta, os pedidos seguintes não levam mais o token */
@@ -641,15 +725,42 @@
   var EQG = { juliana: ['juliana', 'Juliana', 'JU'], glaucia: ['glaucia', 'Gláucia', 'GL'], sandi: ['sandi', 'Sandy', 'SA'], nicole: ['nicole', 'Nycole', 'NY'], gabriele: ['gabriele', 'Gabriele', 'GA'], simone: ['simone', 'Simone', 'SI'] };
   var hoje = new Date();
   var G = window.GES = { ano: hoje.getFullYear(), mesN: hoje.getMonth() + 1, mes: null, hoje: null, sede: null, quem: null, erroMes: '' };
-  function emit() { if (window.__naveRender) window.__naveRender(); }
+  function emit() { try { semNumeros(); } catch (_) {} if (window.__naveRender) window.__naveRender(); }
   G.ehMesAtual = function () { var d = new Date(); return G.ano === d.getFullYear() && G.mesN === d.getMonth() + 1; };
   G.trocaMes = function (k) { var m = G.mesN + k, a = G.ano; if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; } var d = new Date(); if (a > d.getFullYear() || (a === d.getFullYear() && m > d.getMonth() + 1)) return; G.ano = a; G.mesN = m; G.mes = null; emit(); carregaMes(); };
+  /* ---------- 23/12/2026: a Gestão nunca mostra número que não conseguiu conferir ----------
+     Sessão caiu (venceu, foi encerrada ou o servidor recusou): pede o PIN de novo. Antes mostrava "R$ 0" e "Tudo em dia".
+     Falha de internet: os números somem depois de 2 min sem conferir, com aviso no lugar. */
+  var caiu = false, VALE = 120000;
+  G.completo = function () { return !!(G.hoje && G.sede); };
+  function sessaoCaiu() {
+    if (caiu || !G.quem || document.getElementById('gesGate')) return;
+    caiu = true; saiPin(); try { sessionStorage.removeItem('ges-quem'); } catch (_) {}
+    G.mes = G.hoje = G.sede = null; cacheMes = {}; emit(); telaPin('Sua sessão terminou. Digite o PIN para continuar.', G.quem[0]);
+  }
+  G.sessaoCaiu = sessaoCaiu;
+  (function () { var N = window.NaveNuvem, a0 = N && N.api; if (!a0) return;
+    N.api = function () { return a0.apply(N, arguments).catch(function (e) {
+      if (e && e.status === 403 && /so_gerencia/.test(String(e.message)) && G.quem && GERS[G.quem[0]]) sessaoCaiu();
+      throw e; }); }; })();
+  function vigia() { if (document.visibilityState !== 'hidden' && G.quem && servidorPin() && !window.NaveNuvem.sessaoPin()) sessaoCaiu(); }
+  setInterval(vigia, 15000); document.addEventListener('visibilitychange', vigia);
+  function semNumeros() { /* cobre as telas de visualização (cérebro, prédio, salas, Hoje) enquanto não houver dado conferido: a tela "Hoje" do kit mostrava vendas e pessoas INVENTADAS do protótipo */
+    var sem = !!G.quem && !window.GES_EQUIPE && !G.completo() && !document.getElementById('gesGate') && /^(#\/(Sede|Main).*|#\/?|)$/.test(location.hash || '') && !(document.getElementById('fx') && document.getElementById('fx').offsetHeight);
+    var d = document.getElementById('gesSem'); if (!sem) { if (d) d.remove(); return; }
+    if (!d) { var st = document.createElement('style'); st.textContent = '#gesSem{position:fixed;inset:0;z-index:800;background:#EEF2FA;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.5;font:600 17px -apple-system,Inter,system-ui,sans-serif;color:#0E1628}#gesSem button{margin-top:12px;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#2563EB;color:#fff;font:700 15px inherit}';
+      d = document.createElement('div'); d.id = 'gesSem'; d.appendChild(st); d.appendChild(document.createElement('span')); document.body.appendChild(d); }
+    var t = G.erroHoje ? 'e' : 'c'; if (d.dataset.t === t) return; d.dataset.t = t;
+    d.querySelector('span').innerHTML = G.erroHoje ? 'Não consegui conferir os números agora.<br><button type="button">Tentar de novo</button>' : 'Carregando os números da loja…';
+    var b = d.querySelector('button'); if (b) b.onclick = function () { G.erroHoje = ''; semNumeros(); carregaHoje(); carregaMes(); };
+  }
+  setInterval(semNumeros, 500); window.addEventListener('hashchange', function () { setTimeout(semNumeros, 0); });
   var api = function (m, c, b) { return window.NaveNuvem.api(m, c, b); };
   var cacheMes = {};
   async function carregaMes() {
     var k = G.ano + '-' + G.mesN; if (cacheMes[k] && !G.ehMesAtual()) { G.mes = cacheMes[k]; emit(); return; }
-    try { G.erroMes = ''; var r = await api('POST', 'rpc/ges_mes', { p_ano: G.ano, p_mes: G.mesN }); if (G.ano + '-' + G.mesN !== k) return; cacheMes[k] = r; G.mes = r; }
-    catch (e) { G.erroMes = 'Sem conexão com o banco. Tente de novo.'; }
+    try { G.erroMes = ''; var r = await api('POST', 'rpc/ges_mes', { p_ano: G.ano, p_mes: G.mesN }); if (G.ano + '-' + G.mesN !== k) return; cacheMes[k] = r; G.mes = r; G.mesEm = Date.now(); }
+    catch (e) { G.erroMes = 'Sem conexão com o banco. Tente de novo.'; if (G.ano + '-' + G.mesN === k && Date.now() - (G.mesEm || 0) > VALE) { G.mes = null; delete cacheMes[k]; } }
     emit();
   }
   function hhmm(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
@@ -692,8 +803,8 @@
         atras: atras, prontas: prontas, lab: lab, fila: filaAo, clientesAgora: ocup.length, teste: !oficial,
         timeline: log.slice(0, 14).map(function (l) { return { h: hhmm(l[0]), t: nomeDe(l[1]) + ' ' + l[2] }; }),
         ssDia: sede ? +sede.ss_mesmo_dia_semana || 0 : 0 };
-      G.sede = sede || null;
-    } catch (e) { G.erroHoje = 'Sem conexão com o banco.'; }
+      G.sede = sede || null; G.erroHoje = ''; G.em = Date.now();
+    } catch (e) { G.erroHoje = 'Sem conexão com o banco.'; if (Date.now() - (G.em || 0) > VALE) G.hoje = G.sede = null; }
     emit();
   }
   /* valores que todas as telas usam (selo, usuário) */
@@ -734,13 +845,13 @@
     var h = PINH && PINH[q]; return h && sha256(h[0] + ':' + p) === h[1] ? { ok: true } : { ok: false, msg: 'PIN incorreto.' };
   }
   function saiPin() { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); } catch (_) {} }
-  async function telaPin() {
+  async function telaPin(aviso, de) {
     PINH = {};
     if (!servidorPin()) try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae,' + Object.keys(EQG).join(',') + ')'); (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
     catch (e) { var m = String(e && e.message); if (/ 403 |permission denied|42501/.test(m)) { /* banco novo: o resumo dos PINs não sai mais do servidor */ }
       else if (/401|login/.test(m)) { telaLogin(); return; } else { gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; } }
     var temPin = function (q) { return servidorPin() || !Object.keys(PINH).length || !!PINH[q]; };
-    var quem = 'pai', pin = '';
+    var quem = de || 'pai', pin = '';
     var desenha = function (err) {
       gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rubia</button></div>' +
         '<p style="margin:14px 0 6px;font-size:13px;font-weight:700">Equipe (cupom fiscal, OS, clientes e estoque)</p><div class="row" style="grid-template-columns:1fr 1fr 1fr">' + Object.keys(EQG).map(function (k) { return '<button data-eq="' + k + '" class="' + (quem === k ? 'on' : '') + '" style="min-height:42px;font-size:14px">' + EQG[k][1] + '</button>'; }).join('') + '</div>' +
@@ -756,17 +867,27 @@
     var tecla = function (k) { if (conferindo) return; if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
       if (pin.length === 4) { var p = pin, q = quem; conferindo = true; desenha('Conferindo…');
         confPin(q, p).then(function (r) { conferindo = false;
+          if (r.ok && caiu) { voltou(q, p, de); return; }
           if (r.ok) { entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {} guardaChave(q, p); abrir(); return; }
           pin = ''; desenha(r.msg); }); return; }
       desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
-    desenha();
+    desenha(aviso);
+  }
+  /* voltou depois de a sessão cair: a mesma pessoa com algo digitado continua na tela; nos outros casos a página recarrega limpa */
+  async function voltou(q, p, de) {
+    var digitando = [].some.call(document.querySelectorAll('#fx input,#fx textarea'), function (i) { return i.type !== 'date' && i.type !== 'month' && i.type !== 'checkbox' && i.value && i.value !== i.defaultValue; });
+    entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {}
+    var g = document.querySelector('#gesGate .cx p'); if (g) g.textContent = 'Abrindo…';
+    await Promise.race([Promise.resolve(guardaChave(q, p)), new Promise(function (ok) { setTimeout(ok, 3000); })]);
+    if (q !== de || !digitando) { location.reload(); return; }
+    caiu = false; document.getElementById('gesGate').remove(); if (!window.GES_EQUIPE) { carregaMes(); carregaHoje(); }
   }
   /* 20/12/2026: chave do aparelho para os relatórios (Litz Cam) não pedirem o PIN de novo. Só Synnuhê/Rubia; modo equipe apaga. */
   function guardaChave(q, pin) { try { localStorage.removeItem('ges-chave'); } catch (_) {} if (!GERS[q]) return;
-    api('POST', 'rpc/ges_chave_criar', { p_por: q, p_pin: pin }).then(function (c) { if (typeof c === 'string' && c.length > 20) try { localStorage.setItem('ges-chave', JSON.stringify({ q: q, c: c })); } catch (_) {} }).catch(function () {}); }
+    return api('POST', 'rpc/ges_chave_criar', { p_por: q, p_pin: pin }).then(function (c) { if (typeof c === 'string' && c.length > 20) try { localStorage.setItem('ges-chave', JSON.stringify({ q: q, c: c })); } catch (_) {} }).catch(function () {}); }
   function entra(q) { if (GERS[q]) { G.quem = GERS[q]; window.GES_EQUIPE = null; } else { G.quem = EQG[q]; window.GES_EQUIPE = { id: q, nome: EQG[q][1] }; } }
-  function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); if (window.__naveStart) window.__naveStart();
+  function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); semNumeros(); if (window.__naveStart) window.__naveStart();
     if (window.GES_EQUIPE) { var ib = document.getElementById('gIAbtn'); if (ib) ib.remove(); setTimeout(function () { if (window.GESFX) window.GESFX.abre('notas'); }, 50); return; }
     carregaMes(); carregaHoje(); setInterval(function () { if (document.visibilityState !== 'hidden') { carregaHoje(); if (G.ehMesAtual()) carregaMes(); } }, 20000); }
   /* ---------- esqueci a senha: link por e-mail (Supabase) → volta aqui → a pessoa digita a senha nova ---------- */
@@ -3888,7 +4009,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     var pinta = function () { if (F.tela !== 'vivo') return; var G = window.GES || {}, h = G.hoje || {}, P = h.people || [];
       api('POST', 'rpc/ges_dia', { p_data: iso(new Date()) }).then(function (d) { if (F.tela !== 'vivo') return; var L = (d && d.ss) || [], tot = L.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0);
         var stc = { livre: ['Livre', '#14965B', '#E3F6EC'], atend: ['Atendendo', '#2563EB', '#E7EFFF'], pausa: ['Em pausa', '#B7791F', '#FDF3DC'] };
-        M('<div class="c w3 k"><small>Vendido hoje</small><b>' + R(tot) + '</b><em>' + (L.length + (+h.nVendas || 0)) + ' vendas</em></div><div class="c w3 k"><small>Na vez agora</small><b>' + esc(h.vez || '—') + '</b><em>próxima a atender</em></div><div class="c w3 k"><small>Atendendo</small><b>' + P.filter(function (p) { return p.st === 'atend'; }).length + '</b><em>clientes na loja</em></div><div class="c w3 k"><small>OS atrasadas</small><b' + (h.atras ? ' style="color:#D93A4A"' : '') + '>' + (h.atras || 0) + '</b><em>no laboratório</em></div>' +
+        M('<div class="c w3 k"><small>Vendido hoje</small><b>' + (G.hoje ? R(tot) : '—') + '</b><em>' + (G.hoje ? (L.length + (+h.nVendas || 0)) + ' vendas' : 'sem conferir agora') + '</em></div><div class="c w3 k"><small>Na vez agora</small><b>' + esc(h.vez || '—') + '</b><em>próxima a atender</em></div><div class="c w3 k"><small>Atendendo</small><b>' + (G.hoje ? P.filter(function (p) { return p.st === 'atend'; }).length : '—') + '</b><em>clientes na loja</em></div><div class="c w3 k"><small>OS atrasadas</small><b' + (h.atras ? ' style="color:#D93A4A"' : '') + '>' + (G.hoje ? h.atras || 0 : '—') + '</b><em>no laboratório</em></div>' +
           '<div class="c"><h2>Equipe agora</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:6px">' + (P.map(function (p, i) { var c = stc[p.st] || stc.livre; return '<div style="border:1px solid rgba(14,22,40,.08);border-radius:16px;padding:12px;background:#fff"><div style="display:flex;align-items:center;gap:8px">' + avatar(pessoa(p.name)) + '<b style="flex:1">' + esc(p.name) + '</b><span style="font-size:12px;font-weight:800;color:' + c[1] + ';background:' + c[2] + ';padding:3px 8px;border-radius:99px">' + c[0] + '</span></div><div style="color:#4A5670;font-size:13px;margin-top:8px;min-height:34px">' + esc(p.note || '') + '</div><div style="display:flex;justify-content:space-between;font-size:12px;color:#8A95AB;margin-top:6px"><span>' + (i + 1) + 'ª na fila' + (p.tag === 'na vez' ? ' · <b style="color:#14965B">na vez</b>' : '') + '</span><span>' + (p.at || 0) + ' atend. · ' + (p.vd || 0) + ' vendas</span></div></div>'; }).join('') || '<p class="vz">Sem informação da loja agora.</p>') + '</div></div>' +
           '<div class="c w8"><h2>Vendas de hoje</h2><div style="overflow-x:auto;max-height:420px"><table><thead><tr><th>Hora</th><th>Atendente</th><th>Cliente</th><th class="n" style="text-align:right">Valor</th></tr></thead><tbody>' + (L.slice().reverse().map(function (v) { return '<tr><td>' + esc(v.hora || '') + '</td><td>' + avatar(pessoa(v.func)) + esc(pessoa(v.func).nome) + '</td><td>' + esc(v.cliente || 'Consumidor') + '</td><td class="n"><b>' + R(v.valor, 1) + '</b></td></tr>'; }).join('') || '<tr><td colspan="4" class="vz">Nenhuma venda ainda hoje.</td></tr>') + '</tbody></table></div><p class="sub" style="margin-top:8px">Vendas do SS (de hora em hora) e do app.</p></div>' +
           '<div class="c w4"><h2>Acontecendo</h2><table><tbody>' + ((h.timeline || []).slice(0, 12).map(function (x) { return '<tr><td style="width:46px;color:#8A95AB">' + esc(x.h) + '</td><td>' + esc(x.t) + '</td></tr>'; }).join('') || '<tr><td class="vz">Nada registrado hoje.</td></tr>') + '</tbody></table></div>');
@@ -3897,9 +4018,12 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   }
 
   /* ---------- Início (como o Painel do SS): números, o que precisa de você, corrida e os módulos ---------- */
-  function tInicio() { $('fxTop').innerHTML = '<span style="color:#8A95AB;font-weight:650">' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }) + '</span>';
+  /* espera os números da loja (até 8 s): antes o Início era desenhado sem eles, como R$ 0 */
+  function comNumeros() { return new Promise(function (ok) { var t = Date.now(), v = function () { var G = window.GES || {}; if ((G.hoje && G.sede) || G.erroHoje || Date.now() - t > 8000) ok(); else setTimeout(v, 150); }; v(); }); }
+  function tInicio() { var falta = false, sem = function (v) { return function () { falta = true; return v; }; }; $('fxTop').innerHTML = '<span style="color:#8A95AB;font-weight:650">' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }) + '</span>';
     var h0 = new Date();
-    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(h0) }), api('GET', 'nave_config?select=valor&chave=eq.metas').catch(function () { return []; }), api('POST', 'rpc/ges_financeiro', {}).catch(function () { return {}; }), regsNave().catch(function () { return []; }), api('GET', 'ia_perguntas_chefe?select=id,quem,pergunta&resposta=is.null&order=criado_em.desc&limit=20').catch(function () { return []; }), api('POST', 'rpc/caixa_ver', {}).catch(function () { return null; }), api('GET', 'eventos?select=os,detalhes,quem,em&acao=eq.nuvem_recusado&em=gte.' + encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString()) + '&order=em.desc&limit=20').catch(function () { return []; })]).then(function (r) {
+    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(h0) }), api('GET', 'nave_config?select=valor&chave=eq.metas').catch(sem(null)), api('POST', 'rpc/ges_financeiro', {}).catch(sem({})), regsNave().catch(sem([])), api('GET', 'ia_perguntas_chefe?select=id,quem,pergunta&resposta=is.null&order=criado_em.desc&limit=20').catch(sem([])), api('POST', 'rpc/caixa_ver', {}).catch(sem(null)), api('GET', 'eventos?select=os,detalhes,quem,em&acao=eq.nuvem_recusado&em=gte.' + encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString()) + '&order=em.desc&limit=20').catch(sem([])), comNumeros()]).then(function (r) {
+      var temH = !!((window.GES || {}).hoje), temS = !!((window.GES || {}).sede), temM = temS && !!r[1]; if (!temH || !temS) falta = true;
       var CXP = r[5] && r[5].aguardando, PQ = r[4] || [], SP = (r[3] || []).filter(function (x) { return x && x.semPag && !x.perdida && !x.ex; });
       var G = window.GES || {}, h = G.hoje || {}, sd = G.sede || {}, d = r[0] || {}, L = d.ss || [], tot = L.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0), sp = +d.sem_passada || 0, pct = sp ? Math.round((tot / sp - 1) * 100) : null;
       var MT = (r[1] && r[1][0] && r[1][0].valor) || {}, mk = h0.getFullYear() + '-' + pad(h0.getMonth() + 1), kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {};
@@ -3910,11 +4034,12 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       if (FP.length) AL.push(['os', '🧾', 'Vendas com item sem código do catálogo (completar o NCM antes da nota): ' + FP.slice(0, 3).map(function (x) { return esc(x.os); }).join(', '), FP.length, 'y']);
       if (h.atras) AL.push(['os', '🔬', 'OS atrasada no laboratório', h.atras, 'r']); if (venc.length) AL.push(['financeiro', '💰', 'Conta a pagar vencendo/vencida', venc.length, 'r']); if (h.prontas) AL.push(['os', '👓', 'Óculos prontos esperando o cliente', h.prontas, 'y']); if (sd.ss_a_entregar_n) AL.push(['os', '📦', 'OS a entregar (SS Ótica)', sd.ss_a_entregar_n, 'y']); if (SP.length) AL.unshift(['os', '⏳', (SP.length === 1 ? 'Venda parada: cliente ainda não pagou' : 'Vendas paradas: cliente ainda não pagou') + ' (' + SP.map(function (x) { return (x.cli && x.cli.nome || 'sem nome').split(' ')[0]; }).slice(0, 3).join(', ') + ')', SP.length, 'r']); if (CXP) AL.unshift(['caixa', '💵', 'Caixa não bateu: ' + esc(pessoa(CXP.por).nome) + ' espera você liberar', 1, 'r']); if (PQ.length) AL.unshift(['ia', '❓', 'Pergunta da equipe: ' + esc(pessoa(PQ[0].quem).nome) + ' · ' + esc(String(PQ[0].pergunta).slice(0, 90)), PQ.length, 'r']); if (sd.receitas_vencendo) AL.push(['receitas', '📇', 'Receitas vencendo (chamar no WhatsApp)', sd.receitas_vencendo, 'y']);
       var P = {}; L.forEach(function (v) { var p = pessoa(v.func); P[p.id] = P[p.id] || { p: p, n: 0, v: 0 }; P[p.id].n++; P[p.id].v += +v.valor || 0; }); if (L.length) ['pai', 'mae'].forEach(function (k) { if (!P[k]) P[k] = { p: pessoa(k), n: 0, v: 0 }; }); var PP = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.v - a.v; }), mx = (PP.length && PP[0].v) || 1;
-      M('<div class="c w3 k"><small>Vendido hoje</small><b>' + R(tot) + '</b><em class="' + (pct == null ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (pct == null ? L.length + ' vendas' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. ' + SEM[h0.getDay()] + ' passada') + '</em></div>' +
-        '<div class="c w3 k"><small>Mês até agora</small><b>' + R(mes) + '</b><em>' + h0.toLocaleDateString('pt-BR', { month: 'long' }) + '</em></div>' +
-        '<div class="c w3 k"><small>Meta da equipe</small><b>' + (meta ? Math.round(mes / meta * 100) : 0) + '%</b><em>' + R(mes) + ' de ' + R(meta) + '</em></div>' +
-        '<div class="c w3 k"><small>Ticket médio hoje</small><b>' + R(L.length ? tot / L.length : 0) + '</b><em>' + L.length + ' vendas</em></div>' +
-        '<div class="c w6"><h2>Precisa de você</h2>' + (AL.length ? AL.map(function (a) { return '<a href="#fx-' + a[0] + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid rgba(14,22,40,.07);margin-top:6px;text-decoration:none;color:#0E1628"><span style="width:10px;height:10px;border-radius:50%;background:' + (a[4] === 'r' ? '#E0364B' : '#D9A21B') + '"></span><span>' + a[1] + ' ' + a[2] + '</span><b style="margin-left:auto">' + a[3] + '</b><span style="color:#8A95AB">›</span></a>'; }).join('') : '<p class="vz">Tudo em dia ✓</p>') + '</div>' +
+      if (!temH) pct = null;
+      M('<div class="c w3 k"><small>Vendido hoje</small><b>' + (temH ? R(tot) : '—') + '</b><em class="' + (pct == null ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (!temH ? 'sem conferir agora' : pct == null ? L.length + ' vendas' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. ' + SEM[h0.getDay()] + ' passada') + '</em></div>' +
+        '<div class="c w3 k"><small>Mês até agora</small><b>' + (temS ? R(mes) : '—') + '</b><em>' + h0.toLocaleDateString('pt-BR', { month: 'long' }) + '</em></div>' +
+        '<div class="c w3 k"><small>Meta da equipe</small><b>' + (temM ? (meta ? Math.round(mes / meta * 100) : 0) + '%' : '—') + '</b><em>' + (temM ? R(mes) + ' de ' + R(meta) : 'sem conferir agora') + '</em></div>' +
+        '<div class="c w3 k"><small>Ticket médio hoje</small><b>' + (temH ? R(L.length ? tot / L.length : 0) : '—') + '</b><em>' + L.length + ' vendas</em></div>' +
+        '<div class="c w6"><h2>Precisa de você</h2>' + (AL.length ? AL.map(function (a) { return '<a href="#fx-' + a[0] + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid rgba(14,22,40,.07);margin-top:6px;text-decoration:none;color:#0E1628"><span style="width:10px;height:10px;border-radius:50%;background:' + (a[4] === 'r' ? '#E0364B' : '#D9A21B') + '"></span><span>' + a[1] + ' ' + a[2] + '</span><b style="margin-left:auto">' + a[3] + '</b><span style="color:#8A95AB">›</span></a>'; }).join('') : falta ? '' : '<p class="vz">Tudo em dia ✓</p>') + (falta ? '<p class="vz">Não consegui conferir tudo agora. Toque em Atualizar em instantes.</p>' : '') + '</div>' +
         '<div class="c w6"><h2>Corrida de hoje</h2>' + (PP.length ? PP.map(function (x, i) { return '<div style="display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;margin-top:8px">' + avatar(x.p) + '<div><div style="font-weight:700;font-size:14px">' + (i === 0 ? '🏆 ' : '') + esc(x.p.nome) + ' <small style="color:#8A95AB;font-weight:600">' + x.n + ' vendas</small></div><div style="height:7px;border-radius:7px;background:rgba(14,22,40,.07);margin-top:4px;overflow:hidden"><i style="display:block;height:100%;width:' + (x.v / mx * 100) + '%;background:' + x.p.cor + '"></i></div></div><b>' + R(x.v) + '</b></div>'; }).join('') : '<p class="vz">Nenhuma venda ainda hoje.</p>') + '<a href="#fx-corrida" style="display:inline-flex;margin-top:12px;font-weight:750;color:#2563EB;text-decoration:none">Corrida da semana e do mês →</a></div>' +
         '<div class="c"><h2>Módulos</h2>' + grade(AREAS.map(function (a) { return [hrefT(a[3][0]), a[2], a[1], a[3].map(nomeT).join(' · ')]; })) + '</div>');
     }).catch(falha);
@@ -4147,6 +4272,8 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     if (pr) alertas.push(['produz', 'Óculos prontos esperando', pr, 'y']);
     if (ae) alertas.push(['entrega', 'OS a entregar (SS Ótica)', ae, 'y']);
     if (rv) alertas.push(['entrega', 'Receitas vencendo', rv, 'y']);
+    /* sem dado conferido: traço em vez de zero (23/12/2026) */
+    if (!D.ok || !G.hoje || !G.sede) { [core].concat(['chega', 'atende', 'vende', 'produz', 'entrega', 'painel', 'metas', 'rel'].map(by)).forEach(function (x) { x.v = '—'; x.al = false; x.L = (x.L || []).map(function (y) { return [y[0], '—']; }); (LF[x.id] || []).forEach(function (f) { f.v = '—'; f.al = false; }); }); META = DIA = 0; alertas = []; }
     // feed: vendas do SS + o que a equipe fez no app
     var F = D.ss.map(function (v) { var p = pes(v.func); return { h: String(v.hora || '').slice(0, 5), p: p, t: 'vendeu ' + Rf(v.valor) }; })
       .concat((h.timeline || []).map(function (x) { var nm = String(x.t || '').split(' ')[0], p = pes(nm); return { h: x.h, p: p, t: String(x.t || '').slice(nm.length + 1) }; }));
@@ -4169,8 +4296,8 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       var MT = (r[1] && r[1][0] && r[1][0].valor) || {}, mk = h.getFullYear() + '-' + pad(h.getMonth() + 1), kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {};
       D.meta = ['juliana', 'glaucia', 'sandi', 'nicole', 'gabriele'].reduce(function (a, id) { return a + +(mm[id] != null ? mm[id] : mm.padrao != null ? mm.padrao : 120000); }, 0);
       if (!D.ok) { D.ok = true; D.nV = D.ss.length; var tl = ((window.GES || {}).hoje || {}).timeline || []; D.tl = tl[0] ? tl[0].h + tl[0].t : ''; }
-      aplica();
-    }).catch(function () { aplica(); }).then(function () { carregando = 0; });
+      D.em = Date.now(); aplica();
+    }).catch(function () { if (Date.now() - (D.em || 0) > 120000) { D.ok = false; D.ss = []; } aplica(); }).then(function () { carregando = 0; });
   }
 
   /* ---------- desenho ---------- */
@@ -4248,13 +4375,13 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   /* ---------- painéis em volta (vidro) ---------- */
   function pinta() {
     if (!root || !root.isConnected) return;
-    var G = window.GES || {}, sd = G.sede || {}, tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+(G.hoje || {}).vendido || 0), sp = +D.sp || 0, pct = sp ? Math.round((tot / sp - 1) * 100) : null, mes = +sd.mes_liq || 0;
-    root.querySelector('.kp').innerHTML = '<div class="g k"><small>Vendido hoje</small><b>' + Rf(tot) + '</b><em class="' + (pct == null ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (pct == null ? 'hoje' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. semana passada') + '</em></div>' +
-      '<div class="g k"><small>Mês</small><b>' + Rk(mes) + '</b><em>até agora</em></div>' +
-      '<div class="g k"><small>Meta da equipe</small><b>' + (D.meta ? Math.round(META * 100) + '%' : '—') + '</b><em>' + (D.meta ? Rk(mes) + ' de ' + Rk(D.meta) : '') + '</em></div>';
-    root.querySelector('.al').innerHTML = '<h3>PRECISA DE VOCÊ</h3>' + (alertas.length ? alertas.slice(0, 3).map(function (a) { return '<div class="ai" data-foco="' + a[0] + '"><i class="' + (a[3] === 'y' ? 'y' : '') + '"></i>' + esc(a[1]) + '<b>' + a[2] + '</b></div>'; }).join('') : '<div class="ai"><i class="ok"></i>Tudo em dia por aqui</div>');
+    var G = window.GES || {}, sd = G.sede || {}, tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+(G.hoje || {}).vendido || 0), sp = D.ok ? +D.sp || 0 : 0, pct = sp ? Math.round((tot / sp - 1) * 100) : null, mes = +sd.mes_liq || 0, tem = D.ok && !!G.hoje && !!G.sede;
+    root.querySelector('.kp').innerHTML = '<div class="g k"><small>Vendido hoje</small><b>' + (tem ? Rf(tot) : '—') + '</b><em class="' + (pct == null || !tem ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (!tem ? 'sem conferir' : pct == null ? 'hoje' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. semana passada') + '</em></div>' +
+      '<div class="g k"><small>Mês</small><b>' + (G.sede ? Rk(mes) : '—') + '</b><em>até agora</em></div>' +
+      '<div class="g k"><small>Meta da equipe</small><b>' + (tem && D.meta ? Math.round(META * 100) + '%' : '—') + '</b><em>' + (tem && D.meta ? Rk(mes) + ' de ' + Rk(D.meta) : '') + '</em></div>';
+    root.querySelector('.al').innerHTML = '<h3>PRECISA DE VOCÊ</h3>' + (alertas.length ? alertas.slice(0, 3).map(function (a) { return '<div class="ai" data-foco="' + a[0] + '"><i class="' + (a[3] === 'y' ? 'y' : '') + '"></i>' + esc(a[1]) + '<b>' + a[2] + '</b></div>'; }).join('') : '<div class="ai">' + (tem ? '<i class="ok"></i>Tudo em dia por aqui' : '<i class="y"></i>Não consegui conferir agora') + '</div>');
     root.querySelectorAll('.al [data-foco]').forEach(function (b) { b.onclick = function () { abre(by(b.dataset.foco)); }; });
-    root.querySelector('.tk').innerHTML = '<h3>ACONTECENDO AGORA</h3>' + (feedL.length ? feedL.map(function (f) { return '<div class="ev"><time>' + esc(f.h) + '</time><span class="d" style="background:' + (EQC[f.p.ini] || f.p.cor || '#64748B') + '">' + esc(f.p.ini) + '</span><span>' + esc(f.t) + '</span></div>'; }).join('') : '<div class="ev" style="color:#8A95AB">Nada ainda hoje.</div>');
+    root.querySelector('.tk').innerHTML = '<h3>ACONTECENDO AGORA</h3>' + (feedL.length ? feedL.map(function (f) { return '<div class="ev"><time>' + esc(f.h) + '</time><span class="d" style="background:' + (EQC[f.p.ini] || f.p.cor || '#64748B') + '">' + esc(f.p.ini) + '</span><span>' + esc(f.t) + '</span></div>'; }).join('') : '<div class="ev" style="color:#8A95AB">' + (tem ? 'Nada ainda hoje.' : 'Sem conferir agora.') + '</div>');
     if (foco) abre(foco, 1);
   }
   function irPara(go) {
@@ -4413,7 +4540,8 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     raf = requestAnimationFrame(draw);
   }
   /* ---------- números de cada lobo (dados reais) ---------- */
-  function nums(l) { var G = window.GES || {}, h = G.hoje || {}, sd = G.sede || {}, P2 = h.people || [], tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0), n = D.ss.length + (+h.nVendas || 0);
+  function nums(l) { var L = numsDe(l), G = window.GES || {}; return D.ok && G.hoje && G.sede ? L : L.map(function (x) { return [x[0], '—']; }); } /* sem dado conferido: traço, não zero */
+  function numsDe(l) { var G = window.GES || {}, h = G.hoje || {}, sd = G.sede || {}, P2 = h.people || [], tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0), n = D.ss.length + (+h.nVendas || 0);
     switch (l.id) {
       case 'fr': return [['Vendido no mês', Rf(sd.mes_liq)], ['Mês anterior (inteiro)', Rf(sd.mes_ant_liq)]];
       case 'pa': return [['Vendido hoje', Rf(tot)], ['Vendas hoje', String(n)], ['Atendendo agora', String(P2.filter(function (p) { return p.st === 'atend'; }).length)], ['Na vez', h.vez || '—']];
@@ -4466,7 +4594,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   }
   // venda nova do SS → descarga no parietal (vendas) que viaja até o frontal (diretoria); ação da equipe → faísca no temporal/occipital
   function vendas() { if (!cv || !cv.isConnected || !window.NaveNuvem) return;
-    api('POST', 'rpc/ges_dia', { p_data: iso(new Date()) }).then(function (d) { var L = (d && d.ss) || []; D.ss = L; if (nV != null && L.length > nV) L.slice(nV).forEach(function (v, i) { setTimeout(function () { dispara('pa', 18, 1); LB.pa.bump = 1; onda('pa', 'fr', '#34D399'); }, i * 1800); }); nV = L.length; if (sel) cartao(sel); }).catch(function () {});
+    api('POST', 'rpc/ges_dia', { p_data: iso(new Date()) }).then(function (d) { var L = (d && d.ss) || []; D.ss = L; D.ok = true; if (nV != null && L.length > nV) L.slice(nV).forEach(function (v, i) { setTimeout(function () { dispara('pa', 18, 1); LB.pa.bump = 1; onda('pa', 'fr', '#34D399'); }, i * 1800); }); nV = L.length; if (sel) cartao(sel); }).catch(function () {});
     var h = (window.GES || {}).hoje || {}, x = (h.timeline || [])[0], k = x ? x.h + x.t : ''; if (tl != null && k && k !== tl) { dispara(/assumiu|cliente/.test(x.t) ? 'te' : 'oc', 8, 1); } tl = k; }
   window.addEventListener('resize', function () { if (cv && cv.isConnected) tam(); });
   setInterval(function () { var r = document.getElementById('sedeGrafo'); if (r && r.offsetWidth && (!r.__ok || !r.querySelector('canvas'))) montaDom(r); }, 400);

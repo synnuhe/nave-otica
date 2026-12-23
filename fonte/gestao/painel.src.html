@@ -84,7 +84,10 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
 /*SHA*/
 var EQ=[['juliana','Juliana','#2563EB'],['glaucia','Gláucia','#DB2777'],['sandi','Sandy','#D97706'],['nicole','Nycole','#7C3AED'],['gabriele','Gabriele','#059669']];
 var GERS={pai:['pai','Synnuhê','SY'],mae:['mae','Rubia','RU']};
-var api=function(m,c,b){return window.NaveNuvem.api(m,c,b);};
+/* 23/12/2026: sessão caiu → pede o PIN de novo (dentro da Gestão, quem pede é a Gestão) em vez de dizer "sem conexão" */
+var caiu=false;function sessaoCaiu(){var G=null;try{G=window.parent!==window&&window.parent.GES;}catch(_){}if(G&&G.sessaoCaiu){G.sessaoCaiu();return;}
+  if(caiu||$('gate'))return;caiu=true;try{window.NaveNuvem.sairPin();sessionStorage.removeItem('ges-quem');}catch(_){}P.d=null;$('corpo').innerHTML='';telaPin('Sua sessão terminou. Digite o PIN para continuar.');}
+var api=function(m,c,b){return window.NaveNuvem.api(m,c,b).catch(function(e){if(e&&e.status===403&&/so_gerencia/.test(String(e.message)))sessaoCaiu();throw e;});};
 var $=function(i){return document.getElementById(i);};
 var hoje=new Date(),P={ano:hoje.getFullYear(),mes:hoje.getMonth()+1,d:null,metas:{},cmp:{ant:true,aa:false}};
 var R=function(v,c){return 'R$ '+(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:c?2:0,maximumFractionDigits:c?2:0});};
@@ -188,15 +191,15 @@ async function confPin(q,p){var N=window.NaveNuvem,r=N&&N.entrarPin?await N.entr
   if(!r.indisponivel)return {ok:false,msg:r.erro==='bloqueado'?'Muitas tentativas erradas: o PIN ficou bloqueado por um tempo.':'PIN incorreto.'};
   if(servidorPin())return {ok:false,msg:'Sem conexão para conferir o PIN. Tente de novo.'};
   var h=PINH&&PINH[q];return h&&sha256(h[0]+':'+p)===h[1]?{ok:true}:{ok:false,msg:'PIN incorreto.'};}
-async function telaPin(){PINH={};if(!servidorPin())try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}
+async function telaPin(aviso){PINH={};if(!servidorPin())try{var L=await api('GET','pessoas_pin?select=id,sal,hash&id=in.(pai,mae)');(L||[]).forEach(function(x){PINH[x.id]=[x.sal,x.hash];});}
   catch(e){var m=String(e&&e.message);if(/ 403 |permission denied|42501/.test(m)){}else if(/401|login/.test(m)){telaLogin();return;}else{gate('<p>Sem conexão com o banco. Confira a internet e recarregue.</p>');return;}}
   var quem='pai',pin='';
   var des=function(err){gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="'+(quem==='pai'?'on':'')+'">Synnuhê</button><button id="gMae" class="'+(quem==='mae'?'on':'')+'">Rubia</button></div><div class="dots">'+'●'.repeat(pin.length)+'○'.repeat(4-pin.length)+'</div><div class="err">'+(err||'')+'</div><div class="kp">'+[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(function(k){return k===''?'<span></span>':'<button data-k="'+k+'">'+k+'</button>';}).join('')+'</div>');
     $('gPai').onclick=function(){quem='pai';pin='';des();};$('gMae').onclick=function(){quem='mae';pin='';des();};
     document.querySelectorAll('#gate [data-k]').forEach(function(b){b.onclick=function(){tec(b.dataset.k);};});};
   var conf=false;var tec=function(k){if(conf)return;if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;if(pin.length===4){var p=pin,q=quem;conf=true;des('Conferindo…');
-    confPin(q,p).then(function(r){conf=false;if(r.ok){try{sessionStorage.setItem('ges-quem',q);}catch(_){}abrir(q);return;}pin='';des(r.msg);});return;}des();};
-  des();}
+    confPin(q,p).then(function(r){conf=false;if(r.ok){try{sessionStorage.setItem('ges-quem',q);}catch(_){}if(caiu){location.reload();return;}abrir(q);return;}pin='';des(r.msg);});return;}des();};
+  des(aviso);}
 function abrir(q){var g=$('gate');if(g)g.remove();var p=GERS[q]||GERS.pai;$('quemIni').textContent=p[2];$('quemNome').textContent=p[1];$('app').hidden=false;carrega();
   setInterval(function(){if(document.visibilityState!=='hidden'&&ehAtual())carrega();},5*60e3);}
 function comecar(){if(!window.NaveNuvem||!window.NaveNuvem.status().logado){telaLogin();return;}var q=null;try{q=sessionStorage.getItem('ges-quem');}catch(_){}if(q&&GERS[q]&&!(servidorPin()&&!window.NaveNuvem.sessaoPin()))abrir(q);else telaPin();}
