@@ -110,8 +110,9 @@ with sync_playwright() as p:
     ctx.set_offline(False); pg.evaluate("Object.defineProperty(navigator,'onLine',{get:()=>true,configurable:true})")
     digita(pg, '2580'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'pai' and pg.evaluate("NaveNuvem.sessaoPin().perfil") == 'gerencia', 'on-line: Synnuhê entra com sessão de gerência')
     off = json.loads(pg.evaluate("localStorage.getItem('nave-pin-off')") or '{}'); ok('pai' not in off, 'o PIN da gerência nunca fica guardado no aparelho')
-    pg.evaluate("GER_TOQUE = Date.now() - 16*60e3"); pg.wait_for_timeout(31000)
-    ok(pg.evaluate('!S.sess') and pg.evaluate('!NaveNuvem.sessaoPin()'), 'gerência parada 15 min no aparelho da loja → sai sozinha e a sessão cai no servidor')
+    pg.evaluate("GER_TOQUE = Date.now() - 4*60e3"); pg.wait_for_timeout(16000); ok(pg.evaluate('!!S.sess'), 'gerência parada há 4 min: continua')
+    pg.evaluate("GER_TOQUE = Date.now() - 5*60e3 - 1000"); pg.wait_for_timeout(16000)
+    ok(pg.evaluate('!S.sess') and pg.evaluate('!NaveNuvem.sessaoPin()'), 'gerência parada 5 min no aparelho da loja → sai sozinha e a sessão cai no servidor')
     pg.screenshot(path=os.path.join(RAIZ, 'testes', 'captura-pin-gerencia.png'))
     ok(not erros, 'app sem pageerror %s' % erros[:3]); ctx.close()
     # ---------------- banco antigo (antes da migração): tudo como antes

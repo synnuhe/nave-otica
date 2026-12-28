@@ -85,8 +85,13 @@ svg text{font:600 11px -apple-system,system-ui,sans-serif;fill:#8A95AB}
 var EQ=[['juliana','Juliana','#2563EB'],['glaucia','Gláucia','#DB2777'],['sandi','Sandy','#D97706'],['nicole','Nycole','#7C3AED'],['gabriele','Gabriele','#059669']];
 var GERS={pai:['pai','Synnuhê','SY'],mae:['mae','Rubia','RU']};
 /* 23/12/2026: sessão caiu → pede o PIN de novo (dentro da Gestão, quem pede é a Gestão) em vez de dizer "sem conexão" */
-var caiu=false;function sessaoCaiu(){var G=null;try{G=window.parent!==window&&window.parent.GES;}catch(_){}if(G&&G.sessaoCaiu){G.sessaoCaiu();return;}
-  if(caiu||$('gate'))return;caiu=true;try{window.NaveNuvem.sairPin();sessionStorage.removeItem('ges-quem');}catch(_){}P.d=null;$('corpo').innerHTML='';telaPin('Sua sessão terminou. Digite o PIN para continuar.');}
+/* 30 min sem tocar: mesma regra da Gestão (28/12/2026). Dentro dela, o toque aqui conta como toque lá */
+function toque(){try{if(window.parent!==window&&window.parent.GES&&window.parent.GES.toque){window.parent.GES.toque();return;}}catch(_){}try{if(!parada())sessionStorage.setItem('ges-toque',String(Date.now()));}catch(_){}}
+function parada(){try{var t=+sessionStorage.getItem('ges-toque');return !!t&&Date.now()-t>18e5;}catch(_){return false;}}
+['pointerdown','keydown','wheel','touchmove'].forEach(function(n){document.addEventListener(n,toque,{capture:true,passive:true});});
+setInterval(function(){if(!document.hidden&&servidorPin()&&!$('gate')&&parada())sessaoCaiu('Gestão parada por 30 minutos. Digite o PIN para continuar.');},15000);
+var caiu=false;function sessaoCaiu(aviso){var G=null;try{G=window.parent!==window&&window.parent.GES;}catch(_){}if(G&&G.sessaoCaiu){G.sessaoCaiu(aviso);return;}
+  if(caiu||$('gate'))return;caiu=true;try{window.NaveNuvem.sairPin();sessionStorage.removeItem('ges-quem');}catch(_){}P.d=null;$('corpo').innerHTML='';telaPin(aviso||'Sua sessão terminou. Digite o PIN para continuar.');}
 var api=function(m,c,b){return window.NaveNuvem.api(m,c,b).catch(function(e){if(e&&e.status===403&&/so_gerencia/.test(String(e.message)))sessaoCaiu();throw e;});};
 var $=function(i){return document.getElementById(i);};
 var hoje=new Date(),P={ano:hoje.getFullYear(),mes:hoje.getMonth()+1,d:null,metas:{},cmp:{ant:true,aa:false}};
@@ -198,11 +203,11 @@ async function telaPin(aviso){PINH={};if(!servidorPin())try{var L=await api('GET
     $('gPai').onclick=function(){quem='pai';pin='';des();};$('gMae').onclick=function(){quem='mae';pin='';des();};
     document.querySelectorAll('#gate [data-k]').forEach(function(b){b.onclick=function(){tec(b.dataset.k);};});};
   var conf=false;var tec=function(k){if(conf)return;if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;if(pin.length===4){var p=pin,q=quem;conf=true;des('Conferindo…');
-    confPin(q,p).then(function(r){conf=false;if(r.ok){try{sessionStorage.setItem('ges-quem',q);}catch(_){}if(caiu){location.reload();return;}abrir(q);return;}pin='';des(r.msg);});return;}des();};
+    confPin(q,p).then(function(r){conf=false;if(r.ok){try{sessionStorage.setItem('ges-quem',q);sessionStorage.setItem('ges-toque',String(Date.now()));}catch(_){}if(caiu){location.reload();return;}abrir(q);return;}pin='';des(r.msg);});return;}des();};
   des(aviso);}
 function abrir(q){var g=$('gate');if(g)g.remove();var p=GERS[q]||GERS.pai;$('quemIni').textContent=p[2];$('quemNome').textContent=p[1];$('app').hidden=false;carrega();
   setInterval(function(){if(document.visibilityState!=='hidden'&&ehAtual())carrega();},5*60e3);}
-function comecar(){if(!window.NaveNuvem||!window.NaveNuvem.status().logado){telaLogin();return;}var q=null;try{q=sessionStorage.getItem('ges-quem');}catch(_){}if(q&&GERS[q]&&!(servidorPin()&&!window.NaveNuvem.sessaoPin()))abrir(q);else telaPin();}
+function comecar(){if(!window.NaveNuvem||!window.NaveNuvem.status().logado){telaLogin();return;}var q=null;try{q=sessionStorage.getItem('ges-quem');}catch(_){}if(q&&GERS[q]&&!(servidorPin()&&(!window.NaveNuvem.sessaoPin()||parada()))){toque();abrir(q);}else telaPin();}
 window.__painel={P:P,desenha:desenha,abrir:abrir};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',comecar);else comecar();
 })();
