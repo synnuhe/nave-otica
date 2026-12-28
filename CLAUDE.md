@@ -4,6 +4,17 @@ O app (app.navelitz.com.br) e a Gestão (/gestao) estão publicados para desenvo
 O Synnuhê vai trocar o SS Ótica por este sistema:
 **nenhuma versão quebrada pode ser publicada.** Regra dele (16/12/2026), depois de um erro de sintaxe que travou a tela do PIN.
 
+## Diretriz permanente do Synnuhê (28/12/2026): máxima autonomia técnica, máxima segurança, mínima complexidade para ele
+Ele dirige: define regra de negócio, testa e aprova. O Claude administra desenvolvimento, testes, segurança, documentação, publicação e recuperação.
+- **Um projeto só (Nave Litz), um código só (este repositório), uma documentação, um controle, uma governança (NAVE Guardian).** O repositório `nave-homolog` só monta a cópia de teste: nunca recebe código do app.
+- **Dois ambientes do mesmo código:** NAVE OFICIAL (`app.navelitz.com.br`, dados reais, só o aprovado) e NAVE TESTE (endereço fixo, ícone e identificação vermelhos, dados fictícios, nada chega à produção).
+- **Fluxo de todo pedido:** entender a regra de negócio → ver o impacto no que existe → desenvolver isolado → testar (técnico, funcional, segurança, regressão) → pôr na NAVE TESTE → dizer onde e como testar → aprovação ou ajuste → publicar → acompanhar depois → registrar.
+- **Nada novo vai para a NAVE OFICIAL sem a aprovação dele.** Passar nos testes técnicos não basta: a qualidade da operação da loja tem de ser preservada. Nunca enfraquecer a segurança para ir mais rápido.
+- **Não pedir que ele cuide de branch, commit, pull request ou GitHub Actions**, salvo se for tecnicamente indispensável. Pedir intervenção só para autorização, decisão relevante ou teste físico.
+- **Painel único:** documento "NAVE: painel central" (link em `claude/nave-diretriz-permanente.md` do Projeto). Toda conversa lê antes e atualiza ao terminar: situação, versão ou commit, data e ambiente.
+  Situações: 🔵 SOLICITADO · 🟡 EM DESENVOLVIMENTO · 🔴 DISPONÍVEL NA NAVE TESTE · 🟣 AGUARDANDO APROVAÇÃO · 🟢 PUBLICADO NA NAVE OFICIAL.
+- **Ao concluir, dizer só:** o que foi feito, que problema resolve, onde testar, o que ele precisa fazer, risco relevante. A evidência técnica fica na documentação.
+
 ## Antes de TODO push (sem exceção)
 1. Rodar os três builds: `NAVE_REPO=1 python3 fonte/build/build.py`, `python3 fonte/gestao/build_gestao.py` e `python3 fonte/gestao/build_painel.py`
    (o painel embute o nave-nuvem.js; sem rodar, ele fica com a versão antiga — achado BLD-03 da auditoria).
@@ -38,6 +49,17 @@ O Synnuhê vai trocar o SS Ótica por este sistema:
 - **O GitHub NÃO protege o Supabase.** Migração e Edge Function vão direto para o banco. Continuam valendo: prova em homologação, desfazer pronto, uma por vez e autorização específica do Synnuhê.
 - Proibido: desligar ou mudar a regra da `main`, o workflow ou a fonte do Pages; push direto ou forçado; `continue-on-error`; tirar teste da lista; alterar teste ou evidência para passar.
 - Emergência: Actions > "Voltar versão" volta o app a um commit que já foi a `main`, sem tocar no banco.
+
+## Homologação nos aparelhos reais (procedimento permanente do Guardian, ordem do Synnuhê, 28/12/2026)
+Mudança que a loja sente (PIN, venda, OS, internet, impressão, Gestão, metas) passa pelo **NAVE TESTE** antes de pedir a publicação. O PR fica aberto e intacto.
+1. `portao` do PR sem falha de funcionamento (só `liberacoes` pode faltar).
+2. No repositório `nave-homolog`: Actions > "Montar versão de teste" > número do PR. O app oficial não participa.
+3. Synnuhê segue o roteiro (`central.html`) no iPhone e no PC, no Wi-Fi da loja, e cola o resultado na conversa. Passo que falhou se corrige no PR e a versão é montada e testada de novo.
+4. Relatório (versão e commit testados, passos, falhas, riscos, como desfazer) e autorização específica dele. Homologação aprovada não é autorização de publicar.
+5. O commit publicado tem de ser o testado. Se a `main` andou ou o PR mudou, repetir pelo menos os passos afetados.
+- `testes/homolog/`: `monta_homolog.py` (para se sobrar referência à produção), `camada.js` (travas, identificação, internet ruim), `central.html` (roteiro), `acesso_de_teste.sql` (ele define senha e PINs de teste; nunca na conversa), `repositorio/` (modelo do `nave-homolog`).
+- Nunca pôr dado real, PIN real ou chave secreta no ambiente de teste. Nunca publicar a cópia dentro de `app.navelitz.com.br` (dividiria a memória do aparelho com o app oficial).
+- Migração de banco: primeiro no banco de homologação, depois testar o PR contra ela.
 
 ## Cuidados que já causaram bug
 - Nunca usar comentário `//` em código de uma linha só: ele apaga o resto da linha. Use `/* … */`.
