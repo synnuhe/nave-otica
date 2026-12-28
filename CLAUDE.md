@@ -39,6 +39,17 @@ O Synnuhê vai trocar o SS Ótica por este sistema:
 - Proibido: desligar ou mudar a regra da `main`, o workflow ou a fonte do Pages; push direto ou forçado; `continue-on-error`; tirar teste da lista; alterar teste ou evidência para passar.
 - Emergência: Actions > "Voltar versão" volta o app a um commit que já foi a `main`, sem tocar no banco.
 
+## Homologação nos aparelhos reais (procedimento permanente do Guardian, ordem do Synnuhê, 28/12/2026)
+Mudança que a loja sente (PIN, venda, OS, internet, impressão, Gestão, metas) passa pelo **NAVE TESTE** antes de pedir a publicação. O PR fica aberto e intacto.
+1. `portao` do PR sem falha de funcionamento (só `liberacoes` pode faltar).
+2. No repositório `nave-homolog`: Actions > "Montar versão de teste" > número do PR. O app oficial não participa.
+3. Synnuhê segue o roteiro (`central.html`) no iPhone e no PC, no Wi-Fi da loja, e cola o resultado na conversa. Passo que falhou se corrige no PR e a versão é montada e testada de novo.
+4. Relatório (versão e commit testados, passos, falhas, riscos, como desfazer) e autorização específica dele. Homologação aprovada não é autorização de publicar.
+5. O commit publicado tem de ser o testado. Se a `main` andou ou o PR mudou, repetir pelo menos os passos afetados.
+- `testes/homolog/`: `monta_homolog.py` (para se sobrar referência à produção), `camada.js` (travas, identificação, internet ruim), `central.html` (roteiro), `acesso_de_teste.sql` (ele define senha e PINs de teste; nunca na conversa), `repositorio/` (modelo do `nave-homolog`).
+- Nunca pôr dado real, PIN real ou chave secreta no ambiente de teste. Nunca publicar a cópia dentro de `app.navelitz.com.br` (dividiria a memória do aparelho com o app oficial).
+- Migração de banco: primeiro no banco de homologação, depois testar o PR contra ela.
+
 ## Cuidados que já causaram bug
 - Nunca usar comentário `//` em código de uma linha só: ele apaga o resto da linha. Use `/* … */`.
 - Arquivos da raiz (`index.html`, `sw.js`, `versao.txt`, `gestao/`) são gerados pelo build: não editar à mão.
