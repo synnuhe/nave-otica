@@ -4,6 +4,17 @@ O app (app.navelitz.com.br) e a Gestão (/gestao) estão publicados para desenvo
 O Synnuhê vai trocar o SS Ótica por este sistema:
 **nenhuma versão quebrada pode ser publicada.** Regra dele (16/12/2026), depois de um erro de sintaxe que travou a tela do PIN.
 
+## Diretriz permanente do Synnuhê (28/12/2026): máxima autonomia técnica, máxima segurança, mínima complexidade para ele
+Ele dirige: define regra de negócio, testa e aprova. O Claude administra desenvolvimento, testes, segurança, documentação, publicação e recuperação.
+- **Um projeto só (Nave Litz), um código só (este repositório), uma documentação, um controle, uma governança (NAVE Guardian).** O repositório `nave-homolog` só monta a cópia de teste: nunca recebe código do app.
+- **Dois ambientes do mesmo código:** NAVE OFICIAL (`app.navelitz.com.br`, dados reais, só o aprovado) e NAVE TESTE (endereço fixo, ícone e identificação vermelhos, dados fictícios, nada chega à produção).
+- **Fluxo de todo pedido:** entender a regra de negócio → ver o impacto no que existe → desenvolver isolado → testar (técnico, funcional, segurança, regressão) → pôr na NAVE TESTE → dizer onde e como testar → aprovação ou ajuste → publicar → acompanhar depois → registrar.
+- **Nada novo vai para a NAVE OFICIAL sem a aprovação dele.** Passar nos testes técnicos não basta: a qualidade da operação da loja tem de ser preservada. Nunca enfraquecer a segurança para ir mais rápido.
+- **Não pedir que ele cuide de branch, commit, pull request ou GitHub Actions**, salvo se for tecnicamente indispensável. Pedir intervenção só para autorização, decisão relevante ou teste físico.
+- **Painel único:** documento "NAVE: painel central" (link em `claude/nave-diretriz-permanente.md` do Projeto). Toda conversa lê antes e atualiza ao terminar: situação, versão ou commit, data e ambiente.
+  Situações: 🔵 SOLICITADO · 🟡 EM DESENVOLVIMENTO · 🔴 DISPONÍVEL NA NAVE TESTE · 🟣 AGUARDANDO APROVAÇÃO · 🟢 PUBLICADO NA NAVE OFICIAL.
+- **Ao concluir, dizer só:** o que foi feito, que problema resolve, onde testar, o que ele precisa fazer, risco relevante. A evidência técnica fica na documentação.
+
 ## Antes de TODO push (sem exceção)
 1. Rodar os três builds: `NAVE_REPO=1 python3 fonte/build/build.py`, `python3 fonte/gestao/build_gestao.py` e `python3 fonte/gestao/build_painel.py`
    (o painel embute o nave-nuvem.js; sem rodar, ele fica com a versão antiga — achado BLD-03 da auditoria).
