@@ -814,6 +814,19 @@
     } catch (e) { G.erroHoje = 'Sem conexão com o banco.'; if (Date.now() - (G.em || 0) > VALE) G.hoje = G.sede = null; }
     emit();
   }
+  function SSPODE() { return !!(G.quem && GERS[G.quem[0]] && !document.getElementById('gesGate')); }
+/* 28/12/2026 (Synnuhê): a cópia das vendas do SS parou em 23/12 e a Gestão não avisava. Faixa enquanto as vendas do SS não estiverem em dia ou não der para conferir. */
+var SSR={SEM_LOGIN:'O SS Ótica saiu do login no computador.',ESTRUTURA_MUDOU:'A tela do SS mudou.',DIVERGENCIA:'Os totais não bateram com o SS, então nada foi copiado.',DADOS_AUSENTES:'Faltaram dados em alguma venda.',INTERROMPIDA:'A leitura do SS foi interrompida.'},ssOk=0,ssMini=false;
+function pintaSS(t){var d=document.getElementById('avSS');if(!t){if(d)d.remove();return;}
+  if(!d){d=document.createElement('button');d.id='avSS';d.type='button';d.style.cssText='position:fixed;left:50%;bottom:calc('+(innerWidth<900?76:12)+'px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:905;width:max-content;max-width:min(680px,92vw);box-sizing:border-box;border:0;border-radius:16px;padding:12px 18px;background:#B45309;color:#fff;font:600 14px/1.4 -apple-system,Inter,system-ui,sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';d.onclick=function(){ssMini=!ssMini;pintaSS(d.dataset.t);};document.body.appendChild(d);}
+  d.dataset.t=t;d.textContent=ssMini?'⚠ Vendas do SS desatualizadas':'⚠ '+t;}
+async function veSS(){if(document.hidden)return;if(!SSPODE()){pintaSS('');return;}
+  try{var s=await window.NaveNuvem.api('POST','rpc/ss_situacao',{});if(!s||typeof s.em_dia!=='boolean')throw 0;ssOk=Date.now();if(!SSPODE())return;
+    if(s.em_dia){ssMini=false;pintaSS('');return;}var u=s.ultima?new Date(s.ultima):null;
+    pintaSS('Vendas do SS desatualizadas. '+(u?'Última cópia: '+u.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' às '+u.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. ':'Ainda não há cópia registrada. ')+(SSR[s.motivo]?SSR[s.motivo]+' ':'')+'Metas, ranking e totais podem estar incompletos.');}
+  catch(e){if(Date.now()-ssOk>12e4)pintaSS('Não consegui conferir se as vendas do SS estão em dia.');}}
+setInterval(veSS,6e4);document.addEventListener('visibilitychange',veSS);
+  G.veSS = veSS; var ssViu = false; setInterval(function () { var p = SSPODE(); if (p !== ssViu) { ssViu = p; veSS(); } }, 700);
   /* valores que todas as telas usam (selo, usuário) */
   var REAIS = { 'Mes.dc.html': 'Dados reais · histórico SS Ótica', 'Main.dc.html': 'Ao vivo · NAVE', 'Sede.dc.html': 'Dados reais' };
   window.__gesGlobais = function (tela) { var q = G.quem || GERS.pai; return { __badge: REAIS[tela] || 'Dados de exemplo (tela em construção)', __ini: q[2], __nome: q[1] }; };

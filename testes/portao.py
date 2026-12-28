@@ -23,6 +23,7 @@ SUITES = [
     ('impressao', [PY, 'fonte/impressao-assinada/teste_assinatura.py']),
 ]
 BANCO = [('banco-seguranca', [PY, 'testes/banco/teste_seguranca.py']), ('banco-adversarial', [PY, 'testes/banco/teste_adversarial.py'])]
+SUITES += [('aviso-ss', [PY, 'testes/aviso_ss.py'])]  # 28/12/2026: Gestão avisa quando as vendas do SS estão desatualizadas
 NAO_SAO_SUITES = {'testes/portao.py', 'testes/portao_negativo.py'}
 LIMITE = int(os.environ.get('NAVE_LIMITE_S', '600'))
 args = sys.argv[1:]; so = None
