@@ -1,8 +1,11 @@
 # NAVE TESTE: monta e publica a cópia de homologação. Vive no repositório nave-homolog, separado do app oficial.
-# Uso: Actions > Montar versão de teste > Run workflow > escrever a branch (ou o número do pull request).
+# Uso: escrever o número do pull request (ou a branch) em versao-em-teste.txt e enviar; ou Actions > Montar versão de teste > Run workflow.
 # Não tem senha nem chave secreta: só a chave publicável do banco de TESTE. Não consegue publicar nada em app.navelitz.com.br.
 name: Montar versão de teste
 on:
+  push:
+    branches: [main]
+    paths: [versao-em-teste.txt, .github/workflows/montar.yml]
   workflow_dispatch:
     inputs:
       versao: { description: 'Branch ou número do pull request (ex.: 9)', required: true, default: 'main' }
@@ -17,8 +20,9 @@ jobs:
     steps:
       - name: Escolhe a versão
         id: ref
-        env: { V: '${{ inputs.versao }}' }
+        env: { V: '${{ inputs.versao }}', GH_TOKEN: '${{ github.token }}' }
         run: |
+          [ -n "$V" ] || V=$(gh api "repos/$GITHUB_REPOSITORY/contents/versao-em-teste.txt?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw' | head -1 | tr -d ' \r\n')
           if [[ "$V" =~ ^[0-9]+$ ]]; then echo "ref=refs/pull/$V/head" >> "$GITHUB_OUTPUT"; echo "nome=PR $V" >> "$GITHUB_OUTPUT"
           elif [[ "$V" =~ ^[A-Za-z0-9._/-]+$ ]]; then echo "ref=$V" >> "$GITHUB_OUTPUT"; echo "nome=$V" >> "$GITHUB_OUTPUT"
           else echo "::error::Nome de versão inválido"; exit 1; fi
