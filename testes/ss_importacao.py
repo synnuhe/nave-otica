@@ -18,7 +18,7 @@ def venda(n, valor, itens, pags, troca=0, **k):
     return dict({'num': n, 'data': '2026-12-22', 'hora': '10:00', 'func': 'Teste', 'os': '', 'valor': valor, 'troca': troca, 'itens': [{'ref': 'T%d' % i, 'produto': "Armação d'teste", 'qtd': 1, 'tabela': t, 'ajuste': '-', 'unit': t, 'desc_acres': '-', 'total': t} for i, t in enumerate(itens)],
             'pagamentos': [{'tipo': 'C', 'forma': 'Pix', 'valor': p, 'lancamento': '22/12/2026', 'credito': '22/12/2026', 'natureza': 'Venda', 'descricao': ''} for p in pags]}, **k)
 def pacote(vs, **k):
-    b = lambda v: v['bruto'] if 'bruto' in v else sum(round(i['qtd'] * i['unit']) for i in v['itens'])
+    b = lambda v: v['bruto'] if 'bruto' in v else sum(round(i.get('qtd', 0) * i['unit']) for i in v['itens'])
     return dict({'estado': 'OK', 'de': '2026-12-22', 'ate': '2026-12-22', 'canceladas': [], 'vendas': vs, 'resumo': {'n': len(vs), 'liquido': sum(v['valor'] or 0 for v in vs), 'trocas': sum(v['troca'] for v in vs), 'bruto': sum(b(v) for v in vs), 'fora': 0}}, **k)
 def chama(texto, lote, sha=None): return "select public.ss_importa_completa($nave$%s$nave$,'%s','%s');" % (texto, sha or hashlib.sha256(texto.encode()).hexdigest(), lote)
 def importa(p, lote='L1', sha=None):
@@ -75,6 +75,13 @@ try:
     k2 = sql('select ss_abre_entrada()')[1]; sql("update ss_entrada set vence=now()-interval '1 second' where entregue is null"); ok(ent(k2, te) == 'recusado', 'senha vencida: recusada')
     x = json.loads(sql("select ss_importa_entrada('%s','%s','E0')" % (k, 'f' * 64))[1]); ok(x['tipo'] == 'COPIA_ALTERADA' and foto() == g, 'conferência diferente da lida no SS: nada gravado')
     x = json.loads(sql("select ss_importa_entrada('%s','%s','E1')" % (k, she))[1]); ok(x['estado'] == 'OK' and x['vendas_novas'] == 2 and sql('select count(texto) from ss_entrada')[1] == '0', 'entrega conferida entra e o pacote é apagado')
+    h = lambda: sql("select md5(prosrc) from pg_proc where proname='ss_importa_completa'")[1]; antes = h()
+    BR, BD = (open(os.path.join(RAIZ, 'supabase/propostas/PROPOSTA_20261228_ss_brinde_%s.sql' % x), encoding='utf-8').read() for x in ('sem_quantidade', 'DESFAZER'))
+    def brinde(u):
+        w = venda(110, 700, [700], [700]); w['itens'].append(dict(w['itens'][0], unit=u, total=0)); w['itens'][-1].pop('qtd'); B = pacote(ENT['vendas'] + [w]); B['resumo']['bruto'] = ENT['resumo']['bruto'] + 700; tb = json.dumps(B)
+        x = json.loads(sql("begin; %s rollback" % chama(tb, 'BR'))[1].split('\n')[0]); return x['tipo'] or x['estado']
+    ok(brinde(0) == 'DADOS_AUSENTES', 'função atual: brinde sem quantidade é recusado'); ok(sql(BR)[0] == 0 and h() != antes, 'ajuste do brinde aplicado'); ok(brinde(0) == 'OK', 'com o ajuste: brinde sem quantidade entra em branco'); ok(brinde(500) == 'DADOS_AUSENTES', 'com o ajuste: item com valor e sem quantidade continua recusado')
+    ok(sql(BR)[0] != 0, 'aplicar duas vezes: recusa'); ok(sql(BD)[0] == 0 and h() == antes, 'desfazer devolve a função idêntica (md5)')
     ok(sql('select n_vendas,total_vendas from ss_clientes order by ss_id')[1] == '1|12.00\n9|900', 'contagem do cliente sobe só quando aumenta')
     sit = lambda a: json.loads(sql("select _ss_situacao('%s-03')" % a)[1])['em_dia']
     sql("create table guarda as select * from ss_rodadas; truncate ss_rodadas; insert into ss_rodadas(em,lote,ate,estado) values ('2026-12-23 19:10-03','A','2026-12-23','OK')")
