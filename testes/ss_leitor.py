@@ -45,7 +45,7 @@ def roda(pg, m, op='{de:"22/12/2026",ate:"22/12/2026"}'):
         route.fulfill(status=500 if m == 'erro500' and p == 2 else 200, content_type='text/html; charset=utf-8', body='<html><body>%s</body></html>' % ('' if u.path == '/' else pagina(p, est['sit'], m)))
     pg.unroute_all(); pg.route('**/*', rota); pg.goto('https://app.ssotica.com.br/'); return pg.evaluate('async()=>{%s\nreturn await naveLeVendasSS(%s)}' % (JS, op))
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); pg = b.new_page()
+    b = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), ); pg = b.new_page()
     r = roda(pg, ''); d = json.loads(r['texto'])
     ok(r['estado'] == 'OK' and r['n'] == 40 and d['resumo']['liquido'] == sum(v['valor'] for v in V), '40 vendas em 3 páginas, iguais ao resumo do SS: %s %s' % (r['estado'], r.get('motivo')))
     ok(hashlib.sha256(r['texto'].encode()).hexdigest() == r['sha'], 'a conferência do pacote confere')
