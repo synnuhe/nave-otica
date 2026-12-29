@@ -24,6 +24,7 @@ SUITES = [
 ]
 BANCO = [('banco-seguranca', [PY, 'testes/banco/teste_seguranca.py']), ('banco-adversarial', [PY, 'testes/banco/teste_adversarial.py'])]
 SUITES += [('homologacao', [PY, 'testes/homologacao.py'])]  # 28/12/2026: a cópia de teste nunca alcança produção, nota fiscal ou cliente
+SUITES += [('historico', [PY, 'testes/historico_banco.py'])]  # 29/12/2026, BD-024: uma gravação = uma linha no histórico (Postgres descartável)
 NAO_SAO_SUITES = {'testes/portao.py', 'testes/portao_negativo.py'}
 LIMITE = int(os.environ.get('NAVE_LIMITE_S', '600'))
 args = sys.argv[1:]; so = None
