@@ -442,6 +442,7 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 - **BD-023** Não reescrever o histórico de migrações do banco principal.
 
 ## H. HISTÓRICO (concluídas, com evidência)
+- **VEN-031 (30/12/2026):** preços de varejo das bolinhas vermelha, preta e marrom atualizados a pedido e com autorização do Synnuhê (valores no documento privado e no código). Só `DOTS` em `venda.src.html`; atacado, clip-ons e demais bolinhas sem mudança. Testes `acessorios` e `venda-cancelada` com os preços novos; tela Mais registrada em `mudancas-aprovadas.json`.
 - **CONSOLIDAÇÃO DA AUDITORIA (21/12/2026, 17h42–18h00, autorizada pelo Synnuhê):**
   - Pré-condições: cópia própria COMPLETA e VALIDADA (17h13); último backup automático do Supabase 21/12 03:33 UTC; produção conferida sem mudanças.
   - Ponto de recuperação: branch `recuperacao/pre-consolidacao-2026-12-21` = d8e91e3 (o proxy da sessão não permitiu publicar a tag; a tag ficou só local).
