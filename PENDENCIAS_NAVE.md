@@ -439,7 +439,7 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 
 ### OPS-004 · Homologação · P1 · NAVE TESTE no ar desde 28/12/2026, com o pull request 12; falta o teste do Synnuhê nos aparelhos · 30/12/2026
 - **O que é:** cópia isolada do app, da Gestão, do Painel e da Impressora para testar pull requests nos aparelhos da loja, sem publicar no app oficial. Procedimento no `CLAUDE.md`.
-- **Falta:** repositório `nave-homolog` com Pages por GitHub Actions; senha e PINs de teste definidos pelo Synnuhê; primeira rodada do roteiro.
+- **Feito em 28/12/2026:** repositório `nave-homolog` com Pages por GitHub Actions. **Falta:** senha e PINs de teste definidos pelo Synnuhê; primeira rodada do roteiro.
 - **Limitação:** a impressão de teste usa a página "Impressora" no Chrome do PC. O programa de impressão instalado no PC não é exercitado.
 - **Banco no GitHub Actions:** `testes/banco/ci.sh` e `portas.sql` provados em banco local vazio (passa na estrutura atual; barra 4 falhas plantadas). Ligar ao portão depende de autorização e do Secret `NAVE_ESTRUTURA`.
 
