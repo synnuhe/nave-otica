@@ -69,6 +69,15 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ---
 
+### BD-024 · Banco · P2 · ANTES-OPERAÇÃO-COMERCIAL · Testado localmente, falta a homologação · 29/12/2026
+- **Defeito comprovado:** cada alteração de OS ou de `estado` deixa uma linha falsa no histórico. Uma gravação + uma alteração dão `INSERT v1, INSERT v1, UPDATE v2`. Confirmado no histórico real (só leitura) e reproduzido na homologação.
+- **Causa:** os gatilhos de histórico eram BEFORE; o app grava com upsert e o BEFORE INSERT dispara antes de o banco ver que a linha já existe.
+- **Impacto:** nenhuma OS errada nem perdida; o histórico fica maior e confunde a leitura de "quem mexeu". As linhas falsas antigas ficam como estão.
+- **Correção:** o histórico passa a AFTER; a versão e a hora são carimbadas por gatilhos BEFORE separados. App, conflito 409 e permissões não mudam.
+- **Arquivos:** `supabase/propostas/PROPOSTA_20261229_historico_sem_duplicar.sql` e `_DESFAZER.sql`. Teste permanente: `testes/historico_banco.py` (suíte `historico` do portão).
+- **Evidência:** [L] teste falha antes e passa depois; aplicar, desfazer (estrutura idêntica) e reaplicar em Postgres descartável.
+- **Falta:** o mesmo ciclo na homologação [HB]; registrar em `testes/evidencias-banco.json`; autorização específica do Synnuhê para o banco principal e para a mudança no portão (área de segurança).
+
 ### VEN-001 · Vendas · P1 · ANTES-CONSOLIDAÇÃO · Concluído e implantado · 21/12/2026
 - **Defeito comprovado [L] (teste T11 falha sem a correção):** um aparelho que **já tinha OS guardadas** antes da migração relê o banco para aprender as versões.
   Durante essa releitura (segundos), editar uma OS antiga cuja versão ele ainda não conhece mandava a gravação **sem conferir versão**: se outro aparelho tivesse
