@@ -1,1 +1,16 @@
-{}
+{
+ "supabase/propostas/PROPOSTA_20261223_guardian_sinal_de_vida.sql": {
+  "sha256": "85845f35b822a5033dd0cfd06ab409edc2afbbc22d1a3f55a323a86c272a62eb",
+  "resultado": "aprovado",
+  "ambiente": "homologação (branch homolog-auditoria) e Postgres descartável",
+  "data": "2026-12-23",
+  "prova": "aplicada; estrutura da NAVE idêntica antes e depois (122 funções, 53 tabelas, permissões, gatilhos e políticas); porta pública respondendo por HTTP; testes/guardian_banco.py"
+ },
+ "supabase/propostas/PROPOSTA_20261223_guardian_DESFAZER.sql": {
+  "sha256": "fcf15d67772b59ab825b893e183c781fcc241dbffa623338f6150e7a9c294761",
+  "resultado": "pendente em homologação",
+  "ambiente": "Postgres descartável",
+  "data": "2026-12-23",
+  "prova": "testes/guardian_banco.py; falta desfazer e reaplicar na homologação"
+ }
+}
