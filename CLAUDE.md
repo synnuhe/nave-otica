@@ -68,6 +68,7 @@ Mudança que a loja sente (PIN, venda, OS, internet, impressão, Gestão, metas)
 - Nada destrutivo no banco sem confirmação explícita do Synnuhê. "Zerar a base" = só testes (ver documento master).
 
 ## Memória técnica permanente: `PENDENCIAS_NAVE.md` (regra do Synnuhê, 21/12/2026)
+- **Duas IAs, uma referência (30/12/2026):** o ChatGPT consulta este repositório. Todo trabalho tem pull request (rascunho desde o começo) com a etiqueta da situação. Regras em "Onde ver o estado mais recente", no início do arquivo.
 - **Antes de mexer no projeto:** ler `PENDENCIAS_NAVE.md` e identificar as pendências ligadas ao pedido. Avisar antes os bloqueadores dessa operação.
 - **Respeitar as decisões de negócio já aprovadas** listadas no topo do arquivo. Não reabrir sem justificativa técnica.
 - **Antes de implantação, migração ou liberação comercial:** consultar o checklist do momento correspondente (seções A a D).
