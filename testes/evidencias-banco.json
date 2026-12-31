@@ -1,1 +1,16 @@
-{}
+{
+ "supabase/propostas/PROPOSTA_20261223_ss_importacao_completa.sql": {
+  "sha256": "55e471225923b374532e8ef8e51026877a6e64462aa7bf86687751947e89e82f",
+  "resultado": "aprovado",
+  "ambiente": "homologação (branch homolog-auditoria) e Postgres descartável",
+  "data": "2026-12-28",
+  "prova": "aplicada na homologação em 28/12/2026; funções idênticas por md5 às do repositório; entrega por HTTP testada (senha errada, repetida e leitura recusadas); importação completa OK; testes/ss_importacao.py. Autorizada e aplicada no principal em 28/12/2026, funções idênticas por md5, vendas sem alteração"
+ },
+ "supabase/propostas/PROPOSTA_20261223_ss_importacao_DESFAZER.sql": {
+  "sha256": "94ead55fb646938b5aae5478c0455f1cbfb96ba2fdca0e76b198f20d16161150",
+  "resultado": "aprovado",
+  "ambiente": "homologação (branch homolog-auditoria) e Postgres descartável",
+  "data": "2026-12-28",
+  "prova": "executada na homologação em 28/12/2026: vendas voltaram à mesma impressão digital de antes; testes/ss_importacao.py"
+ }
+}
