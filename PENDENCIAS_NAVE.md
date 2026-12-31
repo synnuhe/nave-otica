@@ -424,13 +424,26 @@ FIS-062 decidido · FIS-070 testado · autorização expressa do Synnuhê. **At�
 ### OPS-002 · Vigilância · P1 · Testado em homologação, aguardando autorização para o principal · 23/12/2026
 - Sinal de vida do banco, da venda, da impressão e da cópia do SS: `supabase/propostas/PROPOSTA_20261223_guardian_sinal_de_vida.sql` (branch `guardian/sinal-de-vida`). Teste: `testes/guardian_banco.py`.
 
-### SS-003 · Integrações · P1 (alta) · Aplicado e vendas recuperadas em 28/12/2026; falta a rotina automática usar o modo completo · 30/12/2026
-- **28/12/2026:** importador aplicado no banco principal com autorização. As vendas de 10 a 28/12 foram conferidas e batem com o SS, sem duplicar e sem alterar as antigas. Código no pull request 13, ainda não integrado.
-- **Falta:** o ajuste de brinde com quantidade não visível (branch `guardian/ss-brinde`, **não aplicado**, sem prova em homologação) e trocar a rotina automática. O texto abaixo é o histórico de 23/12.
+### SS-003 · Integrações · P1 (alta) · Vendas recuperadas em 28/12/2026; ajuste do brinde provado na homologação, aguarda autorização · 31/12/2026
+- **28/12/2026:** importador aplicado no banco principal com autorização; 10 a 28/12 conferido com o SS, sem duplicar e sem alterar as antigas. Código no pull request 13.
+- **Brinde sem quantidade (pull request 17, NÃO aplicado no principal):** a quantidade fica em branco. Só aceita quando o valor unitário **e** o total são zero. Achado na revisão: a Gestão (Estoque) e o detalhe da venda no app trocavam o branco por 1; corrigido nos dois.
+  - Evidência [HB] 31/12/2026: `testes/homolog/brinde_ss.sql`, 31 de 31, em transação desfeita. Venda com o brinde deixa mês, comissões, ranking, vendas, preços e estoque idênticos à mesma venda sem ele.
+  - Desfazer: o importador volta idêntico; as vendas já importadas ficam iguais. Enquanto houver brinde em branco, o conserto do Estoque permanece. Quantidade que aparecer depois não é preenchida sozinha.
+- **Alarme falso do aviso da Gestão (pull request 12):** a função só reconhecia a cópia completa. Proposta `PROPOSTA_20261231_ss_aviso_leitura.sql` (pull request 17), provada [HB]. **Aplicar antes de publicar o 12.**
+- **Rotina de hora em hora (31/12/2026):** recupera sozinha os dias pulados (compara número por número, não pelo maior). Ainda não traz itens nem pagamentos.
+- O texto abaixo é o histórico de 23/12.
 - **O quê:** 443 vendas do SS (8 de 10/12 e 435 de 11 a 22/12) estão sem itens e sem formas de pagamento.
 - **Causa:** a rotina de hora em hora lê só o texto visível da lista do SS. Itens e pagamentos vêm na mesma página, em abas fechadas. Não houve perda na origem nem erro de gravação.
 - **Impacto:** Gestão mostra recebido, formas de pagamento, categorias, fabricantes, % com lente, giro, reposição e "mais vendidos" incompletos desde 10/12. Total vendido e valor por vendedora estão certos.
 - **Como:** branch `guardian/ss-importacao` (`fonte/integracao-ss/le_vendas_ss.js`, `PROPOSTA_20261223_ss_importacao_completa.sql`, `testes/ss_importacao.py`). Venda existente nunca é alterada; soma que não fecha vai para conferência.
+
+### SS-004 · Integrações · P1 · Trocar a leitura de tela pela API oficial do SS Ótica · Aguarda o Synnuhê contratar · 31/12/2026
+- **Por quê:** o SS encerra o login do navegador de um dia para o outro, e a cópia para até alguém entrar de novo.
+- **Solução oficial:** API Consultiva do ssOtica (só leitura, GET). Documentação: https://apidocs.ipe.digital/docs/v1 . `GET /integracoes/vendas/periodo` traz vendas ativas com itens (**com quantidade**), descontos, crédito de troca e formas de pagamento; até 180 dias por consulta, 100 por página, 60 consultas por minuto. Usa chave própria, sem login de navegador. Precisa ser contratada no chat do SS; preço não publicado.
+- **Desenho:** função agendada no Supabase lê os últimos 7 dias, monta o pacote que o importador atual já confere (contagem, líquido, trocas, bruto) e chama `ss_importa_completa`. Mesmas travas: não duplica, não altera venda antiga, divergência não grava nada, toda rodada fica em `ss_rodadas`. 401 vira falha de autenticação; 429 e 5xx tentam de novo.
+- **Limites a tratar:** a API não devolve venda cancelada nem excluída: a que sumir da lista vira aviso em `ss_reconciliacao`, nunca exclusão. Traz dados pessoais de cliente e funcionária: guardar só o que já é usado hoje.
+- **Chave:** digitada pelo Synnuhê direto no cofre do Supabase, de um usuário próprio para a integração. Nunca na conversa nem no GitHub.
+- **Etapas:** (1) contratar; (2) testar com o ambiente de testes e a homologação; (3) comparar 7 dias com o que já está na NAVE; (4) autorização para o banco principal; (5) a leitura de tela vira reserva.
 
 ### FIS-034b · Fiscal · Resolvida em 23/12/2026
 - A tela "XML do mês" foi ao ar em 22/12 sem aprovação registrada. **Como:** o commit fiscal `8aa823c` (15h28) foi feito na mesma linha de trabalho da venda; a publicação das 22h29 (`0420c3a`) levou tudo o que havia na linha, e a lista mostrada ao Synnuhê só falava da venda. Nenhuma verificação comparava o que ia junto.
