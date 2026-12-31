@@ -92,7 +92,8 @@
     raf = requestAnimationFrame(draw);
   }
   /* ---------- números de cada lobo (dados reais) ---------- */
-  function nums(l) { var G = window.GES || {}, h = G.hoje || {}, sd = G.sede || {}, P2 = h.people || [], tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0), n = D.ss.length + (+h.nVendas || 0);
+  function nums(l) { var L = numsDe(l), G = window.GES || {}; return D.ok && G.hoje && G.sede ? L : L.map(function (x) { return [x[0], '—']; }); } /* sem dado conferido: traço, não zero */
+  function numsDe(l) { var G = window.GES || {}, h = G.hoje || {}, sd = G.sede || {}, P2 = h.people || [], tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0), n = D.ss.length + (+h.nVendas || 0);
     switch (l.id) {
       case 'fr': return [['Vendido no mês', Rf(sd.mes_liq)], ['Mês anterior (inteiro)', Rf(sd.mes_ant_liq)]];
       case 'pa': return [['Vendido hoje', Rf(tot)], ['Vendas hoje', String(n)], ['Atendendo agora', String(P2.filter(function (p) { return p.st === 'atend'; }).length)], ['Na vez', h.vez || '—']];
@@ -145,7 +146,7 @@
   }
   // venda nova do SS → descarga no parietal (vendas) que viaja até o frontal (diretoria); ação da equipe → faísca no temporal/occipital
   function vendas() { if (!cv || !cv.isConnected || !window.NaveNuvem) return;
-    api('POST', 'rpc/ges_dia', { p_data: iso(new Date()) }).then(function (d) { var L = (d && d.ss) || []; D.ss = L; if (nV != null && L.length > nV) L.slice(nV).forEach(function (v, i) { setTimeout(function () { dispara('pa', 18, 1); LB.pa.bump = 1; onda('pa', 'fr', '#34D399'); }, i * 1800); }); nV = L.length; if (sel) cartao(sel); }).catch(function () {});
+    api('POST', 'rpc/ges_dia', { p_data: iso(new Date()) }).then(function (d) { var L = (d && d.ss) || []; D.ss = L; D.ok = true; if (nV != null && L.length > nV) L.slice(nV).forEach(function (v, i) { setTimeout(function () { dispara('pa', 18, 1); LB.pa.bump = 1; onda('pa', 'fr', '#34D399'); }, i * 1800); }); nV = L.length; if (sel) cartao(sel); }).catch(function () {});
     var h = (window.GES || {}).hoje || {}, x = (h.timeline || [])[0], k = x ? x.h + x.t : ''; if (tl != null && k && k !== tl) { dispara(/assumiu|cliente/.test(x.t) ? 'te' : 'oc', 8, 1); } tl = k; }
   window.addEventListener('resize', function () { if (cv && cv.isConnected) tam(); });
   setInterval(function () { var r = document.getElementById('sedeGrafo'); if (r && r.offsetWidth && (!r.__ok || !r.querySelector('canvas'))) montaDom(r); }, 400);

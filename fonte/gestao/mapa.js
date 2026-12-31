@@ -74,6 +74,8 @@
     if (pr) alertas.push(['produz', 'Óculos prontos esperando', pr, 'y']);
     if (ae) alertas.push(['entrega', 'OS a entregar (SS Ótica)', ae, 'y']);
     if (rv) alertas.push(['entrega', 'Receitas vencendo', rv, 'y']);
+    /* sem dado conferido: traço em vez de zero (23/12/2026) */
+    if (!D.ok || !G.hoje || !G.sede) { [core].concat(['chega', 'atende', 'vende', 'produz', 'entrega', 'painel', 'metas', 'rel'].map(by)).forEach(function (x) { x.v = '—'; x.al = false; x.L = (x.L || []).map(function (y) { return [y[0], '—']; }); (LF[x.id] || []).forEach(function (f) { f.v = '—'; f.al = false; }); }); META = DIA = 0; alertas = []; }
     // feed: vendas do SS + o que a equipe fez no app
     var F = D.ss.map(function (v) { var p = pes(v.func); return { h: String(v.hora || '').slice(0, 5), p: p, t: 'vendeu ' + Rf(v.valor) }; })
       .concat((h.timeline || []).map(function (x) { var nm = String(x.t || '').split(' ')[0], p = pes(nm); return { h: x.h, p: p, t: String(x.t || '').slice(nm.length + 1) }; }));
@@ -96,8 +98,8 @@
       var MT = (r[1] && r[1][0] && r[1][0].valor) || {}, mk = h.getFullYear() + '-' + pad(h.getMonth() + 1), kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {};
       D.meta = ['juliana', 'glaucia', 'sandi', 'nicole', 'gabriele'].reduce(function (a, id) { return a + +(mm[id] != null ? mm[id] : mm.padrao != null ? mm.padrao : 120000); }, 0);
       if (!D.ok) { D.ok = true; D.nV = D.ss.length; var tl = ((window.GES || {}).hoje || {}).timeline || []; D.tl = tl[0] ? tl[0].h + tl[0].t : ''; }
-      aplica();
-    }).catch(function () { aplica(); }).then(function () { carregando = 0; });
+      D.em = Date.now(); aplica();
+    }).catch(function () { if (Date.now() - (D.em || 0) > 120000) { D.ok = false; D.ss = []; } aplica(); }).then(function () { carregando = 0; });
   }
 
   /* ---------- desenho ---------- */
@@ -175,13 +177,13 @@
   /* ---------- painéis em volta (vidro) ---------- */
   function pinta() {
     if (!root || !root.isConnected) return;
-    var G = window.GES || {}, sd = G.sede || {}, tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+(G.hoje || {}).vendido || 0), sp = +D.sp || 0, pct = sp ? Math.round((tot / sp - 1) * 100) : null, mes = +sd.mes_liq || 0;
-    root.querySelector('.kp').innerHTML = '<div class="g k"><small>Vendido hoje</small><b>' + Rf(tot) + '</b><em class="' + (pct == null ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (pct == null ? 'hoje' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. semana passada') + '</em></div>' +
-      '<div class="g k"><small>Mês</small><b>' + Rk(mes) + '</b><em>até agora</em></div>' +
-      '<div class="g k"><small>Meta da equipe</small><b>' + (D.meta ? Math.round(META * 100) + '%' : '—') + '</b><em>' + (D.meta ? Rk(mes) + ' de ' + Rk(D.meta) : '') + '</em></div>';
-    root.querySelector('.al').innerHTML = '<h3>PRECISA DE VOCÊ</h3>' + (alertas.length ? alertas.slice(0, 3).map(function (a) { return '<div class="ai" data-foco="' + a[0] + '"><i class="' + (a[3] === 'y' ? 'y' : '') + '"></i>' + esc(a[1]) + '<b>' + a[2] + '</b></div>'; }).join('') : '<div class="ai"><i class="ok"></i>Tudo em dia por aqui</div>');
+    var G = window.GES || {}, sd = G.sede || {}, tot = D.ss.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+(G.hoje || {}).vendido || 0), sp = D.ok ? +D.sp || 0 : 0, pct = sp ? Math.round((tot / sp - 1) * 100) : null, mes = +sd.mes_liq || 0, tem = D.ok && !!G.hoje && !!G.sede;
+    root.querySelector('.kp').innerHTML = '<div class="g k"><small>Vendido hoje</small><b>' + (tem ? Rf(tot) : '—') + '</b><em class="' + (pct == null || !tem ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (!tem ? 'sem conferir' : pct == null ? 'hoje' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. semana passada') + '</em></div>' +
+      '<div class="g k"><small>Mês</small><b>' + (G.sede ? Rk(mes) : '—') + '</b><em>até agora</em></div>' +
+      '<div class="g k"><small>Meta da equipe</small><b>' + (tem && D.meta ? Math.round(META * 100) + '%' : '—') + '</b><em>' + (tem && D.meta ? Rk(mes) + ' de ' + Rk(D.meta) : '') + '</em></div>';
+    root.querySelector('.al').innerHTML = '<h3>PRECISA DE VOCÊ</h3>' + (alertas.length ? alertas.slice(0, 3).map(function (a) { return '<div class="ai" data-foco="' + a[0] + '"><i class="' + (a[3] === 'y' ? 'y' : '') + '"></i>' + esc(a[1]) + '<b>' + a[2] + '</b></div>'; }).join('') : '<div class="ai">' + (tem ? '<i class="ok"></i>Tudo em dia por aqui' : '<i class="y"></i>Não consegui conferir agora') + '</div>');
     root.querySelectorAll('.al [data-foco]').forEach(function (b) { b.onclick = function () { abre(by(b.dataset.foco)); }; });
-    root.querySelector('.tk').innerHTML = '<h3>ACONTECENDO AGORA</h3>' + (feedL.length ? feedL.map(function (f) { return '<div class="ev"><time>' + esc(f.h) + '</time><span class="d" style="background:' + (EQC[f.p.ini] || f.p.cor || '#64748B') + '">' + esc(f.p.ini) + '</span><span>' + esc(f.t) + '</span></div>'; }).join('') : '<div class="ev" style="color:#8A95AB">Nada ainda hoje.</div>');
+    root.querySelector('.tk').innerHTML = '<h3>ACONTECENDO AGORA</h3>' + (feedL.length ? feedL.map(function (f) { return '<div class="ev"><time>' + esc(f.h) + '</time><span class="d" style="background:' + (EQC[f.p.ini] || f.p.cor || '#64748B') + '">' + esc(f.p.ini) + '</span><span>' + esc(f.t) + '</span></div>'; }).join('') : '<div class="ev" style="color:#8A95AB">' + (tem ? 'Nada ainda hoje.' : 'Sem conferir agora.') + '</div>');
     if (foco) abre(foco, 1);
   }
   function irPara(go) {

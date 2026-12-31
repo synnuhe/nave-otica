@@ -50,6 +50,12 @@ Ele dirige: define regra de negócio, testa e aprova. O Claude administra desenv
 - Proibido: desligar ou mudar a regra da `main`, o workflow ou a fonte do Pages; push direto ou forçado; `continue-on-error`; tirar teste da lista; alterar teste ou evidência para passar.
 - Emergência: Actions > "Voltar versão" volta o app a um commit que já foi a `main`, sem tocar no banco.
 
+## Preservar as funcionalidades existentes (diretriz permanente do Synnuhê, 23/12/2026)
+- A NAVE evolui sem perder funcionalidade, desempenho nem qualidade operacional. Vale para todas as frentes, inclusive segurança. Corrigir o efeito colateral, não desfazer a proteção.
+- Antes de publicar, mostrar a ele: o que muda para a funcionária; os mesmos fluxos com internet rápida, lenta, instável, sem resposta e desligada, e com a sessão vencida; tempo e toques iguais ou menores.
+- Testes permanentes: `testes/nuvem-rede.test.mjs` (fila e sincronização) e `testes/rede_ruim.py` (telas). Todo pedido novo ao banco pela fila precisa de limite de espera; gravação de dinheiro fora da fila NÃO se repete sozinha.
+- A Gestão nunca mostra zero, "tudo em dia" ou dado de exemplo quando não conseguiu conferir: mostra traço ou aviso.
+
 ## Homologação nos aparelhos reais (procedimento permanente do Guardian, ordem do Synnuhê, 28/12/2026)
 Mudança que a loja sente (PIN, venda, OS, internet, impressão, Gestão, metas) passa pelo **NAVE TESTE** antes de pedir a publicação. O PR fica aberto e intacto.
 1. `portao` do PR sem falha de funcionamento (só `liberacoes` pode faltar).
@@ -62,6 +68,7 @@ Mudança que a loja sente (PIN, venda, OS, internet, impressão, Gestão, metas)
 - Migração de banco: primeiro no banco de homologação, depois testar o PR contra ela.
 
 ## Cuidados que já causaram bug
+- Tirar da fila sempre o item enviado, nunca "o primeiro": a mesma venda editada durante o envio derrubava outra venda da fila (até 23/12/2026).
 - Nunca usar comentário `//` em código de uma linha só: ele apaga o resto da linha. Use `/* … */`.
 - Arquivos da raiz (`index.html`, `sw.js`, `versao.txt`, `gestao/`) são gerados pelo build: não editar à mão.
 - Repositório público: nunca commitar nomes reais de clientes, CPF, telefone, PINs, senhas ou chaves.

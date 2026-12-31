@@ -9,15 +9,42 @@
   var EQG = { juliana: ['juliana', 'Juliana', 'JU'], glaucia: ['glaucia', 'Gláucia', 'GL'], sandi: ['sandi', 'Sandy', 'SA'], nicole: ['nicole', 'Nycole', 'NY'], gabriele: ['gabriele', 'Gabriele', 'GA'], simone: ['simone', 'Simone', 'SI'] };
   var hoje = new Date();
   var G = window.GES = { ano: hoje.getFullYear(), mesN: hoje.getMonth() + 1, mes: null, hoje: null, sede: null, quem: null, erroMes: '' };
-  function emit() { if (window.__naveRender) window.__naveRender(); }
+  function emit() { try { semNumeros(); } catch (_) {} if (window.__naveRender) window.__naveRender(); }
   G.ehMesAtual = function () { var d = new Date(); return G.ano === d.getFullYear() && G.mesN === d.getMonth() + 1; };
   G.trocaMes = function (k) { var m = G.mesN + k, a = G.ano; if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; } var d = new Date(); if (a > d.getFullYear() || (a === d.getFullYear() && m > d.getMonth() + 1)) return; G.ano = a; G.mesN = m; G.mes = null; emit(); carregaMes(); };
+  /* ---------- 23/12/2026: a Gestão nunca mostra número que não conseguiu conferir ----------
+     Sessão caiu (venceu, foi encerrada ou o servidor recusou): pede o PIN de novo. Antes mostrava "R$ 0" e "Tudo em dia".
+     Falha de internet: os números somem depois de 2 min sem conferir, com aviso no lugar. */
+  var caiu = false, VALE = 120000;
+  G.completo = function () { return !!(G.hoje && G.sede); };
+  function sessaoCaiu() {
+    if (caiu || !G.quem || document.getElementById('gesGate')) return;
+    caiu = true; saiPin(); try { sessionStorage.removeItem('ges-quem'); } catch (_) {}
+    G.mes = G.hoje = G.sede = null; cacheMes = {}; emit(); telaPin('Sua sessão terminou. Digite o PIN para continuar.', G.quem[0]);
+  }
+  G.sessaoCaiu = sessaoCaiu;
+  (function () { var N = window.NaveNuvem, a0 = N && N.api; if (!a0) return;
+    N.api = function () { return a0.apply(N, arguments).catch(function (e) {
+      if (e && e.status === 403 && /so_gerencia/.test(String(e.message)) && G.quem && GERS[G.quem[0]]) sessaoCaiu();
+      throw e; }); }; })();
+  function vigia() { if (document.visibilityState !== 'hidden' && G.quem && servidorPin() && !window.NaveNuvem.sessaoPin()) sessaoCaiu(); }
+  setInterval(vigia, 15000); document.addEventListener('visibilitychange', vigia);
+  function semNumeros() { /* cobre as telas de visualização (cérebro, prédio, salas, Hoje) enquanto não houver dado conferido: a tela "Hoje" do kit mostrava vendas e pessoas INVENTADAS do protótipo */
+    var sem = !!G.quem && !window.GES_EQUIPE && !G.completo() && !document.getElementById('gesGate') && /^(#\/(Sede|Main).*|#\/?|)$/.test(location.hash || '') && !(document.getElementById('fx') && document.getElementById('fx').offsetHeight);
+    var d = document.getElementById('gesSem'); if (!sem) { if (d) d.remove(); return; }
+    if (!d) { var st = document.createElement('style'); st.textContent = '#gesSem{position:fixed;inset:0;z-index:800;background:#EEF2FA;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.5;font:600 17px -apple-system,Inter,system-ui,sans-serif;color:#0E1628}#gesSem button{margin-top:12px;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#2563EB;color:#fff;font:700 15px inherit}';
+      d = document.createElement('div'); d.id = 'gesSem'; d.appendChild(st); d.appendChild(document.createElement('span')); document.body.appendChild(d); }
+    var t = G.erroHoje ? 'e' : 'c'; if (d.dataset.t === t) return; d.dataset.t = t;
+    d.querySelector('span').innerHTML = G.erroHoje ? 'Não consegui conferir os números agora.<br><button type="button">Tentar de novo</button>' : 'Carregando os números da loja…';
+    var b = d.querySelector('button'); if (b) b.onclick = function () { G.erroHoje = ''; semNumeros(); carregaHoje(); carregaMes(); };
+  }
+  setInterval(semNumeros, 500); window.addEventListener('hashchange', function () { setTimeout(semNumeros, 0); });
   var api = function (m, c, b) { return window.NaveNuvem.api(m, c, b); };
   var cacheMes = {};
   async function carregaMes() {
     var k = G.ano + '-' + G.mesN; if (cacheMes[k] && !G.ehMesAtual()) { G.mes = cacheMes[k]; emit(); return; }
-    try { G.erroMes = ''; var r = await api('POST', 'rpc/ges_mes', { p_ano: G.ano, p_mes: G.mesN }); if (G.ano + '-' + G.mesN !== k) return; cacheMes[k] = r; G.mes = r; }
-    catch (e) { G.erroMes = 'Sem conexão com o banco. Tente de novo.'; }
+    try { G.erroMes = ''; var r = await api('POST', 'rpc/ges_mes', { p_ano: G.ano, p_mes: G.mesN }); if (G.ano + '-' + G.mesN !== k) return; cacheMes[k] = r; G.mes = r; G.mesEm = Date.now(); }
+    catch (e) { G.erroMes = 'Sem conexão com o banco. Tente de novo.'; if (G.ano + '-' + G.mesN === k && Date.now() - (G.mesEm || 0) > VALE) { G.mes = null; delete cacheMes[k]; } }
     emit();
   }
   function hhmm(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
@@ -60,8 +87,8 @@
         atras: atras, prontas: prontas, lab: lab, fila: filaAo, clientesAgora: ocup.length, teste: !oficial,
         timeline: log.slice(0, 14).map(function (l) { return { h: hhmm(l[0]), t: nomeDe(l[1]) + ' ' + l[2] }; }),
         ssDia: sede ? +sede.ss_mesmo_dia_semana || 0 : 0 };
-      G.sede = sede || null;
-    } catch (e) { G.erroHoje = 'Sem conexão com o banco.'; }
+      G.sede = sede || null; G.erroHoje = ''; G.em = Date.now();
+    } catch (e) { G.erroHoje = 'Sem conexão com o banco.'; if (Date.now() - (G.em || 0) > VALE) G.hoje = G.sede = null; }
     emit();
   }
   /* valores que todas as telas usam (selo, usuário) */
@@ -102,13 +129,13 @@
     var h = PINH && PINH[q]; return h && sha256(h[0] + ':' + p) === h[1] ? { ok: true } : { ok: false, msg: 'PIN incorreto.' };
   }
   function saiPin() { try { window.NaveNuvem.sairPin && window.NaveNuvem.sairPin(); } catch (_) {} }
-  async function telaPin() {
+  async function telaPin(aviso, de) {
     PINH = {};
     if (!servidorPin()) try { var L = await api('GET', 'pessoas_pin?select=id,sal,hash&id=in.(pai,mae,' + Object.keys(EQG).join(',') + ')'); (L || []).forEach(function (x) { PINH[x.id] = [x.sal, x.hash]; }); }
     catch (e) { var m = String(e && e.message); if (/ 403 |permission denied|42501/.test(m)) { /* banco novo: o resumo dos PINs não sai mais do servidor */ }
       else if (/401|login/.test(m)) { telaLogin(); return; } else { gate('<p>Sem conexão com o banco. Confira a internet e recarregue a página.</p>'); return; } }
     var temPin = function (q) { return servidorPin() || !Object.keys(PINH).length || !!PINH[q]; };
-    var quem = 'pai', pin = '';
+    var quem = de || 'pai', pin = '';
     var desenha = function (err) {
       gate('<p>Quem está entrando?</p><div class="row"><button id="gPai" class="' + (quem === 'pai' ? 'on' : '') + '">Synnuhê</button><button id="gMae" class="' + (quem === 'mae' ? 'on' : '') + '">Rubia</button></div>' +
         '<p style="margin:14px 0 6px;font-size:13px;font-weight:700">Equipe (cupom fiscal, OS, clientes e estoque)</p><div class="row" style="grid-template-columns:1fr 1fr 1fr">' + Object.keys(EQG).map(function (k) { return '<button data-eq="' + k + '" class="' + (quem === k ? 'on' : '') + '" style="min-height:42px;font-size:14px">' + EQG[k][1] + '</button>'; }).join('') + '</div>' +
@@ -124,17 +151,27 @@
     var tecla = function (k) { if (conferindo) return; if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
       if (pin.length === 4) { var p = pin, q = quem; conferindo = true; desenha('Conferindo…');
         confPin(q, p).then(function (r) { conferindo = false;
+          if (r.ok && caiu) { voltou(q, p, de); return; }
           if (r.ok) { entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {} guardaChave(q, p); abrir(); return; }
           pin = ''; desenha(r.msg); }); return; }
       desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
-    desenha();
+    desenha(aviso);
+  }
+  /* voltou depois de a sessão cair: a mesma pessoa com algo digitado continua na tela; nos outros casos a página recarrega limpa */
+  async function voltou(q, p, de) {
+    var digitando = [].some.call(document.querySelectorAll('#fx input,#fx textarea'), function (i) { return i.type !== 'date' && i.type !== 'month' && i.type !== 'checkbox' && i.value && i.value !== i.defaultValue; });
+    entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {}
+    var g = document.querySelector('#gesGate .cx p'); if (g) g.textContent = 'Abrindo…';
+    await Promise.race([Promise.resolve(guardaChave(q, p)), new Promise(function (ok) { setTimeout(ok, 3000); })]);
+    if (q !== de || !digitando) { location.reload(); return; }
+    caiu = false; document.getElementById('gesGate').remove(); if (!window.GES_EQUIPE) { carregaMes(); carregaHoje(); }
   }
   /* 20/12/2026: chave do aparelho para os relatórios (Litz Cam) não pedirem o PIN de novo. Só Synnuhê/Rubia; modo equipe apaga. */
   function guardaChave(q, pin) { try { localStorage.removeItem('ges-chave'); } catch (_) {} if (!GERS[q]) return;
-    api('POST', 'rpc/ges_chave_criar', { p_por: q, p_pin: pin }).then(function (c) { if (typeof c === 'string' && c.length > 20) try { localStorage.setItem('ges-chave', JSON.stringify({ q: q, c: c })); } catch (_) {} }).catch(function () {}); }
+    return api('POST', 'rpc/ges_chave_criar', { p_por: q, p_pin: pin }).then(function (c) { if (typeof c === 'string' && c.length > 20) try { localStorage.setItem('ges-chave', JSON.stringify({ q: q, c: c })); } catch (_) {} }).catch(function () {}); }
   function entra(q) { if (GERS[q]) { G.quem = GERS[q]; window.GES_EQUIPE = null; } else { G.quem = EQG[q]; window.GES_EQUIPE = { id: q, nome: EQG[q][1] }; } }
-  function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); if (window.__naveStart) window.__naveStart();
+  function abrir() { var g = document.getElementById('gesGate'); if (g) g.remove(); semNumeros(); if (window.__naveStart) window.__naveStart();
     if (window.GES_EQUIPE) { var ib = document.getElementById('gIAbtn'); if (ib) ib.remove(); setTimeout(function () { if (window.GESFX) window.GESFX.abre('notas'); }, 50); return; }
     carregaMes(); carregaHoje(); setInterval(function () { if (document.visibilityState !== 'hidden') { carregaHoje(); if (G.ehMesAtual()) carregaMes(); } }, 20000); }
   /* ---------- esqueci a senha: link por e-mail (Supabase) → volta aqui → a pessoa digita a senha nova ---------- */

@@ -94,9 +94,9 @@
 
   /* ---------- Autenticação ---------- */
   async function auth(caminho, corpo) {
-    var r = await fetch(URL_SB + '/auth/v1/' + caminho, { method: 'POST',
-      headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-    var j = await r.json().catch(function () { return {}; });
+    var r = await pede(URL_SB + '/auth/v1/' + caminho, { method: 'POST',
+      headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }, 15000);
+    var j = {}; try { j = JSON.parse(r.texto) || {}; } catch (e) {}
     if (!r.ok) throw new Error(j.error_description || j.msg || ('erro ' + r.status));
     return j;
   }
@@ -108,22 +108,57 @@
   async function token() {
     if (!S.sessao) throw new Error('sem login');
     if (Date.now() > S.sessao.expira - 60000) {
-      try { guardarSessao(await auth('token?grant_type=refresh_token', { refresh_token: S.sessao.refresh })); }
+      /* uma renovação por vez: vários pedidos juntos na reconexão usam a mesma */
+      try { await (S.renovando = S.renovando || auth('token?grant_type=refresh_token', { refresh_token: S.sessao.refresh }).then(guardarSessao).finally(function () { S.renovando = null; })); }
       catch (e) { if (/invalid|expired|not found/i.test(e.message)) { S.sessao = null; localStorage.removeItem(K_SESSAO); mostrarLogin(); } throw e; }
     }
     return S.sessao.access;
   }
   function sair() { S.sessao = null; localStorage.removeItem(K_SESSAO); avisar(); mostrarLogin(); }
 
+  /* ---------- Limite de espera e reconexão (23/12/2026, investigação de regressão) ----------
+     Rede que aceita o pedido e nunca responde vale como falta de internet (TypeError com .tempo). Antes o app esperava para sempre:
+     o PIN ficava em "Conferindo…" e a fila de vendas só voltava a andar recarregando.
+     Leitura e fila de envio: o limite dobra a cada estouro seguido (25 s até 120 s), para a rede lenta conseguir terminar.
+     Gravações fora da fila (caixa, metas, cadastro…) seguem SEM limite, como antes: repetir uma delas sem saber se valeu poderia duplicar. */
+  var ESPERA_MIN = 25000, ESPERA_MAX = 120000, espera = ESPERA_MIN, abertos = [];
+  var LEITURAS = /^rpc\/(ges_(dia|mes|sede|painel|vendas|corrida|financeiro|atividade|estoque|clientes_lista|comissoes|comissoes_detalhe|litzcam_mes)|minhas_metas|caixa_ver|caixa_esperado|ss_acessorios|ss_busca_clientes|ss_busca_produtos)$/;
+  function limiteDe(metodo, caminho, fila) {
+    var c = caminho.split('?')[0];
+    if (/^rpc\/(pin_entrar|pin_conferir|pin_sair|sessao_quem)$/.test(c)) return 6000;
+    if (c === 'rpc/proxima_os') return 15000;
+    if (fila) return espera;
+    return metodo === 'GET' || LEITURAS.test(c) ? 60000 : 0;
+  }
+  async function pede(url, op, ms, fila) { /* devolve {status, ok, texto}; o limite vale até o fim do corpo da resposta */
+    if (!ms || typeof AbortController === 'undefined') { var r0 = await fetch(url, op); return { status: r0.status, ok: r0.ok, texto: await r0.text() }; }
+    var c = new AbortController(), eu = { c: c, em: Date.now(), fila: !!fila }, estourou = false, t = setTimeout(function () { estourou = true; c.abort(); }, ms);
+    abertos.push(eu);
+    try {
+      var r = await fetch(url, Object.assign({}, op, { signal: c.signal })), x = await r.text();
+      if (fila) espera = ESPERA_MIN;
+      return { status: r.status, ok: r.ok, texto: x };
+    } catch (e) {
+      if (!c.signal.aborted) throw e;
+      if (estourou && fila) espera = Math.min(ESPERA_MAX, espera * 2);
+      var z = new TypeError('tempo esgotado'); z.tempo = true; throw z;
+    } finally { clearTimeout(t); abertos.splice(abertos.indexOf(eu), 1); }
+  }
+  /* voltou a internet ou a tela: larga os pedidos da sincronização que ficaram pendurados e tenta de novo na hora */
+  function reconecta() {
+    abertos.slice().forEach(function (a) { if (a.fila && Date.now() - a.em > 4000) a.c.abort(); });
+    espera = ESPERA_MIN; sincronizar();
+  }
+
   /* ---------- REST ---------- */
-  async function rest(metodo, caminho, corpo, extra) {
+  async function rest(metodo, caminho, corpo, extra, fila) {
     var h = { apikey: CHAVE, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, cb = cabecalhos();
     for (var c in cb) h[c] = cb[c];
     for (var k in (extra || {})) h[k] = extra[k];
-    var r = await fetch(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined });
+    var r = await pede(URL_SB + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined }, limiteDe(metodo, caminho, fila), fila);
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
-    if (!r.ok) { var t = await r.text(); var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
-    var txt = await r.text(); return txt ? JSON.parse(txt) : null;
+    if (!r.ok) { var t = r.texto; var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
+    return r.texto ? JSON.parse(r.texto) : null;
   }
 
   /* ---------- Fila de envio (offline primeiro) ---------- */
@@ -141,19 +176,44 @@
     if (S.versoes[it.k] != null) return S.versoes[it.k];
     return S.versoesProntas && !it.forcar ? 0 : null;  /* número que o banco nunca mostrou a este aparelho = OS nova */
   }
+  /* Resposta perdida (23/12/2026): a venda chegou ao banco, mas a resposta não voltou. A nova tentativa ia com a versão antiga e o banco a recusava
+     como "outro aparelho mudou" (conflito falso). Agora cada envio deixa anotado, no aparelho, de que versão partiu e o resumo do que mandou.
+     No 409, o app procura no histórico do banco a versão seguinte: se foi este aparelho, com o mesmo conteúdo, a gravação já valeu. */
+  var K_TENT = 'nave-nuvem-tentativas'; S.tent = ler(K_TENT, {}) || {};
+  function ordena(v) { if (Array.isArray(v)) return v.map(ordena); if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = ordena(v[k]); }); return o; } return v; }
+  function resumo(d) { /* o banco (jsonb) reordena as chaves: o resumo não pode depender da ordem */
+    var s = JSON.stringify(ordena(JSON.parse(JSON.stringify(d === undefined ? null : d)))), a = 0xdeadbeef, b = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    return s.length + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  /* cada tentativa sem resposta: [versão de que partiu (null = mandou sem conferir versão), resumo do conteúdo] */
+  function anotaTentativa(os, vb, h) { var t = S.tent[os] || []; if (!t.some(function (x) { return x[0] === vb && x[1] === h; })) t = t.concat([[vb, h]]).slice(-12); S.tent[os] = t; gravar(K_TENT, S.tent); }
+  function esqueceTentativa(os) { if (S.tent[os]) { delete S.tent[os]; gravar(K_TENT, S.tent); } }
+  /* devolve null (conflito de verdade) ou {v, igual}: v = versão que este aparelho gravou; igual = o que está na fila é exatamente aquilo */
+  async function jaGravada(it) {
+    var t = S.tent[it.k]; if (!t) return null;
+    var livre = t.some(function (x) { return x[0] === null; }), vs = t.map(function (x) { return x[0] + 1; }).filter(function (v, i, l) { return l.indexOf(v) === i; });
+    var L = await rest('GET', 'registros_hist?select=versao,dados,aparelho&os=eq.' + encodeURIComponent(it.k) + (livre ? '' : '&versao=in.(' + vs.join(',') + ')') + '&order=id.desc&limit=20', undefined, undefined, true), m = null;
+    (L || []).forEach(function (l) { if (l.aparelho !== aparelho) return; var h = resumo(l.dados);
+      if (t.some(function (x) { return x[1] === h && (x[0] === null || x[0] + 1 === l.versao); }) && (!m || l.versao > m.v)) m = { v: l.versao, igual: h === resumo(it.d) }; });
+    if (m) return m;
+    return null;
+  }
+  /* tira da fila o item que terminou. Antes tirava "o primeiro": se a mesma venda fosse editada durante o envio, o primeiro já era OUTRA venda, que sumia da fila sem ir ao banco */
+  function tiraDaFila(it) { var i = S.fila.indexOf(it); if (i >= 0) S.fila.splice(i, 1); gravarFila(); return i >= 0; }
   async function enviar() {
     if (S.enviando || !S.filaPronta || !S.sessao || !S.fila.length) return;
-    S.enviando = true;
+    S.enviando = true; var it = null;
     try {
       /* VEN-001 (21/12/2026): antes de mandar OS, o aparelho que ainda não sabe se o banco confere versão pergunta (consulta vazia, limit=0).
          Sem isso, a 1ª gravação depois da migração (ex.: OS editada sem internet) ia sem conferir a versão. Banco antigo: 400, segue como antes. */
       if (!S.temVersao && S.fila.some(function (x) { return x.t === 'os'; })) {
-        try { await rest('GET', 'registros?select=os,versao_base&limit=0');
+        try { await rest('GET', 'registros?select=os,versao_base&limit=0', undefined, undefined, true);
           S.temVersao = S.versoes.__temVersao = true; S.versoesProntas = false; S.reler = true; if (S.sinc.registros) S.versoes.__antigo = true; gravarVersoes(); setTimeout(sincronizar, 0);
-        } catch (e) { if (e instanceof TypeError) throw e; }
+        } catch (e) { if (e.status !== 400) { it = null; throw e; } } /* só o 400 quer dizer "banco antigo"; erro passageiro do servidor não pode liberar gravação sem conferir a versão */
       }
       while (S.fila.length) {
-        var it = S.fila[0];
+        it = S.fila[0];
         if (it.t === 'os') {
           /* VEN-001 (21/12/2026): aparelho que já tinha OS guardadas antes da migração (__antigo): enquanto relê o banco, uma OS de
              versão ainda desconhecida espera na fila (sem internet ela já esperaria). Antes ia sem conferir a versão e podia sobrescrever
@@ -163,18 +223,26 @@
              it.forcar = a funcionária viu o aviso de conflito e mandou gravar por cima da versão atual (o histórico guarda as duas). */
           var corpo = { os: it.k, dados: it.d, atualizado_por: it.q, aparelho: aparelho }, vb = versaoBase(it);
           if (vb !== null) corpo.versao_base = vb;
-          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') });
+          anotaTentativa(it.k, vb, resumo(it.d));
+          var resp = await rest('POST', 'registros?on_conflict=os' + (S.temVersao ? '&select=versao' : ''), corpo, { Prefer: 'resolution=merge-duplicates,return=' + (S.temVersao ? 'representation' : 'minimal') }, true);
+          esqueceTentativa(it.k);
           if (resp && resp[0] && resp[0].versao != null) { S.versoes[it.k] = resp[0].versao; gravarVersoes(); }
         }
-        else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' });
-        else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' });
-        S.fila.shift(); gravarFila();
+        else if (it.t === 'estado') await rest('POST', 'estado?on_conflict=chave', { chave: it.k, dados: it.d, atualizado_por: it.q }, { Prefer: 'resolution=merge-duplicates,return=minimal' }, true);
+        else await rest('POST', 'eventos', { acao: it.k, os: it.os, detalhes: it.d, quem: it.q, aparelho: aparelho, em: new Date(it.em).toISOString() }, { Prefer: 'return=minimal' }, true);
+        tiraDaFila(it); it = null;
       }
       S.online = true;
     } catch (e) {
       S.online = !(e instanceof TypeError); // TypeError = sem rede
-      if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { /* dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
-        var it0 = S.fila.shift(), erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+      if (it && it.t === 'os' && e.status === 409 && /conflito_versao/.test(String(e.message)) && S.tent[it.k]) {
+        var ja; try { ja = await jaGravada(it); } catch (x) { if (x instanceof TypeError || !x.status || x.status >= 500) { S.online = !(x instanceof TypeError); return; } ja = null; } /* rede ruim: a venda continua na fila e a conferência é refeita */
+        esqueceTentativa(it.k);
+        if (ja) { S.versoes[it.k] = ja.v; gravarVersoes(); if (ja.igual) tiraDaFila(it); setTimeout(enviar, 0); return; }
+      }
+      if (it && e.status && e.status >= 400 && e.status < 500 && [401, 408, 425, 429].indexOf(e.status) < 0) { /* (408/425/429 = servidor ocupado: continua na fila) dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
+        var it0 = tiraDaFila(it) ? it : null, erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
+        if (!it0) { setTimeout(enviar, 0); return; } /* editada de novo durante o envio: vale a edição nova, que já está na fila */
         if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
         S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
         if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
@@ -221,7 +289,7 @@
       filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
     else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
     var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
-    var linhas = await rest('GET', q);
+    var linhas = await rest('GET', q, undefined, undefined, true);
     cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
     linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
@@ -237,8 +305,15 @@
     gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
   }
-  async function sincronizar() {
+  /* uma sincronização por vez: com rede ruim, a cada 5 s abria mais uma e elas se acumulavam */
+  function sincronizar() {
+    if (S.sincP) return S.sincQ = S.sincQ || S.sincP.then(function () { S.sincQ = null; return sincronizar(); });
+    S.sincP = sincronizaUma().finally(function () { S.sincP = null; }); return S.sincP;
+  }
+  async function sincronizaUma() {
     if (!S.sessao) return;
+    /* a identificação foi desligada porque a rede barrou os cabeçalhos: confere de tempos em tempos se já passa */
+    if (S.semCab && sessaoValida() && Date.now() - (S.semCabEm || 0) > 60000) { S.semCabEm = Date.now(); S.semCab = false; await testaCabecalho(); }
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
     if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
     try { await enviar(); var n = await puxar('registros', 'os');
@@ -324,10 +399,11 @@
     var vai = function () {
       selo(); avisar();
       if (!S.sessao) mostrarLogin(); else sincronizar();
-      setInterval(function () { if (document.visibilityState !== 'hidden') sincronizar(); }, op.intervalo || INTERVALO);
-      addEventListener('online', function () { S.online = true; sincronizar(); });
+      setInterval(function () { if (document.visibilityState !== 'hidden' && !S.sincP) sincronizar(); }, op.intervalo || INTERVALO);
+      addEventListener('online', function () { S.online = true; reconecta(); });
       addEventListener('offline', function () { S.online = false; avisar(); });
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sincronizar(); });
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reconecta(); });
+      addEventListener('pageshow', function (e) { if (e && e.persisted) reconecta(); });
     };
     document.body ? vai() : addEventListener('DOMContentLoaded', vai);
 
@@ -375,7 +451,8 @@
     catch (e) { return erroPin(e); }
     if (r && r.ok && r.token) {
       marcaV2(); S.pinSess = { token: r.token, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em }; gravarPin();
-      await testaCabecalho(); avisar();
+      /* a conferência continua em segundo plano; quem digitou o PIN certo não espera por ela mais que 2,5 s */
+      var conf = testaCabecalho(); await Promise.race([conf, new Promise(function (ok) { setTimeout(ok, 2500); })]); avisar();
       return { ok: true, quem: r.quem, perfil: r.perfil, expira_em: r.expira_em };
     }
     if (r && r.erro) marcaV2();
@@ -395,7 +472,14 @@
       try { var q = await rest('POST', 'rpc/sessao_quem', {}); S.semCab = false; return q; }
       catch (e0) { if (!(e0 instanceof TypeError) || i) { var e = e0; break; } await new Promise(function (ok) { setTimeout(ok, 800); }); }
     }
-    { if (e instanceof TypeError) { S.semCab = true; evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
+    /* só desliga a identificação se a rede funciona SEM os cabeçalhos e continua barrando COM eles. Antes, duas falhas seguidas de internet
+       bastavam: o servidor deixava de saber quem era a funcionária até o próximo PIN */
+    var barrado = false;
+    if (e instanceof TypeError && !e.tempo) try {
+      await pede(URL_SB + '/auth/v1/health', { headers: { apikey: CHAVE } }, 4000);
+      try { await rest('POST', 'rpc/sessao_quem', {}); return null; } catch (e3) { barrado = e3 instanceof TypeError && !e3.tempo; }
+    } catch (e2) {}
+    { if (barrado) { S.semCab = true; S.semCabEm = Date.now(); evento('cabecalho_bloqueado', null, { aparelho: aparelho }, S.pinSess && S.pinSess.quem); } return null; }
   }
   async function sairPin() {
     /* revisão final: apaga a sessão do aparelho ANTES de avisar o servidor — com rede lenta, os pedidos seguintes não levam mais o token */
