@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-28 16:32';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-30 14:54';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2380,9 +2380,9 @@ const atacSemTab=k=>S.canal==='atacado'&&ATAC[k]==null&&!(atacEsp()?.precos?.[k]
 const precoCat=x=>{const k=dotDoCod(x.ref);return k&&!atacSemTab(k)?precoDot(k):+x.preco||0;};
 const dotServe=ref=>{const k=dotDoCod(ref);return k&&!atacSemTab(k)&&precoDot(k)>0?k:null;};
 function usaDot(i,k){$('armCod'+i).value='';S.autoP[i]=null;document.querySelector('[data-arm="'+i+'"][data-amodo="loja"]').click();if(!(i==3?(S.qtd3||{})[k]>0:S.dot[i]===k))document.querySelector('[data-arm="'+i+'"][data-dot="'+k+'"]').click();}
-const DOTS={azul:{nome:'Bolinha azul',cod:'0019',preco:null,cls:'az',soAtac:true},amarela:{nome:'Bolinha amarela',cod:'0025',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',cod:'92',et:'0024',preco:89.90,cls:'v'},
+const DOTS={azul:{nome:'Bolinha azul',cod:'0019',preco:null,cls:'az',soAtac:true},amarela:{nome:'Bolinha amarela',cod:'0025',preco:59.90,cls:'am'},vermelha:{nome:'Bolinha vermelha',cod:'92',et:'0024',preco:99.90,cls:'v'},
   verde:{nome:'Bolinha verde',cod:'0029',preco:99.00,cls:'vd'},prata:{nome:'Bolinha prata',cod:'0035',preco:99.00,cls:'pr'},laranja:{nome:'Bolinha laranja',cod:'0039',preco:99.00,cls:'la'},
-  preta:{nome:'Bolinha preta',cod:'0055',preco:159.90,cls:'p'},marrom:{nome:'Bolinha marrom',cod:'116',et:'0059',preco:189.90,cls:'ma'},rosa:{nome:'Bolinha rosa',preco:null,cls:'ro',soAtac:true},
+  preta:{nome:'Bolinha preta',cod:'0055',preco:189.90,cls:'p'},marrom:{nome:'Bolinha marrom',cod:'116',et:'0059',preco:229.90,cls:'ma'},rosa:{nome:'Bolinha rosa',preco:null,cls:'ro',soAtac:true},
   clipon:{nome:'Clip-on',preco:280.00,cls:'clip'},clippromo:{nome:'Clip-on promoção',cod:'CP0055',nota:'Clip-on 0059',busca:'0059',preco:180.00,cls:'clip'}};
 /* ATACADO (tabela da loja enviada pelo Synnuhê em 12/12/2026): preço próprio por bolinha, não é desconto do varejo.
    Cliente de atacado pode ter preço especial por bolinha, lançado só pela gerência em Gerência › 📦 Atacado
