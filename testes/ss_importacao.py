@@ -18,7 +18,7 @@ def venda(n, valor, itens, pags, troca=0, **k):
     return dict({'num': n, 'data': '2026-12-22', 'hora': '10:00', 'func': 'Teste', 'os': '', 'valor': valor, 'troca': troca, 'itens': [{'ref': 'T%d' % i, 'produto': "Armação d'teste", 'qtd': 1, 'tabela': t, 'ajuste': '-', 'unit': t, 'desc_acres': '-', 'total': t} for i, t in enumerate(itens)],
             'pagamentos': [{'tipo': 'C', 'forma': 'Pix', 'valor': p, 'lancamento': '22/12/2026', 'credito': '22/12/2026', 'natureza': 'Venda', 'descricao': ''} for p in pags]}, **k)
 def pacote(vs, **k):
-    b = lambda v: v['bruto'] if 'bruto' in v else sum(round(i['qtd'] * i['unit']) for i in v['itens'])
+    b = lambda v: v['bruto'] if 'bruto' in v else sum(round(i.get('qtd', 0) * i['unit']) for i in v['itens'])
     return dict({'estado': 'OK', 'de': '2026-12-22', 'ate': '2026-12-22', 'canceladas': [], 'vendas': vs, 'resumo': {'n': len(vs), 'liquido': sum(v['valor'] or 0 for v in vs), 'trocas': sum(v['troca'] for v in vs), 'bruto': sum(b(v) for v in vs), 'fora': 0}}, **k)
 def chama(texto, lote, sha=None): return "select public.ss_importa_completa($nave$%s$nave$,'%s','%s');" % (texto, sha or hashlib.sha256(texto.encode()).hexdigest(), lote)
 def importa(p, lote='L1', sha=None):
@@ -75,6 +75,14 @@ try:
     k2 = sql('select ss_abre_entrada()')[1]; sql("update ss_entrada set vence=now()-interval '1 second' where entregue is null"); ok(ent(k2, te) == 'recusado', 'senha vencida: recusada')
     x = json.loads(sql("select ss_importa_entrada('%s','%s','E0')" % (k, 'f' * 64))[1]); ok(x['tipo'] == 'COPIA_ALTERADA' and foto() == g, 'conferência diferente da lida no SS: nada gravado')
     x = json.loads(sql("select ss_importa_entrada('%s','%s','E1')" % (k, she))[1]); ok(x['estado'] == 'OK' and x['vendas_novas'] == 2 and sql('select count(texto) from ss_entrada')[1] == '0', 'entrega conferida entra e o pacote é apagado')
+    sql('create function ges_estoque() returns numeric language sql as $$select sum(coalesce(qtd,1)) filter (where true) from ss_vendas_itens$$')  # só o trecho que o ajuste troca; a função inteira é provada em testes/homolog/brinde_ss.sql
+    h = lambda: sql("select string_agg(md5(prosrc),' ' order by proname) from pg_proc where proname in ('ss_importa_completa','ges_estoque')")[1]; antes = h()
+    BR, BD = (open(os.path.join(RAIZ, 'supabase/propostas/PROPOSTA_20261228_ss_brinde_%s.sql' % x), encoding='utf-8').read() for x in ('sem_quantidade', 'DESFAZER'))
+    def brinde(u, total=0):
+        w = venda(110, 700, [700], [700]); w['itens'].append(dict(w['itens'][0], unit=u, total=total)); w['itens'][-1].pop('qtd'); B = pacote(ENT['vendas'] + [w]); B['resumo']['bruto'] = ENT['resumo']['bruto'] + 700; tb = json.dumps(B)
+        x = json.loads(sql("begin; %s rollback" % chama(tb, 'BR'))[1].split('\n')[0]); return x['tipo'] or x['estado']
+    ok(brinde(0) == 'DADOS_AUSENTES', 'função atual: brinde sem quantidade é recusado'); ok(sql(BR)[0] == 0 and h() != antes, 'ajuste do brinde aplicado'); ok(brinde(0) == 'OK', 'com o ajuste: brinde sem quantidade entra em branco'); ok(brinde(500) == 'DADOS_AUSENTES', 'com o ajuste: item com valor e sem quantidade continua recusado'); ok(brinde(0, 500) == 'DADOS_AUSENTES', 'com o ajuste: unitário zero e total com valor continua recusado')
+    ok(sql(BR)[0] != 0, 'aplicar duas vezes: recusa'); ok(sql(BD)[0] == 0 and h() == antes, 'desfazer devolve as duas funções idênticas (md5)')
     ok(sql('select n_vendas,total_vendas from ss_clientes order by ss_id')[1] == '1|12.00\n9|900', 'contagem do cliente sobe só quando aumenta')
     sit = lambda a: json.loads(sql("select _ss_situacao('%s-03')" % a)[1])['em_dia']
     sql("create table guarda as select * from ss_rodadas; truncate ss_rodadas; insert into ss_rodadas(em,lote,ate,estado) values ('2026-12-23 19:10-03','A','2026-12-23','OK')")
@@ -82,6 +90,14 @@ try:
     sql("insert into ss_rodadas(em,lote,ate,estado) values ('2026-12-26 19:10-03','B','2026-12-26','OK')"); ok([sit(a) for a in ('2026-12-27 12:00', '2026-12-28 09:00', '2026-12-28 10:30')] == [True, True, False], 'aviso: domingo não cobra; segunda às 10h cobra')
     sql("insert into ss_rodadas(em,lote,ate,estado) values ('2026-12-28 15:00-03','C','2026-12-22','OK')"); ok(not sit('2026-12-28 16:00'), 'importar só dias antigos não conta como em dia')
     sql("insert into ss_rodadas(em,lote,ate,estado,tipo) values ('2026-12-28 15:30-03','D','2026-12-28','FALHA','SEM_LOGIN')"); y = json.loads(sql("select _ss_situacao('2026-12-28 16:00-03')")[1]); ok(not y['em_dia'] and y['motivo'] == 'SEM_LOGIN', 'aviso: diz que o login caiu')
+    # 31/12/2026: a cópia simples em dia não pode dar alarme falso; parada continua acusando
+    AV, AVD = (open(os.path.join(RAIZ, 'supabase/propostas/PROPOSTA_20261231_ss_aviso_%s.sql' % x), encoding='utf-8').read() for x in ('leitura', 'DESFAZER'))
+    hs = lambda: sql("select md5(prosrc) from pg_proc where proname='_ss_situacao'")[1]; h0 = hs()
+    sql("create table nave_config(chave text primary key, valor jsonb); create table guarda2 as select * from ss_importacoes; truncate ss_importacoes")
+    ok(sql(AV)[0] == 0 and hs() != h0 and not sit('2026-12-30 16:00'), 'aviso ajustado: sem leitura nenhuma, continua acusando')
+    sql("insert into nave_config values ('ss_painel','{\"em\":\"2026-12-30T18:11:00-03:00\"}')"); ok([sit(a) for a in ('2026-12-30 16:00', '2026-12-30 19:00', '2026-12-31 09:00', '2026-12-31 10:30')] == [False, True, True, False], 'aviso ajustado: leitura simples das 18h11 vale à noite e cedo; às 10h30 do dia seguinte, sem leitura, acusa; leitura futura não conta')
+    sql("insert into ss_importacoes(quando,fonte) values ('2026-12-31 10:10-03','vendas_lista'),('2026-12-31 13:00-03','vendas_lista_conferencia')"); ok([sit(a) for a in ('2026-12-31 11:00', '2026-12-31 14:00')] == [True, False], 'aviso ajustado: conta venda copiada pela lista, não conta registro de conferência')
+    ok(sql(AV)[0] != 0 and sql(AVD)[0] == 0 and hs() == h0, 'aviso: aplicar duas vezes recusa; desfazer volta idêntico'); sql('truncate ss_importacoes; insert into ss_importacoes select * from guarda2; drop table guarda2, nave_config')
     c, o, _ = sql("set t.acesso='1'; set role authenticated; select ss_situacao()"); c2, o2, _ = sql("set role authenticated; select ss_situacao()"); ok('em_dia' in o and set(json.loads(o)) == {'em_dia', 'ultima', 'motivo'} and o2 == '', 'aviso só para quem entrou no app, sem venda nem valor (%s | %s | %s)' % (o, o2, _))
     sql('truncate ss_rodadas; insert into ss_rodadas overriding system value select * from guarda; drop table guarda'); bom = ENT
     b2 = bom['vendas'] + [venda(200, 2000, [2000], [2000])]; ps = [subprocess.Popen(PSQL + ['-c', chama(json.dumps(pacote(b2)), 'P')], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd='/tmp') for _ in range(6)]

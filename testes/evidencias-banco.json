@@ -12,5 +12,33 @@
   "ambiente": "homologação (branch homolog-auditoria) e Postgres descartável",
   "data": "2026-12-28",
   "prova": "executada na homologação em 28/12/2026: vendas voltaram à mesma impressão digital de antes; testes/ss_importacao.py"
+ },
+ "supabase/propostas/PROPOSTA_20261228_ss_brinde_sem_quantidade.sql": {
+  "sha256": "5bf156745ef2799514e944021fbcd39199c255dcc0dc8096c8685646fcffc61b",
+  "resultado": "aprovado",
+  "ambiente": "homologação (branch homolog-auditoria) e réplica local",
+  "data": "2026-12-31",
+  "prova": "31 de 31 verificações (testes/homolog/brinde_ss.sql, commit 6d7a0f1) no banco de homologação em 31/12/2026, em transação desfeita: aplicar, repetir, desfazer e reaplicar; Gestão idêntica à venda sem o brinde. Também testes/ss_importacao.py. NÃO aplicada no principal"
+ },
+ "supabase/propostas/PROPOSTA_20261228_ss_brinde_DESFAZER.sql": {
+  "sha256": "55376d84d572253a6b8ea42f6e4b0d2ca953c77e0d903cacf7fc0089d66a0c9d",
+  "resultado": "aprovado",
+  "ambiente": "homologação (branch homolog-auditoria) e réplica local",
+  "data": "2026-12-31",
+  "prova": "executada na homologação em 31/12/2026: funções voltam idênticas por md5 e as vendas importadas permanecem iguais"
+ },
+ "supabase/propostas/PROPOSTA_20261231_ss_aviso_leitura.sql": {
+  "sha256": "744446188833bea708e53d9686e685683b7ce216661d78b2595b63f6e149eab2",
+  "resultado": "aprovado",
+  "ambiente": "homologação (branch homolog-auditoria) e Postgres descartável",
+  "data": "2026-12-31",
+  "prova": "homologação em 31/12/2026, commit ef0ba04, transação desfeita: alarme falso some, atraso real continua acusando. Também testes/ss_importacao.py. NÃO aplicada no principal"
+ },
+ "supabase/propostas/PROPOSTA_20261231_ss_aviso_DESFAZER.sql": {
+  "sha256": "89500801d19984b3056e7a29ddbe8fb22317d346a52a8359be72285fe8e039df",
+  "resultado": "aprovado",
+  "ambiente": "homologação (branch homolog-auditoria) e Postgres descartável",
+  "data": "2026-12-31",
+  "prova": "homologação em 31/12/2026: função volta idêntica por md5"
  }
 }

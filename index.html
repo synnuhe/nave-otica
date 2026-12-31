@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-30 14:54';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-31 14:27';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -5169,7 +5169,7 @@ async function ssDetVenda(n){const box=$('sv-'+n);if(!box)return;if(!box.hidden)
   Object.values(pg).forEach(x=>{if(!x.n)x.n=x.c;});
   const nPg=Object.keys(pg).length;
   box.innerHTML=`<div class="kv" style="margin:4px 0 8px">${V.data?`<span>Data</span><b>${ssDia(V.data)}${V.hora?' às '+esc(V.hora):''}</b>`:''}${V.funcionaria?`<span>Vendedora</span><b>${esc(V.funcionaria)}</b>`:''}</div>
-   <table class="rxtab"><tr><th style="text-align:left">Produto</th><th>Qtd</th><th>Tabela</th><th>Pago</th></tr>${(V.itens||[]).map(i=>`<tr><td style="text-align:left">${esc(String(i.produto||'').replace(/\s*-\s*$/,''))}</td><td>${+i.qtd||1}</td><td>${i.unit>0?brl(+i.unit):''}</td><td>${i.total!=null?brl(+i.total):''}</td></tr>`).join('')}
+   <table class="rxtab"><tr><th style="text-align:left">Produto</th><th>Qtd</th><th>Tabela</th><th>Pago</th></tr>${(V.itens||[]).map(i=>`<tr><td style="text-align:left">${esc(String(i.produto||'').replace(/\s*-\s*$/,''))}</td><td>${i.qtd==null?'—':+i.qtd||1}</td><td>${i.unit>0?brl(+i.unit):''}</td><td>${i.total!=null?brl(+i.total):''}</td></tr>`).join('')}
    <tr><th style="text-align:left" colspan="3">Total da venda</th><th>${V.valor>0?brl(+V.valor):''}</th></tr></table>
    ${nPg?`<p class="note" style="margin-top:6px">${Object.values(pg).map(x=>(nPg>1||x.ad?(x.ad?'Sinal':'Restante')+(x.d?' ('+esc(x.d)+')':'')+': ':'Pagamento: ')+esc(x.f)+' '+brl(x.v)+(x.n>1?' em '+x.n+'x':'')).join('<br>')}</p>`:''}${V.obs?`<p class="note">Obs.: ${esc(V.obs)}</p>`:''}`;}
 async function ssDetOS(n){const box=$('so-'+n);if(!box)return;if(!box.hidden){box.hidden=true;return;}
