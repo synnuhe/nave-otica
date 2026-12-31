@@ -90,6 +90,14 @@ try:
     sql("insert into ss_rodadas(em,lote,ate,estado) values ('2026-12-26 19:10-03','B','2026-12-26','OK')"); ok([sit(a) for a in ('2026-12-27 12:00', '2026-12-28 09:00', '2026-12-28 10:30')] == [True, True, False], 'aviso: domingo não cobra; segunda às 10h cobra')
     sql("insert into ss_rodadas(em,lote,ate,estado) values ('2026-12-28 15:00-03','C','2026-12-22','OK')"); ok(not sit('2026-12-28 16:00'), 'importar só dias antigos não conta como em dia')
     sql("insert into ss_rodadas(em,lote,ate,estado,tipo) values ('2026-12-28 15:30-03','D','2026-12-28','FALHA','SEM_LOGIN')"); y = json.loads(sql("select _ss_situacao('2026-12-28 16:00-03')")[1]); ok(not y['em_dia'] and y['motivo'] == 'SEM_LOGIN', 'aviso: diz que o login caiu')
+    # 31/12/2026: a cópia simples em dia não pode dar alarme falso; parada continua acusando
+    AV, AVD = (open(os.path.join(RAIZ, 'supabase/propostas/PROPOSTA_20261231_ss_aviso_%s.sql' % x), encoding='utf-8').read() for x in ('leitura', 'DESFAZER'))
+    hs = lambda: sql("select md5(prosrc) from pg_proc where proname='_ss_situacao'")[1]; h0 = hs()
+    sql("create table nave_config(chave text primary key, valor jsonb); create table guarda2 as select * from ss_importacoes; truncate ss_importacoes")
+    ok(sql(AV)[0] == 0 and hs() != h0 and not sit('2026-12-30 16:00'), 'aviso ajustado: sem leitura nenhuma, continua acusando')
+    sql("insert into nave_config values ('ss_painel','{\"em\":\"2026-12-30T18:11:00-03:00\"}')"); ok([sit(a) for a in ('2026-12-30 16:00', '2026-12-30 19:00', '2026-12-31 09:00', '2026-12-31 10:30')] == [False, True, True, False], 'aviso ajustado: leitura simples das 18h11 vale à noite e cedo; às 10h30 do dia seguinte, sem leitura, acusa; leitura futura não conta')
+    sql("insert into ss_importacoes(quando,fonte) values ('2026-12-31 10:10-03','vendas_lista'),('2026-12-31 13:00-03','vendas_lista_conferencia')"); ok([sit(a) for a in ('2026-12-31 11:00', '2026-12-31 14:00')] == [True, False], 'aviso ajustado: conta venda copiada pela lista, não conta registro de conferência')
+    ok(sql(AV)[0] != 0 and sql(AVD)[0] == 0 and hs() == h0, 'aviso: aplicar duas vezes recusa; desfazer volta idêntico'); sql('truncate ss_importacoes; insert into ss_importacoes select * from guarda2; drop table guarda2, nave_config')
     c, o, _ = sql("set t.acesso='1'; set role authenticated; select ss_situacao()"); c2, o2, _ = sql("set role authenticated; select ss_situacao()"); ok('em_dia' in o and set(json.loads(o)) == {'em_dia', 'ultima', 'motivo'} and o2 == '', 'aviso só para quem entrou no app, sem venda nem valor (%s | %s | %s)' % (o, o2, _))
     sql('truncate ss_rodadas; insert into ss_rodadas overriding system value select * from guarda; drop table guarda'); bom = ENT
     b2 = bom['vendas'] + [venda(200, 2000, [2000], [2000])]; ps = [subprocess.Popen(PSQL + ['-c', chama(json.dumps(pacote(b2)), 'P')], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd='/tmp') for _ in range(6)]
