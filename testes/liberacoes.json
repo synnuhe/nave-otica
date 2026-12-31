@@ -8,7 +8,7 @@
     "autorizacao": "Synnuhê, 23/12/2026: preservar a tela \"XML do mês\"; conteúdo da main c67c12f."
   },
   "seguranca": {
-    "digital": "b89755741bb121394fba777cfa91d870ed5301fabe8258657a506d0332f50af0",
-    "autorizacao": "Synnuhê, 23/12/2026: autorizou o portão, a publicação dependente dos testes e a proteção da main."
+    "digital": "e245e2b3845b4501076a9eb4dfc693f2c4b46ef07243c1270e3d06d5fcafd781",
+    "autorizacao": "Synnuhê, 28/12/2026, 16h10: \"Integre o pull request 11 após aprovação dos testes.\" Única mudança na área: testes/portao.py passa a rodar testes/homologacao.py. O app não muda."
   }
 }
