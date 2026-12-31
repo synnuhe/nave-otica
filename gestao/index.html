@@ -329,7 +329,7 @@
      Leitura e fila de envio: o limite dobra a cada estouro seguido (25 s até 120 s), para a rede lenta conseguir terminar.
      Gravações fora da fila (caixa, metas, cadastro…) seguem SEM limite, como antes: repetir uma delas sem saber se valeu poderia duplicar. */
   var ESPERA_MIN = 25000, ESPERA_MAX = 120000, espera = ESPERA_MIN, abertos = [];
-  var LEITURAS = /^rpc\/(ges_(dia|mes|sede|painel|vendas|corrida|financeiro|atividade|estoque|clientes_lista|comissoes|comissoes_detalhe|litzcam_mes)|minhas_metas|caixa_ver|caixa_esperado|ss_acessorios|ss_busca_clientes|ss_busca_produtos)$/;
+  var LEITURAS = /^rpc\/(ges_(dia|mes|sede|painel|vendas|corrida|financeiro|atividade|estoque|clientes_lista|comissoes|comissoes_detalhe|litzcam_mes)|minhas_metas|caixa_ver|caixa_esperado|ss_acessorios|ges_os_(resumo|lista|dia|eventos|notas)|os_historico|os_vendido|ss_busca_clientes|ss_busca_produtos)$/;
   function limiteDe(metodo, caminho, fila) {
     var c = caminho.split('?')[0];
     if (/^rpc\/(pin_entrar|pin_conferir|pin_sair|sessao_quem)$/.test(c)) return 6000;
@@ -366,6 +366,12 @@
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
     if (!r.ok) { var t = r.texto; var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
     return r.texto ? JSON.parse(r.texto) : null;
+  }
+
+  /* lê TODAS as linhas de uma consulta, em páginas (o servidor corta cada resposta em 1.000). Só para listas de pendências; a ordem precisa terminar numa chave única */
+  async function apiTudo(caminho) {
+    var L = [], p; do { p = await rest('GET', caminho + '&limit=1000&offset=' + L.length); if (Array.isArray(p)) L = L.concat(p); } while (Array.isArray(p) && p.length >= 1000 && L.length < 50000);
+    return L;
   }
 
   /* ---------- Fila de envio (offline primeiro) ---------- */
@@ -450,7 +456,7 @@
       if (it && e.status && e.status >= 400 && e.status < 500 && [401, 408, 425, 429].indexOf(e.status) < 0) { /* (408/425/429 = servidor ocupado: continua na fila) dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
         var it0 = tiraDaFila(it) ? it : null, erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
         if (!it0) { setTimeout(enviar, 0); return; } /* editada de novo durante o envio: vale a edição nova, que já está na fila */
-        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
+        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); trazerOS(it0.k).catch(function () {}); } /* traz já a versão do outro aparelho */
         S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
         if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
         gravarFila(); setTimeout(enviar, 1000);
@@ -489,16 +495,30 @@
      Agora cada busca volta SOBREPOSICAO ms antes do cursor (reaplicar uma linha já vista é inofensivo: só a última versão vale).
      Quando a página anterior veio cheia (500), não volta, para não ficar preso relendo as mesmas linhas. */
   var SOBREPOSICAO = 15000, cheio = {}, visto = {};
+  /* GES-003 (31/12/2026): aparelho novo (ou relendo tudo) baixa TODAS as OS em aberto, de qualquer data, e as concluídas recentes; antes baixava a base inteira.
+     As concluídas antigas ficam no banco: aparecem na busca e no histórico, e a OS inteira vem quando alguém abre (trazerOS).
+     Só a primeira carga é filtrada. Depois dela o aparelho recebe toda mudança, de qualquer OS, como sempre foi. */
+  function corteOS() { var h = new Date(); return Math.min(+new Date(h.getFullYear(), h.getMonth(), 1), +new Date(h.getFullYear(), h.getMonth(), h.getDate() - 15)); }
   async function puxar(tabela, chaveCol) {
-    var desde = S.sinc[tabela], filtro = '';
+    var desde = S.sinc[tabela], filtro = '', carga = null;
+    if (tabela === 'registros' && !S.semColunas) {
+      if (!desde) { /* marca de onde continuar: uma OS que mude durante a carga é recebida de novo depois dela */
+        var u = await rest('GET', 'registros?select=atualizado_em&order=atualizado_em.desc&limit=1', undefined, undefined, true);
+        S.sinc.carga = { corte: corteOS(), ate: (u && u[0] && u[0].atualizado_em) || null };
+      }
+      carga = S.sinc.carga || null;
+    }
     var aspas = function (v) { return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; };
     if (desde && cheio[tabela] && cheio[tabela].k != null) /* continuação da página cheia: (hora, chave) depois da última linha lida — linhas com a mesma hora não se perdem */
-      filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
+      filtro = (carga ? '&and=' : '&or=') + encodeURIComponent((carga ? '(or(os_aberta.is.true,os_data.gte.' + carga.corte + '),or' : '') + '(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))' + (carga ? ')' : ''));
     else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
+    if (carga && filtro.indexOf('&and=') < 0) filtro += '&or=' + encodeURIComponent('(os_aberta.is.true,os_data.gte.' + carga.corte + ')');
     var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
-    var linhas = await rest('GET', q, undefined, undefined, true);
+    var linhas; try { linhas = await rest('GET', q, undefined, undefined, true); }
+    catch (e) { if (!carga || e.status !== 400) throw e; S.semColunas = true; delete S.sinc.carga; return puxar(tabela, chaveCol); } /* banco ainda sem as colunas calculadas: baixa tudo, como antes */
     cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
-    linhas.forEach(function (l) {
+    S.lote = !!S.aoMudar && linhas.length > 20; /* muitas de uma vez: a tela e a gravação no aparelho são feitas uma vez só, no fim (antes de guardar o cursor) */
+    try { linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
@@ -508,9 +528,19 @@
       if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
-    });
+    }); } finally { if (S.lote) { S.lote = false; try { S.aoMudar('lote'); } catch (e) { console.error(e); } } }
+    if (carga && linhas.length < 500) { delete S.sinc.carga; if (carga.ate && !(Date.parse(S.sinc.registros) < Date.parse(carga.ate))) S.sinc.registros = carga.ate; }
     gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
+  }
+  /* busca UMA OS inteira no banco (com a versão, para poder ser editada). Edição ainda não enviada deste aparelho nunca é trocada */
+  async function trazerOS(os) {
+    if (S.fila.some(function (x) { return x.t === 'os' && x.k === os; })) return null;
+    var L = await rest('GET', 'registros?select=*&os=eq.' + encodeURIComponent(os)), l = L && L[0];
+    if (!l || S.fila.some(function (x) { return x.t === 'os' && x.k === os; })) return null;
+    if (l.versao != null) { if (S.versoes[os] != null && l.versao < S.versoes[os]) return null; S.versoes[os] = l.versao; gravarVersoes(); }
+    if (S.aoMudar) S.aoMudar('os', os, l.dados, l);
+    return l.dados;
   }
   /* uma sincronização por vez: com rede ruim, a cada 5 s abria mais uma e elas se acumulavam */
   function sincronizar() {
@@ -708,7 +738,7 @@
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
+    sincronizar: sincronizar, trazerOS: trazerOS, apiTudo: apiTudo, corteOS: corteOS, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
     entrarPin: entrarPin, conferirPin: conferirPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();
 
@@ -776,14 +806,13 @@
   async function carregaHoje() {
     try {
       var est = await api('GET', 'estado?chave=eq.loja&select=dados');
-      var regs = await api('GET', 'registros?select=os,dados&order=atualizado_em.desc&limit=500');
       var sede = await api('POST', 'rpc/ges_sede', {});
       var cfg = await api('GET', 'nave_config?chave=eq.inicio_oficial&select=valor');
       var oficial = cfg && cfg[0] && cfg[0].valor ? +new Date(cfg[0].valor) : null;
       var L = (est && est[0] && est[0].dados) || {};
       var ini = new Date(); ini.setHours(0, 0, 0, 0); var t0 = +ini;
-      var R = (regs || []).map(function (x) { return x.dados || {}; }).filter(function (r) { return !oficial || (+r.data || 0) >= oficial; });
-      var deHoje = R.filter(function (r) { return (+r.data || 0) >= t0 && !r.semPag; });
+      /* GES-003 (31/12/2026): contas feitas no banco sobre TODAS as OS; antes a tela baixava só as 500 últimas e pendência antiga sumia */
+      var RO = await api('POST', 'rpc/ges_os_resumo', { p_hoje: t0, p_desde: oficial || 0 }); if (!RO) throw new Error('resumo'); var por = RO.por || {};
       var log = (L.log || []).filter(function (x) { return +x[0] >= t0; });
       var st = L.st || {}; var fila = L.fila || EQ.map(function (e) { return e[0]; });
       var sit = function (id) { var v = st[id]; return v === 'pausa' ? 'pausa' : v === 'ocupada' ? 'atend' : v === 'pega' ? 'livre' : 'livre'; };
@@ -792,21 +821,16 @@
       var people = fila.map(function (id) {
         var e = EQ.find(function (x) { return x[0] === id; }); if (!e) return null;
         var s0 = sit(id), u = ult(id), at = log.filter(function (l) { return l[1] === id && /assumiu/.test(l[2]); }).length;
-        var vd = deHoje.filter(function (r) { return r.dona === id; }).length;
+        var vd = por[id] || 0;
         return { i: e[2], name: e[1], role: 'Consultora de vendas', st: s0, note: u ? u[2].charAt(0).toUpperCase() + u[2].slice(1) + ' (' + hhmm(u[0]) + ')' : (s0 === 'livre' ? (id === vez ? 'É a vez dela' : 'Livre no balcão') : 'Sem registro hoje'), tag: id === vez ? 'na vez' : (st[id] === 'pega' ? 'pega +1' : '—'), at: at, vd: vd, meta: '—' };
       }).filter(Boolean);
-      var vendido = deHoje.reduce(function (a, r) { return a + (+r.total || 0); }, 0);
-      var recebido = deHoje.reduce(function (a, r) { return a + (r.pags || []).reduce(function (b, p) { return b + (+p.valor || 0); }, 0); }, 0);
-      var lab = [], atras = 0, prontas = 0, valorParado = 0, agora = Date.now();
-      R.forEach(function (r) { (r.fichas || []).forEach(function (f) {
-        var dias = Math.floor((agora - (+r.data || agora)) / 864e5);
-        if (f.st === 1 && dias > 10) { atras++; lab.push({ os: f.sub || r.os, cliente: (r.cli && r.cli.nome) || '', lente: f.produto || f.lente || 'Laboratório', vend: 'No laboratório · ' + nomeDe(r.dona), prazo: 'venda em ' + new Date(+r.data).toLocaleDateString('pt-BR'), status: 'Há ' + dias + ' dias', k: 'alerta' }); }
-        else if (f.st === 2) { prontas++; lab.push({ os: f.sub || r.os, cliente: (r.cli && r.cli.nome) || '', lente: f.produto || 'Pronta na loja', vend: 'Pronta · ' + nomeDe(r.dona), prazo: '—', status: 'Pronta, aguardando retirada', k: 'pausa' }); }
-      }); });
+      var vendido = +RO.vendido || 0, recebido = +RO.recebido || 0, atras = +RO.atras || 0, prontas = +RO.prontas || 0;
+      var lab = (RO.lab || []).map(function (f) { return +f.st === 1 ? { os: f.os, cliente: f.cli || '', lente: f.prod || f.lente || 'Laboratório', vend: 'No laboratório · ' + nomeDe(f.dona), prazo: 'venda em ' + new Date(+f.data).toLocaleDateString('pt-BR'), status: 'Há ' + f.dias + ' dias', k: 'alerta' }
+        : { os: f.os, cliente: f.cli || '', lente: f.prod || 'Pronta na loja', vend: 'Pronta · ' + nomeDe(f.dona), prazo: '—', status: 'Pronta, aguardando retirada', k: 'pausa' }; });
       (sede && sede.ss_a_entregar || []).slice(0, 12).forEach(function (o) { lab.push({ os: 'SS-OS ' + o.numero, cliente: o.cliente || '', lente: o.laboratorio || 'Histórico SS Ótica', vend: 'A entregar · ' + (o.funcionaria || ''), prazo: o.previsao || '—', status: 'A entregar (SS Ótica)', k: 'pausa' }); });
       var ocup = people.filter(function (p) { return p.st === 'atend'; });
       var filaAo = ocup.map(function (p) { var u = ult(EQ.find(function (e) { return e[1] === p.name; })[0]); var m = u && /cliente (.+)$/.exec(u[2]); return { cliente: m ? m[1] : 'Cliente', produto: u ? u[2] : 'Em atendimento', vendedora: p.name, tempo: u ? hhmm(u[0]) : '—', status: 'Em atendimento', k: 'atend' }; });
-      G.hoje = { people: people, vez: vez ? nomeDe(vez) : '—', vendido: vendido, recebido: recebido, nVendas: deHoje.length, atendimentos: log.filter(function (l) { return /assumiu/.test(l[2]); }).length,
+      G.hoje = { people: people, vez: vez ? nomeDe(vez) : '—', vendido: vendido, recebido: recebido, nVendas: +RO.n || 0, atendimentos: log.filter(function (l) { return /assumiu/.test(l[2]); }).length,
         atras: atras, prontas: prontas, lab: lab, fila: filaAo, clientesAgora: ocup.length, teste: !oficial,
         timeline: log.slice(0, 14).map(function (l) { return { h: hhmm(l[0]), t: nomeDe(l[1]) + ' ' + l[2] }; }),
         ssDia: sede ? +sede.ss_mesmo_dia_semana || 0 : 0 };
@@ -1188,7 +1212,7 @@
       var r = await Promise.all([
         api('GET', 'ia_conversas?select=id,quem,papel,texto,tipo,modo,contexto,em&' + f + '&order=em.asc&limit=3000'),
         api('GET', 'ia_orientacoes?select=*&order=atualizado_em.desc&limit=500'),
-        api('GET', 'ia_perguntas_chefe?select=*&order=criado_em.desc&limit=150'),
+        Promise.all([window.NaveNuvem.apiTudo('ia_perguntas_chefe?select=*&resposta=is.null&order=criado_em.desc,id'), api('GET', 'ia_perguntas_chefe?select=*&resposta=not.is.null&order=criado_em.desc&limit=150')]).then(function (x) { return (x[0] || []).concat(x[1] || []); }), /* sem resposta: todas */
         api('GET', 'ia_conhecimento?select=chave,titulo,texto,atualizado_em&order=chave'),
         S.quem ? api('GET', 'ia_perfil?select=quem,memoria,nome_ia&quem=eq.' + S.quem) : Promise.resolve(null),
         api('GET', 'ia_pareceres?select=*&order=em.desc&limit=300').catch(function () { return []; })]);
@@ -2865,6 +2889,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var hm = function (t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   var dia = function (d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1); };
+  var diaA = function (t) { var d = new Date(+t); return dia(d) + (d.getFullYear() !== new Date().getFullYear() ? '/' + d.getFullYear() : ''); }; /* de outro ano: mostra o ano */
   var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   var SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   function pessoa(id) { id = norm(id).split(' ')[0]; if (id === 'sandy') id = 'sandi'; if (id === 'nycole' || id === 'nicoly') id = 'nicole'; if (id === 'gabriela') id = 'gabriele'; if (id === 'synnuhe') id = 'pai'; if (id === 'rubia') id = 'mae';
@@ -2896,7 +2921,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     '#fx .ev{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:9px 0;border-top:1px solid rgba(14,22,40,.06)}#fx .ev:first-child{border-top:0}#fx .ev time{font-variant-numeric:tabular-nums;color:#8A95AB;font-weight:650;font-size:13px}#fx .ev b{font-weight:700}' +
     '#fx .tl{position:relative;height:30px;border-radius:9px;background:rgba(14,22,40,.05);margin-top:6px}#fx .tl i{position:absolute;top:5px;bottom:5px;border-radius:6px;opacity:.9}#fx .tl s{position:absolute;top:9px;width:6px;height:12px;border-radius:3px;text-decoration:none}' +
     '#fx .hx{display:flex;justify-content:space-between;color:#8A95AB;font-size:11px;font-weight:600;margin-top:4px}' +
-    '#fx input.q{min-height:38px;border-radius:12px;border:1px solid rgba(14,22,40,.1);background:#fff;padding:0 12px;font:15px inherit;min-width:220px}' +
+    '#fx select.q{min-height:38px;border-radius:12px;border:1px solid rgba(14,22,40,.1);background:#fff;padding:0 10px;font:15px inherit;color:inherit}#fx input.q{min-height:38px;border-radius:12px;border:1px solid rgba(14,22,40,.1);background:#fff;padding:0 12px;font:15px inherit;min-width:220px}' +
     '#fx .vz{color:#8A95AB;padding:18px 0;text-align:center}#fx iframe{width:100%;border:0;border-radius:22px;min-height:calc(100vh - 150px);background:transparent}' +
     '#fx .hb{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:18px}#fx .hb div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}#fx .hb u{display:block;width:100%;max-width:36px;border-radius:7px 7px 3px 3px;background:#2563EB;text-decoration:none}#fx .hb small{font-size:11px;color:#8A95AB;font-weight:600}#fx .hb em{font-style:normal;font-size:11px;font-weight:700;color:#4A5670}' +
     '@media(max-width:900px){#fx .w9,#fx .w8,#fx .w4,#fx .w6{grid-column:span 12}#fx .w3{grid-column:span 6}#fx .dt span{min-width:120px}}' +
@@ -2990,7 +3015,9 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   }
   var M = function (h) { $('fxM').innerHTML = h; enfeita(); };
   var falha = function () { M('<p class="c vz">Sem conexão com o banco. Confira a internet.</p>'); };
-  function regsNave() { return api('GET', 'registros?select=os,dados&order=atualizado_em.desc&limit=1000').then(function (r) { return (r || []).map(function (x) { var d = x.dados || {}; d.os = d.os || x.os; return d; }); }); }
+  /* GES-003 (31/12/2026): as OS vêm calculadas pelo banco (funções ges_os_*), que olha TODAS; antes a tela baixava só as últimas 1.000 */
+  function apiTudo(q) { return window.NaveNuvem.apiTudo(q); } /* pendências: todas, sem limite de linhas */
+  function osRpc(nome, corpo) { return api('POST', 'rpc/ges_os_' + nome, corpo || {}); }
   function avatar(p) { var ouro = p.id === 'pai' || p.id === 'mae'; return '<span class="av" style="background:' + (ouro ? 'linear-gradient(135deg,#F5D76E,#C9A227 55%,#9C7A12)' : p.cor) + (ouro ? ';color:#3B2A00' : '') + '">' + esc(p.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 2).toUpperCase()) + '</span>'; }
 
   /* ---------- Painel ---------- */
@@ -3326,10 +3353,10 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   function tFluxo() {
     seletorDia(tFluxo);
     var d0 = +F.d, d1 = d0 + 864e5;
-    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(F.d) }), regsNave().catch(function () { return []; })]).then(function (r) {
-      var D = r[0] || { ss: [] }, NV = (r[1] || []).filter(function (x) { return !x.ex && !x.semPag && +x.data >= d0 && +x.data < d1; });
+    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(F.d) }), osRpc('dia', { p_de: d0, p_ate: d1 }).catch(function () { return null; })]).then(function (r) {
+      var D = r[0] || { ss: [] }, semNave = !Array.isArray(r[1]), NV = semNave ? [] : r[1];
       var L = (D.ss || []).map(function (v) { return { h: v.hora || '', p: pessoa(v.func), cli: v.cliente || 'Consumidor', valor: +v.valor || 0, os: v.os || '', obs: v.obs || '', num: v.num, f: 'SS' }; })
-        .concat(NV.map(function (x) { return { h: hm(x.data), p: pessoa(x.dona), fin: x.fin && x.fin !== x.dona ? pessoa(x.fin) : null, cli: (x.cli && x.cli.nome) || 'Sem nome', valor: +x.total || 0, os: x.os, obs: x.canal === 'atacado' ? 'Atacado' : '', f: 'NAVE', desc: +x.desc || 0 }; }))
+        .concat(NV.map(function (x) { return { h: hm(x.data), p: pessoa(x.dona), fin: x.fin && x.fin !== x.dona ? pessoa(x.fin) : null, cli: x.cli || 'Sem nome', valor: +x.total || 0, os: x.os, obs: x.canal === 'atacado' ? 'Atacado' : '', f: 'NAVE', desc: +x.desc || 0 }; }))
         .sort(function (a, b) { return a.h < b.h ? -1 : 1; });
       var tot = L.reduce(function (s, x) { return s + x.valor; }, 0), n = L.length;
       var sp = +D.sem_passada || 0, pct = sp ? (tot / sp - 1) * 100 : null;
@@ -3346,7 +3373,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
       var pp = '<div class="c w4"><h2>Por atendente</h2><p class="sub">Vendas do dia e horário da primeira e da última.</p><table><tbody>' + (PP.length ? PP.map(function (x) { return '<tr><td>' + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b><br><small style="color:#8A95AB">' + x.n + ' vendas · ' + x.ini + '–' + x.fim + '</small></td><td class="n"><b>' + R(x.v) + '</b></td></tr>'; }).join('') : '<tr><td class="vz">Nenhuma venda.</td></tr>') + '</tbody></table></div>';
       var ls = '<div class="c"><h2>Todas as vendas do dia</h2><p class="sub">Em ordem de horário. “SS” veio do SS Ótica (atualiza de hora em hora); “NAVE” foi feita no app.</p><div style="overflow-x:auto"><table><thead><tr><th>Hora</th><th>Atendente</th><th>Cliente</th><th class="hide-m">OS / obs.</th><th style="text-align:right">Valor</th></tr></thead><tbody>' +
         (L.length ? L.map(function (x) { return '<tr><td>' + esc(x.h) + '</td><td>' + avatar(x.p) + esc(x.p.nome) + (x.fin ? ' <small style="color:#8A95AB">→ ' + esc(x.fin.nome) + '</small>' : '') + '</td><td>' + esc(x.cli) + ' <span class="pl ' + (x.f === 'NAVE' ? 'b' : 'x') + '">' + x.f + '</span></td><td class="hide-m" style="color:#4A5670">' + esc([x.os && 'OS ' + x.os, x.obs].filter(Boolean).join(' · ')) + '</td><td class="n"><b>' + R(x.valor, 1) + '</b></td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhuma venda neste dia.</td></tr>') + '</tbody></table></div></div>';
-      M(h1 + hb + pp + ls);
+      M((semNave ? AVISO_OS : '') + h1 + hb + pp + ls);
     }).catch(falha);
   }
 
@@ -3382,18 +3409,19 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     $('fxTop').innerHTML = '<div class="bar">' + [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias']].map(function (x) { return '<button class="ch' + (F.per === x[0] ? ' on' : '') + '" data-per="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     document.querySelectorAll('#fx [data-per]').forEach(function (b) { b.onclick = function () { F.per = b.dataset.per; tMexeu(); }; });
     var h = new Date(); h.setHours(0, 0, 0, 0); var de = F.per === 'hoje' ? h : new Date(+h - (+F.per - 1) * 864e5);
-    Promise.all([api('POST', 'rpc/ges_atividade', { p_de: iso(de), p_ate: iso(h) }), regsNave().catch(function () { return []; })]).then(function (r) {
-      var L = (r[0] || []).map(function (x) { return { t: +x[0], p: pessoa(x[1]), txt: x[2], tipo: 'app' }; });
-      (r[1] || []).forEach(function (o) { (o.eventos || []).forEach(function (e) { if (+e[0] < +de) return; var m = String(e[1]).match(/por (\w+)|· (\w+)$/); L.push({ t: +e[0], p: pessoa(m ? (m[1] || m[2]) : o.dona), txt: e[1], os: o.os, tipo: 'os' }); }); });
+    Promise.all([api('POST', 'rpc/ges_atividade', { p_de: iso(de), p_ate: iso(h) }), osRpc('eventos', { p_de: +de }).catch(function () { return null; })]).then(function (r) {
+      var semNave = !Array.isArray(r[1]), L = (r[0] || []).map(function (x) { return { t: +x[0], p: pessoa(x[1]), txt: x[2], tipo: 'app' }; });
+      (semNave ? [] : r[1]).forEach(function (e) { var m = String(e[1]).match(/por (\w+)|· (\w+)$/); L.push({ t: +e[0], p: pessoa(m ? (m[1] || m[2]) : e[3]), txt: e[1], os: e[2], tipo: 'os' }); });
       L.sort(function (a, b) { return b.t - a.t; });
       var nomes = {}; L.forEach(function (x) { nomes[x.p.id] = x.p; });
       var fil = L.filter(function (x) { return (!F.quem || x.p.id === F.quem) && (!F.q || norm(x.txt + ' ' + (x.os || '')).includes(norm(F.q))); });
       var cnt = {}; L.forEach(function (x) { cnt[x.p.id] = (cnt[x.p.id] || 0) + 1; });
-      var dAnt = '';
-      M('<div class="c"><div class="bar" style="margin-bottom:12px"><button class="ch' + (F.quem ? '' : ' on') + '" data-q="">Todos · ' + L.length + '</button>' + Object.keys(nomes).map(function (k) { return '<button class="ch' + (F.quem === k ? ' on' : '') + '" data-q="' + k + '">' + esc(nomes[k].nome) + ' · ' + cnt[k] + '</button>'; }).join('') +
+      var dAnt = '', chM = F.per + '|' + (F.quem || '') + '|' + (F.q || ''); if (F.mxCh !== chM) { F.mxCh = chM; F.mxN = 400; }
+      M((semNave ? AVISO_OS : '') + '<div class="c"><div class="bar" style="margin-bottom:12px"><button class="ch' + (F.quem ? '' : ' on') + '" data-q="">Todos · ' + L.length + '</button>' + Object.keys(nomes).map(function (k) { return '<button class="ch' + (F.quem === k ? ' on' : '') + '" data-q="' + k + '">' + esc(nomes[k].nome) + ' · ' + cnt[k] + '</button>'; }).join('') +
         '<input class="q" id="mxQ" placeholder="Buscar: OS, cliente, desconto, pausa…" value="' + esc(F.q) + '"></div>' +
-        (fil.length ? fil.slice(0, 400).map(function (x) { var d = dia(new Date(x.t)), cab = d !== dAnt ? '<div style="margin:14px 0 2px;font-weight:800;color:#4A5670;font-size:13px">' + SEM[new Date(x.t).getDay()] + ' · ' + d + '</div>' : ''; dAnt = d;
-          return cab + '<div class="ev"><time>' + hm(x.t) + '</time><div>' + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b> · ' + esc(x.txt) + (x.os ? ' <span class="pl b">OS ' + esc(x.os) + '</span>' : '') + '</div></div>'; }).join('') : '<p class="vz">Nada registrado neste período.</p>') + '</div>');
+        (fil.length ? fil.slice(0, F.mxN).map(function (x) { var d = dia(new Date(x.t)), cab = d !== dAnt ? '<div style="margin:14px 0 2px;font-weight:800;color:#4A5670;font-size:13px">' + SEM[new Date(x.t).getDay()] + ' · ' + d + '</div>' : ''; dAnt = d;
+          return cab + '<div class="ev"><time>' + hm(x.t) + '</time><div>' + avatar(x.p) + '<b>' + esc(x.p.nome) + '</b> · ' + esc(x.txt) + (x.os ? ' <span class="pl b">OS ' + esc(x.os) + '</span>' : '') + '</div></div>'; }).join('') : '<p class="vz">Nada registrado neste período.</p>') + (fil.length > F.mxN ? '<button type="button" class="ch" id="mxMais" style="margin-top:12px">Mostrar mais · ' + F.mxN + ' de ' + fil.length + '</button>' : '') + '</div>');
+      if ($('mxMais')) $('mxMais').onclick = function () { F.mxN += 400; tMexeu(); };
       document.querySelectorAll('#fx [data-q]').forEach(function (b) { b.onclick = function () { F.quem = b.dataset.q; tMexeu(); }; });
       var q = $('mxQ'); if (F.qf) { F.qf = 0; q.focus(); q.setSelectionRange(q.value.length, q.value.length); } q.oninput = function () { clearTimeout(F.qt); F.qt = setTimeout(function () { F.q = q.value; F.qf = 1; tMexeu(); }, 350); };
     }).catch(falha);
@@ -3401,26 +3429,40 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
 
   /* ---------- OS ---------- */
   var ETAPA = ['Na loja', 'No laboratório', 'Pronta na loja', 'Entregue'];
-  function etapaDe(o) { if (o.entregue) return 3; var ev = (o.eventos || []).map(function (e) { return String(e[1]); }); var ult = ev.filter(function (t) { return /enviado ao laboratório|recebido do laboratório|entregue ao cliente/.test(t); }).pop() || '';
-    if (/entregue ao cliente/.test(ult)) return 3; if (/recebido do laboratório/.test(ult)) return 2; if (/enviado ao laboratório/.test(ult)) return 1; return 0; }
+  var AVISO_OS = '<div class="c" style="border:2px solid #E0A300"><b>As vendas feitas na NAVE não carregaram agora.</b> Os números abaixo estão sem elas. Toque em Atualizar em instantes.</div>';
+  /* A fase vem do banco e é a mesma do app: vale o óculos mais atrasado da OS. A lista vem em páginas; as contagens são de TODAS as OS. */
   function tOS() {
-    var fs = [['todas', 'Todas'], ['0', 'Na loja'], ['1', 'No laboratório'], ['2', 'Prontas'], ['atr', 'Atrasadas'], ['3', 'Entregues'], ['4', 'Vendas canceladas']];
-    $('fxTop').innerHTML = '';
-    regsNave().then(function (R0) {
-      var L = R0.filter(function (o) { return !o.ex; }).map(function (o) { var et = o.cancelada ? 4 : etapaDe(o), ev = o.eventos || [], ult = ev[ev.length - 1] || [o.data, 'Venda concluída'];
-        var desde = ev.filter(function (e) { return /enviado ao laboratório/.test(e[1]); }).pop(); var dias = Math.floor((Date.now() - (desde ? desde[0] : o.data)) / 864e5);
-        return { o: o, et: et, ult: ult, dias: dias, atr: et === 1 && dias > 10, p: pessoa(o.dona) }; });
-      var c = { todas: L.filter(function (x) { return x.et !== 4; }).length, atr: L.filter(function (x) { return x.atr; }).length }; [0, 1, 2, 3, 4].forEach(function (k) { c[k] = L.filter(function (x) { return x.et === k; }).length; });
-      var fil = L.filter(function (x) { return F.osf === 'todas' ? x.et !== 4 : (F.osf === 'atr' ? x.atr : String(x.et) === F.osf); }).sort(function (a, b) { return +b.o.data - +a.o.data; });
-      var cor = ['x', 'y', 'g', 'b', 'r'];
-      M('<div class="c"><div class="bar" style="margin-bottom:12px">' + fs.map(function (f) { return '<button class="ch' + (F.osf === f[0] ? ' on' : '') + '" data-osf="' + f[0] + '">' + f[1] + ' · ' + c[f[0]] + '</button>'; }).join('') + '</div>' +
-        '<div style="overflow-x:auto"><table><thead><tr><th>OS</th><th>Cliente</th><th>Atendente</th><th>Fase</th><th class="hide-m">Última ação (quem mexeu)</th></tr></thead><tbody>' +
-        (fil.length ? fil.map(function (x) { return '<tr data-osx="' + esc(x.o.os) + '" style="cursor:pointer"><td><b>' + esc(x.o.os) + '</b><br><small style="color:#8A95AB">' + dia(new Date(+x.o.data)) + '</small></td><td>' + esc((x.o.cli && x.o.cli.nome) || '—') + '</td><td>' + avatar(x.p) + esc(x.p.nome) + '</td><td><span class="pl ' + (x.atr ? 'r' : cor[x.et]) + '">' + (x.et === 4 ? 'Cancelada' : ETAPA[x.et]) + (x.et === 1 ? ' · ' + x.dias + ' d' : '') + '</span></td><td class="hide-m" style="color:#4A5670">' + hm(x.ult[0]) + ' ' + dia(new Date(x.ult[0])) + ' · ' + esc(x.ult[1]) + '</td></tr>' +
-          '<tr data-osd="' + esc(x.o.os) + '" hidden><td colspan="5"><div style="padding:4px 0 8px">' + (x.o.eventos || []).slice().reverse().map(function (e) { return '<div class="ev"><time>' + hm(e[0]) + ' ' + dia(new Date(e[0])) + '</time><div>' + esc(e[1]) + '</div></div>'; }).join('') + '</div></td></tr>'; }).join('') : '<tr><td colspan="5" class="vz">Nenhuma OS aqui.</td></tr>') + '</tbody></table></div>' +
+    var fs = [['todas', 'Todas'], ['0', 'Na loja'], ['1', 'No laboratório'], ['2', 'Prontas'], ['atr', 'Atrasadas'], ['pend', 'Entregues com pendência'], ['3', 'Entregues'], ['4', 'Vendas canceladas']], O = F.os || (F.os = { q: '', per: '', dona: '' });
+    if (!$('osQ')) {
+      $('fxTop').innerHTML = '<div class="bar"><input class="q" id="osQ" placeholder="Buscar: OS, cliente, telefone, CPF…" aria-label="Buscar OS"><select class="q" id="osP" aria-label="Período da venda">' + [['', 'Qualquer data'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias'], ['365', 'Último ano']].map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') +
+        '</select><select class="q" id="osD" aria-label="Atendente"><option value="">Todas as atendentes</option>' + EQ.map(function (e) { return '<option value="' + e[0] + '">' + esc(pessoa(e[0]).nome) + '</option>'; }).join('') + '</select></div>';
+      $('osQ').value = O.q; $('osP').value = O.per; $('osD').value = O.dona;
+      $('osQ').oninput = function () { O.q = this.value; clearTimeout(O.t); O.t = setTimeout(tOS, 300); }; $('osP').onchange = function () { O.per = this.value; tOS(); }; $('osD').onchange = function () { O.dona = this.value; tOS(); };
+    }
+    var vez = O.vez = (O.vez || 0) + 1, qn = norm(O.q).trim();
+    var pede = function (apos, lim) { return osRpc('lista', { p_fase: F.osf, p_busca: O.q, p_donas: qn ? EQ.filter(function (e) { return norm(pessoa(e[0]).nome).indexOf(qn) >= 0; }).map(function (e) { return e[0]; }) : null, p_dona: O.dona || null,
+      p_de: O.per ? +new Date(new Date().setHours(0, 0, 0, 0)) - (+O.per - 1) * 864e5 : 0, p_apos_data: apos ? apos.data : null, p_apos_os: apos ? apos.os : null, p_limite: lim || 50 }); };
+    var cor = ['x', 'y', 'g', 'b', 'r'];
+    var linhas = function (L) { return L.map(function (o) { var ev = o.eventos || [], ult = ev[ev.length - 1] || [o.data, 'Venda concluída'], dias = Math.floor((Date.now() - o.desde) / 864e5), et = o.fase, atr = et === 1 && dias > 10, p = pessoa(o.dona);
+      return '<tr data-osx="' + esc(o.os) + '" style="cursor:pointer"><td><b>' + esc(o.os) + '</b><br><small style="color:#8A95AB">' + diaA(o.data) + '</small></td><td>' + esc(o.cli || '—') + '</td><td>' + avatar(p) + esc(p.nome) + '</td><td><span class="pl ' + (atr ? 'r' : cor[et]) + '">' + (et === 4 ? 'Cancelada' : ETAPA[et]) + (et === 1 ? ' · ' + dias + ' d' : '') + '</span></td><td class="hide-m" style="color:#4A5670">' + hm(ult[0]) + ' ' + dia(new Date(ult[0])) + ' · ' + esc(ult[1]) + '</td></tr>' +
+        '<tr data-osd="' + esc(o.os) + '" hidden><td colspan="5"><div style="padding:4px 0 8px">' + ev.slice().reverse().map(function (e) { return '<div class="ev"><time>' + hm(e[0]) + ' ' + dia(new Date(e[0])) + '</time><div>' + esc(e[1]) + '</div></div>'; }).join('') + '</div></td></tr>'; }).join(''); };
+    pede().then(function (r) {
+      if (vez !== O.vez || F.tela !== 'os') return; r = r || {}; var n = r.n || {}, c = { atr: r.atr || 0, pend: r.pend || 0 }, ult = null; [0, 1, 2, 3, 4].forEach(function (k) { c[k] = n[k] || 0; }); c.todas = c[0] + c[1] + c[2] + c[3];
+      var L = r.itens || [], mostra = L.length, temMais = false; ult = L[L.length - 1];
+      M('<div class="c"><div class="bar" style="margin-bottom:12px">' + fs.filter(function (f) { return f[0] !== 'pend' || c.pend || F.osf === 'pend'; }).map(function (f) { return '<button title="' + (f[0] === 'pend' ? 'Falta receber ou está em assistência' : '') + '" class="ch' + (F.osf === f[0] ? ' on' : '') + '" data-osf="' + f[0] + '">' + f[1] + ' · ' + num(c[f[0]]) + '</button>'; }).join('') + '</div>' +
+        '<div style="overflow-x:auto"><table><thead><tr><th>OS</th><th>Cliente</th><th>Atendente</th><th>Fase</th><th class="hide-m">Última ação (quem mexeu)</th></tr></thead><tbody id="osL">' +
+        (L.length ? linhas(L) : '<tr><td colspan="5" class="vz">Nenhuma OS aqui.</td></tr>') + '</tbody></table></div><div id="osM" style="margin-top:12px"></div>' +
         '<p class="sub" style="margin-top:12px">OS feitas no app NAVE. Toque numa OS para ver tudo o que aconteceu com ela e quem fez. As OS antigas do SS entram aqui quando a cópia do SS passar a atualizar sozinha.</p></div>');
       document.querySelectorAll('#fx [data-osf]').forEach(function (b) { b.onclick = function () { F.osf = b.dataset.osf; tOS(); }; });
-      document.querySelectorAll('#fx [data-osx]').forEach(function (tr) { tr.onclick = function () { var d = document.querySelector('#fx [data-osd="' + tr.dataset.osx + '"]'); if (d) d.hidden = !d.hidden; }; });
-    }).catch(falha);
+      $('osL').onclick = function (e) { var tr = e.target.closest('[data-osx]'); if (!tr) return; var d = tr.nextElementSibling; if (d) d.hidden = !d.hidden; };
+      var rodape = function (mais) { temMais = mais; $('osM').innerHTML = mais ? '<button type="button" class="ch" id="osMais">Mostrar mais · ' + num(mostra) + ' de ' + num(c[F.osf]) + '</button>' : ''; if (mais) $('osMais').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Carregando…';
+        pede(ult).then(function (q) { if (vez !== O.vez || !$('osL')) return; $('osL').insertAdjacentHTML('beforeend', linhas(q.itens)); mostra += q.itens.length; ult = q.itens[q.itens.length - 1] || ult; rodape(q.mais); }).catch(function () { if ($('osMais')) { b.disabled = false; b.textContent = 'Não carregou. Tentar de novo'; } }); }; };
+      rodape(r.mais);
+      /* Excel: traz todas as linhas do filtro escolhido, não só as que estão na tela */
+      var tb = $('osL').closest('table'); tb.__nome = 'Ordens de servico'; tb.__tudo = function (bt, fim) { if (c[F.osf] > 10000) { alert('São ' + num(c[F.osf]) + ' OS. Escolha um período ou uma atendente para exportar até 10.000 por vez.'); return; }
+        var t0 = bt.textContent; bt.disabled = true; (function vai() { if (vez !== O.vez || !$('osL')) return; if (!temMais) { bt.disabled = false; bt.textContent = t0; return fim(); } bt.textContent = num(mostra) + ' de ' + num(c[F.osf]) + '…';
+          pede(ult, 200).then(function (q) { if (vez !== O.vez || !$('osL')) return; $('osL').insertAdjacentHTML('beforeend', linhas(q.itens)); mostra += q.itens.length; ult = q.itens[q.itens.length - 1] || ult; rodape(q.mais); vai(); }).catch(function () { bt.disabled = false; bt.textContent = t0; alert('A conexão caiu antes de trazer todas as OS. Nada foi exportado; tente de novo.'); }); })(); };
+    }).catch(function (e) { if (vez === O.vez) falha(e); });
   }
 
   /* ---------- WhatsApp ---------- */
@@ -3977,7 +4019,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   function enfeita() { document.querySelectorAll('#fxM table').forEach(function (tb, i) { var c = tb.closest('.c'); if (!c || c.querySelector('.tbx')) return; var h = c.querySelector('h2');
     var bx = document.createElement('div'); bx.className = 'tbx'; bx.innerHTML = '<button type="button" data-tx="x">⤓ Excel</button><button type="button" data-tx="p">🖨 Imprimir</button>';
     if (h) { h.style.display = 'flex'; h.style.alignItems = 'center'; h.style.gap = '10px'; h.style.flexWrap = 'wrap'; h.appendChild(bx); } else c.insertBefore(bx, c.firstChild);
-    bx.querySelector('[data-tx="x"]').onclick = function () { exporta(tb, (h ? h.firstChild.textContent : 'tabela').trim()); };
+    bx.querySelector('[data-tx="x"]').onclick = function () { var nm = (h ? h.firstChild.textContent : tb.__nome || 'tabela').trim(); if (tb.__tudo) tb.__tudo(this, function () { exporta(tb, nm); }); else exporta(tb, nm); };
     bx.querySelector('[data-tx="p"]').onclick = function () { imprime(c, (h ? h.firstChild.textContent : '').trim()); }; }); }
   function exporta(tb, nome) { var L = [].filter.call(tb.querySelectorAll('tr'), function (tr) { return !tr.closest('.rh'); }).map(function (tr) { return [].map.call(tr.querySelectorAll('th,td'), function (td) { var t = td.innerText.replace(/\s+/g, ' ').trim(); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';'); });
     var b = new Blob(['﻿' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (nome || 'tabela').replace(/[^\wÀ-ú -]/g, '') + ' ' + iso(new Date()) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
@@ -4030,17 +4072,17 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
   function comNumeros() { return new Promise(function (ok) { var t = Date.now(), v = function () { var G = window.GES || {}; if ((G.hoje && G.sede) || G.erroHoje || Date.now() - t > 8000) ok(); else setTimeout(v, 150); }; v(); }); }
   function tInicio() { var falta = false, sem = function (v) { return function () { falta = true; return v; }; }; $('fxTop').innerHTML = '<span style="color:#8A95AB;font-weight:650">' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }) + '</span>';
     var h0 = new Date();
-    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(h0) }), api('GET', 'nave_config?select=valor&chave=eq.metas').catch(sem(null)), api('POST', 'rpc/ges_financeiro', {}).catch(sem({})), regsNave().catch(sem([])), api('GET', 'ia_perguntas_chefe?select=id,quem,pergunta&resposta=is.null&order=criado_em.desc&limit=20').catch(sem([])), api('POST', 'rpc/caixa_ver', {}).catch(sem(null)), api('GET', 'eventos?select=os,detalhes,quem,em&acao=eq.nuvem_recusado&em=gte.' + encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString()) + '&order=em.desc&limit=20').catch(sem([])), comNumeros()]).then(function (r) {
+    Promise.all([api('POST', 'rpc/ges_dia', { p_data: iso(h0) }), api('GET', 'nave_config?select=valor&chave=eq.metas').catch(sem(null)), api('POST', 'rpc/ges_financeiro', {}).catch(sem({})), osRpc('resumo', { p_hoje: +new Date(new Date().setHours(0, 0, 0, 0)) }).catch(sem({})), apiTudo('ia_perguntas_chefe?select=id,quem,pergunta&resposta=is.null&order=criado_em.desc,id').catch(sem([])), api('POST', 'rpc/caixa_ver', {}).catch(sem(null)), api('GET', 'eventos?select=os,detalhes,quem,em&acao=eq.nuvem_recusado&em=gte.' + encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString()) + '&order=em.desc&limit=20').catch(sem([])), comNumeros()]).then(function (r) {
       var temH = !!((window.GES || {}).hoje), temS = !!((window.GES || {}).sede), temM = temS && !!r[1]; if (!temH || !temS) falta = true;
-      var CXP = r[5] && r[5].aguardando, PQ = r[4] || [], SP = (r[3] || []).filter(function (x) { return x && x.semPag && !x.perdida && !x.ex; });
+      var CXP = r[5] && r[5].aguardando, PQ = r[4] || [], RO = r[3] || {}, SPn = +RO.sempag_n || 0;
       var G = window.GES || {}, h = G.hoje || {}, sd = G.sede || {}, d = r[0] || {}, L = d.ss || [], tot = L.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) + (+h.vendido || 0), sp = +d.sem_passada || 0, pct = sp ? Math.round((tot / sp - 1) * 100) : null;
       var MT = (r[1] && r[1][0] && r[1][0].valor) || {}, mk = h0.getFullYear() + '-' + pad(h0.getMonth() + 1), kk = Object.keys(MT).filter(function (x) { return /^\d{4}-\d{2}$/.test(x) && x <= mk; }).sort().pop(), mm = kk ? MT[kk] : {};
       var meta = EQ.slice(0, 5).reduce(function (a, e) { return a + +(mm[e[0]] != null ? mm[e[0]] : mm.padrao != null ? mm.padrao : 120000); }, 0), mes = +sd.mes_liq || 0;
       var hj = iso(h0), DP = (r[2] && r[2].despesas) || [], venc = DP.filter(function (x) { return !x.pago && x.vence <= hj; });
-      var REC = r[6] || [], FP = (r[3] || []).filter(function (x) { return x && !x.ex && !x.semPag && x.fiscal && ((x.fiscal.pend || []).length || x.fiscal.alerta || x.fiscal.erro); });
+      var REC = r[6] || [], FPn = +RO.fiscal_n || 0;
       var AL = []; if (REC.length) AL.push(['mexeu', '⚠️', 'Registro não salvo no banco (iPad recusou): ' + REC.slice(0, 3).map(function (x) { return esc(x.os || (x.detalhes && x.detalhes.chave) || '?'); }).join(', ') + ' · peça para a funcionária tocar no aviso vermelho e em “Tentar de novo”', REC.length, 'r']);
-      if (FP.length) AL.push(['os', '🧾', 'Vendas com item sem código do catálogo (completar o NCM antes da nota): ' + FP.slice(0, 3).map(function (x) { return esc(x.os); }).join(', '), FP.length, 'y']);
-      if (h.atras) AL.push(['os', '🔬', 'OS atrasada no laboratório', h.atras, 'r']); if (venc.length) AL.push(['financeiro', '💰', 'Conta a pagar vencendo/vencida', venc.length, 'r']); if (h.prontas) AL.push(['os', '👓', 'Óculos prontos esperando o cliente', h.prontas, 'y']); if (sd.ss_a_entregar_n) AL.push(['os', '📦', 'OS a entregar (SS Ótica)', sd.ss_a_entregar_n, 'y']); if (SP.length) AL.unshift(['os', '⏳', (SP.length === 1 ? 'Venda parada: cliente ainda não pagou' : 'Vendas paradas: cliente ainda não pagou') + ' (' + SP.map(function (x) { return (x.cli && x.cli.nome || 'sem nome').split(' ')[0]; }).slice(0, 3).join(', ') + ')', SP.length, 'r']); if (CXP) AL.unshift(['caixa', '💵', 'Caixa não bateu: ' + esc(pessoa(CXP.por).nome) + ' espera você liberar', 1, 'r']); if (PQ.length) AL.unshift(['ia', '❓', 'Pergunta da equipe: ' + esc(pessoa(PQ[0].quem).nome) + ' · ' + esc(String(PQ[0].pergunta).slice(0, 90)), PQ.length, 'r']); if (sd.receitas_vencendo) AL.push(['receitas', '📇', 'Receitas vencendo (chamar no WhatsApp)', sd.receitas_vencendo, 'y']);
+      if (FPn) AL.push(['os', '🧾', 'Vendas com item sem código do catálogo (completar o NCM antes da nota): ' + (RO.fiscal || []).map(esc).join(', '), FPn, 'y']);
+      if (h.atras) AL.push(['os', '🔬', 'OS atrasada no laboratório', h.atras, 'r']); if (venc.length) AL.push(['financeiro', '💰', 'Conta a pagar vencendo/vencida', venc.length, 'r']); if (h.prontas) AL.push(['os', '👓', 'Óculos prontos esperando o cliente', h.prontas, 'y']); if (sd.ss_a_entregar_n) AL.push(['os', '📦', 'OS a entregar (SS Ótica)', sd.ss_a_entregar_n, 'y']); if (SPn) AL.unshift(['os', '⏳', (SPn === 1 ? 'Venda parada: cliente ainda não pagou' : 'Vendas paradas: cliente ainda não pagou') + ' (' + (RO.sempag || []).map(function (x) { return esc((x || 'sem nome').split(' ')[0]); }).join(', ') + ')', SPn, 'r']); if (CXP) AL.unshift(['caixa', '💵', 'Caixa não bateu: ' + esc(pessoa(CXP.por).nome) + ' espera você liberar', 1, 'r']); if (PQ.length) AL.unshift(['ia', '❓', 'Pergunta da equipe: ' + esc(pessoa(PQ[0].quem).nome) + ' · ' + esc(String(PQ[0].pergunta).slice(0, 90)), PQ.length, 'r']); if (sd.receitas_vencendo) AL.push(['receitas', '📇', 'Receitas vencendo (chamar no WhatsApp)', sd.receitas_vencendo, 'y']);
       var P = {}; L.forEach(function (v) { var p = pessoa(v.func); P[p.id] = P[p.id] || { p: p, n: 0, v: 0 }; P[p.id].n++; P[p.id].v += +v.valor || 0; }); if (L.length) ['pai', 'mae'].forEach(function (k) { if (!P[k]) P[k] = { p: pessoa(k), n: 0, v: 0 }; }); var PP = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.v - a.v; }), mx = (PP.length && PP[0].v) || 1;
       if (!temH) pct = null;
       M('<div class="c w3 k"><small>Vendido hoje</small><b>' + (temH ? R(tot) : '—') + '</b><em class="' + (pct == null ? '' : pct >= 0 ? 'up' : 'dn') + '">' + (!temH ? 'sem conferir agora' : pct == null ? L.length + ' vendas' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs. ' + SEM[h0.getDay()] + ' passada') + '</em></div>' +
@@ -4086,30 +4128,28 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     var u = URL.createObjectURL(zipSimples(A)), a = document.createElement('a'); a.href = u; a.download = 'XML-Litz-' + mes + (amb !== 'producao' ? '-TESTE' : '') + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
     diz(N.length + (N.length === 1 ? ' nota' : ' notas') + ' no arquivo' + (F2.length ? ' · ATENÇÃO: faltam ' + F2.length + ' XML' : '') + '.');
   }
-  function tNotas() { F.nfP = F.nfP || {};
-    if (!$('nfQ')) { $('fxTop').innerHTML = '<input class="q" id="nfQ" placeholder="Buscar OS ou cliente" aria-label="Buscar OS ou cliente">'; $('nfQ').value = F.nfq || ''; $('nfQ').oninput = function () { F.nfq = this.value; clearTimeout(F.nfT); F.nfT = setTimeout(tNotas, 250); }; }
+  function tNotas() { F.nfP = F.nfP || {}; F.nfN = F.nfN || 80;
+    if (!$('nfQ')) { $('fxTop').innerHTML = '<input class="q" id="nfQ" placeholder="Buscar OS ou cliente" aria-label="Buscar OS ou cliente">'; $('nfQ').value = F.nfq || ''; $('nfQ').oninput = function () { F.nfq = this.value; F.nfN = 80; clearTimeout(F.nfT); F.nfT = setTimeout(tNotas, 250); }; }
     if (!F.nfFila || Date.now() - F.nfFila > 60000) { F.nfFila = Date.now(); if (window.NaveCupom) window.NaveCupom.fila(true).then(function (r) { if (r && r.processadas && F.tela === 'notas') tNotas(); }); }
     Promise.all([api('GET', 'nave_config?select=valor&chave=eq.fiscal').catch(function () { return []; }), api('GET', 'notas_fiscais?select=ref,os,status,numero,serie,chave,valor,mensagem,ambiente,criado_em,cancelada_em&order=criado_em.desc&limit=100').catch(function () { return []; }),
-      regsNave(60)]).then(function (r) {
-      if (F.tela !== 'notas') return; var C = (r[0] && r[0][0] && r[0][0].valor) || {}, N = r[1] || [], RG = (r[2] || []).filter(function (x) { return x && !x.ex && x.fiscal; });
-      var porOS = {}; N.forEach(function (n) { if (!porOS[n.os]) porOS[n.os] = n; });
+      osRpc('notas', { p_mes: +new Date(new Date().getFullYear(), new Date().getMonth(), 1), p_busca: F.nfq || '', p_limite: F.nfN })]).then(function (r) {
+      if (F.tela !== 'notas') return; var C = (r[0] && r[0][0] && r[0][0].valor) || {}, N = r[1] || [], NT = (r[2] && r[2].n) || {}, RG = (r[2] && r[2].itens) || [];
+      var porOS = {}; RG.forEach(function (x) { if (x.nota) porOS[x.os] = x.nota; });
       var stN = function (n) { if (!n) return '<span class="pl">sem nota</span>'; var s = n.status; return s === 'autorizado' ? '<span class="pl g">emitida nº ' + (n.numero || '') + '</span>' : s === 'cancelado' ? '<span class="pl x">cancelada</span>' : /erro/.test(s) ? '<span class="pl r">recusada</span>' : '<span class="pl y">' + esc(s) + '</span>'; };
-      var pend = RG.filter(function (x) { return (x.fiscal.pend || []).length || x.fiscal.alerta; }).length;
-      var qn = norm(F.nfq || '').trim(), RGV = qn ? RG.filter(function (x) { return norm(x.os + ' ' + ((x.cli && x.cli.nome) || '')).indexOf(qn) >= 0; }) : RG;
+      var pend = num(NT.pend || 0), qn = norm(F.nfq || '').trim(), RGV = RG;
       var k = function (t, v, s) { return '<div class="c w3 k"><small>' + t + '</small><b>' + v + '</b><em>' + s + '</em></div>'; };
       var h = '<div class="c" style="border:2px solid ' + (C.ativo ? '#1E9E61' : '#E0A300') + '"><h2>' + (C.ativo ? '🟢 Emissão ligada (' + (C.ambiente === 'producao' ? 'valendo' : 'modo de teste') + ')' : '🟡 Emissão ainda desligada') + '</h2><p style="margin:6px 0 0;color:#4A5670">' +
         (C.ativo ? 'As notas saem na entrega dos óculos, pela Focus NFe, série ' + (C.serie || 3) + '.' : 'Falta: conta na Focus NFe com o certificado, autorização e código do cupom (CSC) pela contadora, e as 5 notas de teste. Enquanto isso, use “Prévia” para ver como cada nota vai sair e corrigir o que faltar.') + '</p></div>' +
-        (eqMode() ? k('Vendas da NAVE', RG.length, 'com itens para o cupom') : (function () { /* indicador de adequação: % das vendas entregues no mês que têm nota emitida */
-          var m0 = new Date(); m0 = new Date(m0.getFullYear(), m0.getMonth(), 1);
-          var ent = RG.filter(function (x) { return (x.entregue || x.etapa === 4) && new Date(x.data) >= m0; }), com = ent.filter(function (x) { var n = porOS[x.os]; return n && n.status === 'autorizado' && n.ambiente === 'producao'; }).length; /* nota de teste não conta */
-          return k('Entregues com nota no mês', ent.length ? Math.round(com * 100 / ent.length) + '%' : '—', com + ' de ' + ent.length + ' entregues'); })()) + k('Com pendência', pend, 'item sem NCM ou sem código') + k('Notas emitidas', N.filter(function (n) { return n.status === 'autorizado'; }).length, 'últimas 100') + k('Recusadas', N.filter(function (n) { return /erro/.test(n.status); }).length, 'precisam de atenção');
+        (eqMode() ? k('Vendas da NAVE', num(NT.vendas || 0), 'com itens para o cupom') : (function () { /* indicador de adequação: % das vendas entregues no mês que têm nota emitida */
+          var ent = +NT.entregues || 0, com = +NT.com || 0; /* nota de teste não conta */
+          return k('Entregues com nota no mês', ent ? Math.round(com * 100 / ent) + '%' : '—', num(com) + ' de ' + num(ent) + ' entregues'); })()) + k('Com pendência', pend, 'item sem NCM ou sem código') + k('Notas emitidas', num(NT.emitidas || 0), 'no total') + k('Recusadas', num(NT.recusadas || 0), 'precisam de atenção');
       h += '<div class="c"><h2>Vendas e cupons</h2><p class="sub">“🧾 Cupom” emite, imprime ou manda o cupom no WhatsApp. “Prévia” mostra os itens, os NCM e o que falta antes de emitir.</p><div style="overflow-x:auto"><table class="tpc"><thead><tr><th>OS</th><th class="hide-m">Cliente</th><th style="text-align:right">Total</th><th>Itens</th><th>Nota</th><th></th></tr></thead><tbody>' +
-        (RGV.length ? RGV.slice(0, 80).map(function (x) { var p = (x.fiscal.pend || []).length + (x.fiscal.alerta ? 1 : 0), P = F.nfP[x.os];
+        (RGV.length ? RGV.map(function (x) { var p = (x.fiscal.pend || []).length + (x.fiscal.alerta ? 1 : 0), P = F.nfP[x.os];
           return '<tr><td><b>' + esc(x.os) + '</b><br><small style="color:#5B6478">' + dia(new Date(x.data)) + (x.entregue || x.etapa === 4 ? ' · entregue' : '') + '</small></td><td class="hide-m">' + esc((x.cli && x.cli.nome) || '—') + '</td><td class="n">' + R(x.total, 1) + '</td><td>' + (x.fiscal.itens || []).length + (p ? ' <span class="pl y">' + p + ' pendência' + (p > 1 ? 's' : '') + '</span>' : ' <span class="pl g">ok</span>') + '</td><td>' + stN(porOS[x.os]) + '</td><td style="white-space:nowrap"><button type="button" class="ch" data-nfc="' + esc(x.os) + '" style="background:#2563EB;color:#fff;border-color:#2563EB">🧾 Cupom</button> <button type="button" class="ch" data-nfp="' + esc(x.os) + '">' + (P && P.carregando ? '…' : 'Prévia') + '</button></td></tr>' +
-            (P && !P.carregando ? '<tr><td colspan="6" style="background:#F6F8FC">' + nfPrevia(P) + '</td></tr>' : ''); }).join('') : '<tr><td colspan="6" class="vz">' + (qn ? 'Nada encontrado para essa busca.' : 'Nenhuma venda da NAVE com itens para a nota ainda (as vendas passam a guardar os itens desde 18/12/2026).') + '</td></tr>') + '</tbody></table></div></div>';
+            (P && !P.carregando ? '<tr><td colspan="6" style="background:#F6F8FC">' + nfPrevia(P) + '</td></tr>' : ''); }).join('') : '<tr><td colspan="6" class="vz">' + (qn ? 'Nada encontrado para essa busca.' : 'Nenhuma venda da NAVE com itens para a nota ainda (as vendas passam a guardar os itens desde 18/12/2026).') + '</td></tr>') + '</tbody></table></div>' + (r[2] && r[2].mais ? (RG.length < 200 ? '<button type="button" class="ch" id="nfMais" style="margin-top:12px">Mostrar mais vendas</button>' : '<p class="sub" style="margin-top:12px">Mostrando as 200 mais recentes. Para as outras, use a busca.</p>') : '') + '</div>';
       if (!eqMode()) h += '<div class="c"><h2>XML do mês</h2><p class="sub">Baixa os XML das notas e dos cancelamentos num arquivo só, para guardar ou mandar à contadora.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="month" class="q" id="nfMes" aria-label="Mês" style="max-width:200px" value="' + (F.nfMes || iso(new Date()).slice(0, 7)) + '"><button type="button" class="btn" id="nfXml">Baixar XML</button><span id="nfXmlM" role="status" style="font-weight:700"></span></div></div>';
-      if (N.length) h += '<div class="c"><h2>Notas emitidas</h2><div style="overflow-x:auto"><table class="tpc"><thead><tr><th>Quando</th><th>OS</th><th>Nota</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>' + N.map(function (n) { return '<tr><td>' + dia(new Date(n.criado_em)) + ' ' + hm(n.criado_em) + '</td><td>' + esc(n.os) + '</td><td>' + (n.numero ? 'nº ' + n.numero + ' série ' + (n.serie || '') : '—') + (n.ambiente !== 'producao' ? ' <small>(teste)</small>' : '') + '</td><td class="n">' + R(n.valor, 1) + '</td><td>' + stN(n) + (n.mensagem ? '<br><small style="color:#5B6478">' + esc(n.mensagem) + '</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
-      M(h);
+      if (N.length) h += '<div class="c"><h2>Notas emitidas</h2>' + (N.length === 100 ? '<p class="sub">As 100 mais recentes.</p>' : '') + '<div style="overflow-x:auto"><table class="tpc"><thead><tr><th>Quando</th><th>OS</th><th>Nota</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>' + N.map(function (n) { return '<tr><td>' + dia(new Date(n.criado_em)) + ' ' + hm(n.criado_em) + '</td><td>' + esc(n.os) + '</td><td>' + (n.numero ? 'nº ' + n.numero + ' série ' + (n.serie || '') : '—') + (n.ambiente !== 'producao' ? ' <small>(teste)</small>' : '') + '</td><td class="n">' + R(n.valor, 1) + '</td><td>' + stN(n) + (n.mensagem ? '<br><small style="color:#5B6478">' + esc(n.mensagem) + '</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      M(h); if ($('nfMais')) $('nfMais').onclick = function () { F.nfN = 200; tNotas(); };
       if ($('nfXml')) { $('nfMes').onchange = function () { F.nfMes = this.value; }; $('nfXml').onclick = function () { var b = this; b.disabled = true; baixaXmlMes($('nfMes').value, function (t) { if ($('nfXmlM')) $('nfXmlM').textContent = t; }).catch(function (e) { if ($('nfXmlM')) $('nfXmlM').textContent = e.message; }).then(function () { b.disabled = false; }); }; }
       document.querySelectorAll('#fx [data-nfc]').forEach(function (b) { b.onclick = function () { var x = RG.find(function (y) { return y.os === b.dataset.nfc; }); if (!x || !window.NaveCupom) return;
         var q = ''; try { q = sessionStorage.getItem('ges-quem') || ''; } catch (e) {}
@@ -4131,7 +4171,7 @@ window.__LOGO_LITZ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT0AAAC4CAYA
     $('fxTop').innerHTML = '<div class="dt"><button id="eA" aria-label="Mês anterior">‹</button><span>' + MESES_NOME(d) + '</span><button id="eP" aria-label="Próximo mês">›</button></div>';
     $('eA').onclick = function () { F.em = new Date(d.getFullYear(), d.getMonth() - 1, 1); F.edr = null; tEscala(); }; $('eP').onclick = function () { F.em = new Date(d.getFullYear(), d.getMonth() + 1, 1); F.edr = null; tEscala(); };
     var ini = mes + '-01', fim = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()), mAnt = new Date(d.getFullYear(), d.getMonth() - 1, 1), mesAnt = mAnt.getFullYear() + '-' + pad(mAnt.getMonth() + 1);
-    Promise.all([api('GET', 'escala_folga?select=data,quem&data=gte.' + ini + '&data=lte.' + fim), api('GET', 'escala_almoco?select=*&mes=in.(' + mes + ',' + mesAnt + ')'), api('GET', 'escala_trocas?select=*&order=pedido_em.desc&limit=80')]).then(function (r) {
+    Promise.all([api('GET', 'escala_folga?select=data,quem&data=gte.' + ini + '&data=lte.' + fim), api('GET', 'escala_almoco?select=*&mes=in.(' + mes + ',' + mesAnt + ')'), Promise.all([apiTudo('escala_trocas?select=*&status=eq.pendente&order=pedido_em.desc,id'), api('GET', 'escala_trocas?select=*&status=neq.pendente&order=pedido_em.desc&limit=80')]).then(function (x) { return (x[0] || []).concat(x[1] || []); })]).then(function (r) {
       if (F.tela !== 'escala' || +F.em !== +d) return; var FOL = r[0] || [], ALM = r[1] || [], TR = r[2] || [], pend = TR.filter(function (t) { return t.status === 'pendente'; });
       if (!F.edr || F.edr.mes !== mes) { F.edr = { mes: mes, fol: {}, alm: {} }; FOL.forEach(function (x) { F.edr.fol[x.data + '|' + x.quem] = 1; });
         for (var w = 1; w <= 6; w++) { var a = ALM.find(function (x) { return x.mes === mes && x.dia_semana === w; }); F.edr.alm[w] = a ? { ordem: a.ordem.slice(), horas: a.horas.slice() } : { ordem: EQV.map(function (e) { return e[0]; }), horas: HP.slice(0, EQV.length), novo: 1 }; } }

@@ -122,7 +122,7 @@
      Leitura e fila de envio: o limite dobra a cada estouro seguido (25 s até 120 s), para a rede lenta conseguir terminar.
      Gravações fora da fila (caixa, metas, cadastro…) seguem SEM limite, como antes: repetir uma delas sem saber se valeu poderia duplicar. */
   var ESPERA_MIN = 25000, ESPERA_MAX = 120000, espera = ESPERA_MIN, abertos = [];
-  var LEITURAS = /^rpc\/(ges_(dia|mes|sede|painel|vendas|corrida|financeiro|atividade|estoque|clientes_lista|comissoes|comissoes_detalhe|litzcam_mes)|minhas_metas|caixa_ver|caixa_esperado|ss_acessorios|ss_busca_clientes|ss_busca_produtos)$/;
+  var LEITURAS = /^rpc\/(ges_(dia|mes|sede|painel|vendas|corrida|financeiro|atividade|estoque|clientes_lista|comissoes|comissoes_detalhe|litzcam_mes)|minhas_metas|caixa_ver|caixa_esperado|ss_acessorios|ges_os_(resumo|lista|dia|eventos|notas)|os_historico|os_vendido|ss_busca_clientes|ss_busca_produtos)$/;
   function limiteDe(metodo, caminho, fila) {
     var c = caminho.split('?')[0];
     if (/^rpc\/(pin_entrar|pin_conferir|pin_sair|sessao_quem)$/.test(c)) return 6000;
@@ -159,6 +159,12 @@
     if (r.status === 401) { S.sessao && (S.sessao.expira = 0); throw new Error('401'); }
     if (!r.ok) { var t = r.texto; var e = new Error('erro ' + r.status + ' ' + t); e.status = r.status; try { e.corpo = JSON.parse(t); } catch (x) {} throw e; }
     return r.texto ? JSON.parse(r.texto) : null;
+  }
+
+  /* lê TODAS as linhas de uma consulta, em páginas (o servidor corta cada resposta em 1.000). Só para listas de pendências; a ordem precisa terminar numa chave única */
+  async function apiTudo(caminho) {
+    var L = [], p; do { p = await rest('GET', caminho + '&limit=1000&offset=' + L.length); if (Array.isArray(p)) L = L.concat(p); } while (Array.isArray(p) && p.length >= 1000 && L.length < 50000);
+    return L;
   }
 
   /* ---------- Fila de envio (offline primeiro) ---------- */
@@ -243,7 +249,7 @@
       if (it && e.status && e.status >= 400 && e.status < 500 && [401, 408, 425, 429].indexOf(e.status) < 0) { /* (408/425/429 = servidor ocupado: continua na fila) dado recusado: guarda à parte (não trava a fila), avisa na tela e registra para a gerência */
         var it0 = tiraDaFila(it) ? it : null, erro = String(e.message).slice(0, 300), conflito = e.status === 409 && /conflito_versao/.test(erro);
         if (!it0) { setTimeout(enviar, 0); return; } /* editada de novo durante o envio: vale a edição nova, que já está na fila */
-        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); } /* a próxima busca traz a versão do outro aparelho */
+        if (conflito && it0) { delete it0.forcar; delete S.versoes[it0.k]; gravarVersoes(); trazerOS(it0.k).catch(function () {}); } /* traz já a versão do outro aparelho */
         S.recusados.push({ item: it0, erro: erro, quando: Date.now(), conflito: conflito || undefined }); gravarRecusados(); gravarFila();
         if (it0 && it0.t !== 'evento') S.fila.unshift({ t: 'evento', k: conflito ? 'nuvem_conflito' : 'nuvem_recusado', os: it0.t === 'os' ? it0.k : null, d: { tipo: it0.t, chave: it0.k, erro: erro, status: e.status }, q: it0.q || null, em: Date.now() });
         gravarFila(); setTimeout(enviar, 1000);
@@ -282,16 +288,30 @@
      Agora cada busca volta SOBREPOSICAO ms antes do cursor (reaplicar uma linha já vista é inofensivo: só a última versão vale).
      Quando a página anterior veio cheia (500), não volta, para não ficar preso relendo as mesmas linhas. */
   var SOBREPOSICAO = 15000, cheio = {}, visto = {};
+  /* GES-003 (31/12/2026): aparelho novo (ou relendo tudo) baixa TODAS as OS em aberto, de qualquer data, e as concluídas recentes; antes baixava a base inteira.
+     As concluídas antigas ficam no banco: aparecem na busca e no histórico, e a OS inteira vem quando alguém abre (trazerOS).
+     Só a primeira carga é filtrada. Depois dela o aparelho recebe toda mudança, de qualquer OS, como sempre foi. */
+  function corteOS() { var h = new Date(); return Math.min(+new Date(h.getFullYear(), h.getMonth(), 1), +new Date(h.getFullYear(), h.getMonth(), h.getDate() - 15)); }
   async function puxar(tabela, chaveCol) {
-    var desde = S.sinc[tabela], filtro = '';
+    var desde = S.sinc[tabela], filtro = '', carga = null;
+    if (tabela === 'registros' && !S.semColunas) {
+      if (!desde) { /* marca de onde continuar: uma OS que mude durante a carga é recebida de novo depois dela */
+        var u = await rest('GET', 'registros?select=atualizado_em&order=atualizado_em.desc&limit=1', undefined, undefined, true);
+        S.sinc.carga = { corte: corteOS(), ate: (u && u[0] && u[0].atualizado_em) || null };
+      }
+      carga = S.sinc.carga || null;
+    }
     var aspas = function (v) { return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; };
     if (desde && cheio[tabela] && cheio[tabela].k != null) /* continuação da página cheia: (hora, chave) depois da última linha lida — linhas com a mesma hora não se perdem */
-      filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
+      filtro = (carga ? '&and=' : '&or=') + encodeURIComponent((carga ? '(or(os_aberta.is.true,os_data.gte.' + carga.corte + '),or' : '') + '(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))' + (carga ? ')' : ''));
     else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
+    if (carga && filtro.indexOf('&and=') < 0) filtro += '&or=' + encodeURIComponent('(os_aberta.is.true,os_data.gte.' + carga.corte + ')');
     var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
-    var linhas = await rest('GET', q, undefined, undefined, true);
+    var linhas; try { linhas = await rest('GET', q, undefined, undefined, true); }
+    catch (e) { if (!carga || e.status !== 400) throw e; S.semColunas = true; delete S.sinc.carga; return puxar(tabela, chaveCol); } /* banco ainda sem as colunas calculadas: baixa tudo, como antes */
     cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
-    linhas.forEach(function (l) {
+    S.lote = !!S.aoMudar && linhas.length > 20; /* muitas de uma vez: a tela e a gravação no aparelho são feitas uma vez só, no fim (antes de guardar o cursor) */
+    try { linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
       var marca = tabela + '|' + l[chaveCol]; if (visto[marca] === l.atualizado_em) { S.sinc[tabela] = l.atualizado_em; return; } /* já aplicada (sobreposição) */
       if (!pendente) visto[marca] = l.atualizado_em;
@@ -301,9 +321,19 @@
       if (tabela === 'registros' && l.versao != null && !pendente) S.versoes[l[chaveCol]] = l.versao;
       if (!pendente && S.aoMudar) { try { S.aoMudar(tabela === 'registros' ? 'os' : 'estado', l[chaveCol], l.dados, l); } catch (e) { console.error(e); } }
       S.sinc[tabela] = l.atualizado_em;
-    });
+    }); } finally { if (S.lote) { S.lote = false; try { S.aoMudar('lote'); } catch (e) { console.error(e); } } }
+    if (carga && linhas.length < 500) { delete S.sinc.carga; if (carga.ate && !(Date.parse(S.sinc.registros) < Date.parse(carga.ate))) S.sinc.registros = carga.ate; }
     gravar(K_SINC, S.sinc); if (tabela === 'registros') gravarVersoes();
     return linhas.length;
+  }
+  /* busca UMA OS inteira no banco (com a versão, para poder ser editada). Edição ainda não enviada deste aparelho nunca é trocada */
+  async function trazerOS(os) {
+    if (S.fila.some(function (x) { return x.t === 'os' && x.k === os; })) return null;
+    var L = await rest('GET', 'registros?select=*&os=eq.' + encodeURIComponent(os)), l = L && L[0];
+    if (!l || S.fila.some(function (x) { return x.t === 'os' && x.k === os; })) return null;
+    if (l.versao != null) { if (S.versoes[os] != null && l.versao < S.versoes[os]) return null; S.versoes[os] = l.versao; gravarVersoes(); }
+    if (S.aoMudar) S.aoMudar('os', os, l.dados, l);
+    return l.dados;
   }
   /* uma sincronização por vez: com rede ruim, a cada 5 s abria mais uma e elas se acumulavam */
   function sincronizar() {
@@ -501,6 +531,6 @@
   function chaveApi() { return { url: URL_SB, chave: CHAVE }; }
 
   window.NaveNuvem = { iniciar: iniciar, salvarOS: salvarOS, salvarEstado: salvarEstado, evento: evento, proximaOS: proximaOS, proximaOSReservada: proximaOSReservada, reservar: reservar,
-    sincronizar: sincronizar, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
+    sincronizar: sincronizar, trazerOS: trazerOS, apiTudo: apiTudo, corteOS: corteOS, repuxar: function () { S.sinc = { registros: null, estado: null }; gravar(K_SINC, S.sinc); sincronizar(); }, status: status, recusados: function () { return S.recusados.slice(); }, reenviarRecusados: reenviarRecusados, painelRecusados: painelRecusados, aoStatus: function (f) { S.ouvintes.push(f); f(status()); }, sair: sair, entrar: entrar, api: rest, imprimirTermica: imprimirTermica, imprimirNaLoja: imprimirNaLoja, situacaoImpressao: situacaoImpressao, ultimaEstacao: ultimaEstacao, chaveApi: chaveApi, token: token, _S: S,
     entrarPin: entrarPin, conferirPin: conferirPin, sairPin: sairPin, sessaoPin: sessaoPin, cabecalhos: cabecalhos, modoServidor: function () { return !!S.v2; } };
 })();

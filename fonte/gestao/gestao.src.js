@@ -60,14 +60,13 @@
   async function carregaHoje() {
     try {
       var est = await api('GET', 'estado?chave=eq.loja&select=dados');
-      var regs = await api('GET', 'registros?select=os,dados&order=atualizado_em.desc&limit=500');
       var sede = await api('POST', 'rpc/ges_sede', {});
       var cfg = await api('GET', 'nave_config?chave=eq.inicio_oficial&select=valor');
       var oficial = cfg && cfg[0] && cfg[0].valor ? +new Date(cfg[0].valor) : null;
       var L = (est && est[0] && est[0].dados) || {};
       var ini = new Date(); ini.setHours(0, 0, 0, 0); var t0 = +ini;
-      var R = (regs || []).map(function (x) { return x.dados || {}; }).filter(function (r) { return !oficial || (+r.data || 0) >= oficial; });
-      var deHoje = R.filter(function (r) { return (+r.data || 0) >= t0 && !r.semPag; });
+      /* GES-003 (31/12/2026): contas feitas no banco sobre TODAS as OS; antes a tela baixava só as 500 últimas e pendência antiga sumia */
+      var RO = await api('POST', 'rpc/ges_os_resumo', { p_hoje: t0, p_desde: oficial || 0 }); if (!RO) throw new Error('resumo'); var por = RO.por || {};
       var log = (L.log || []).filter(function (x) { return +x[0] >= t0; });
       var st = L.st || {}; var fila = L.fila || EQ.map(function (e) { return e[0]; });
       var sit = function (id) { var v = st[id]; return v === 'pausa' ? 'pausa' : v === 'ocupada' ? 'atend' : v === 'pega' ? 'livre' : 'livre'; };
@@ -76,21 +75,16 @@
       var people = fila.map(function (id) {
         var e = EQ.find(function (x) { return x[0] === id; }); if (!e) return null;
         var s0 = sit(id), u = ult(id), at = log.filter(function (l) { return l[1] === id && /assumiu/.test(l[2]); }).length;
-        var vd = deHoje.filter(function (r) { return r.dona === id; }).length;
+        var vd = por[id] || 0;
         return { i: e[2], name: e[1], role: 'Consultora de vendas', st: s0, note: u ? u[2].charAt(0).toUpperCase() + u[2].slice(1) + ' (' + hhmm(u[0]) + ')' : (s0 === 'livre' ? (id === vez ? 'É a vez dela' : 'Livre no balcão') : 'Sem registro hoje'), tag: id === vez ? 'na vez' : (st[id] === 'pega' ? 'pega +1' : '—'), at: at, vd: vd, meta: '—' };
       }).filter(Boolean);
-      var vendido = deHoje.reduce(function (a, r) { return a + (+r.total || 0); }, 0);
-      var recebido = deHoje.reduce(function (a, r) { return a + (r.pags || []).reduce(function (b, p) { return b + (+p.valor || 0); }, 0); }, 0);
-      var lab = [], atras = 0, prontas = 0, valorParado = 0, agora = Date.now();
-      R.forEach(function (r) { (r.fichas || []).forEach(function (f) {
-        var dias = Math.floor((agora - (+r.data || agora)) / 864e5);
-        if (f.st === 1 && dias > 10) { atras++; lab.push({ os: f.sub || r.os, cliente: (r.cli && r.cli.nome) || '', lente: f.produto || f.lente || 'Laboratório', vend: 'No laboratório · ' + nomeDe(r.dona), prazo: 'venda em ' + new Date(+r.data).toLocaleDateString('pt-BR'), status: 'Há ' + dias + ' dias', k: 'alerta' }); }
-        else if (f.st === 2) { prontas++; lab.push({ os: f.sub || r.os, cliente: (r.cli && r.cli.nome) || '', lente: f.produto || 'Pronta na loja', vend: 'Pronta · ' + nomeDe(r.dona), prazo: '—', status: 'Pronta, aguardando retirada', k: 'pausa' }); }
-      }); });
+      var vendido = +RO.vendido || 0, recebido = +RO.recebido || 0, atras = +RO.atras || 0, prontas = +RO.prontas || 0;
+      var lab = (RO.lab || []).map(function (f) { return +f.st === 1 ? { os: f.os, cliente: f.cli || '', lente: f.prod || f.lente || 'Laboratório', vend: 'No laboratório · ' + nomeDe(f.dona), prazo: 'venda em ' + new Date(+f.data).toLocaleDateString('pt-BR'), status: 'Há ' + f.dias + ' dias', k: 'alerta' }
+        : { os: f.os, cliente: f.cli || '', lente: f.prod || 'Pronta na loja', vend: 'Pronta · ' + nomeDe(f.dona), prazo: '—', status: 'Pronta, aguardando retirada', k: 'pausa' }; });
       (sede && sede.ss_a_entregar || []).slice(0, 12).forEach(function (o) { lab.push({ os: 'SS-OS ' + o.numero, cliente: o.cliente || '', lente: o.laboratorio || 'Histórico SS Ótica', vend: 'A entregar · ' + (o.funcionaria || ''), prazo: o.previsao || '—', status: 'A entregar (SS Ótica)', k: 'pausa' }); });
       var ocup = people.filter(function (p) { return p.st === 'atend'; });
       var filaAo = ocup.map(function (p) { var u = ult(EQ.find(function (e) { return e[1] === p.name; })[0]); var m = u && /cliente (.+)$/.exec(u[2]); return { cliente: m ? m[1] : 'Cliente', produto: u ? u[2] : 'Em atendimento', vendedora: p.name, tempo: u ? hhmm(u[0]) : '—', status: 'Em atendimento', k: 'atend' }; });
-      G.hoje = { people: people, vez: vez ? nomeDe(vez) : '—', vendido: vendido, recebido: recebido, nVendas: deHoje.length, atendimentos: log.filter(function (l) { return /assumiu/.test(l[2]); }).length,
+      G.hoje = { people: people, vez: vez ? nomeDe(vez) : '—', vendido: vendido, recebido: recebido, nVendas: +RO.n || 0, atendimentos: log.filter(function (l) { return /assumiu/.test(l[2]); }).length,
         atras: atras, prontas: prontas, lab: lab, fila: filaAo, clientesAgora: ocup.length, teste: !oficial,
         timeline: log.slice(0, 14).map(function (l) { return { h: hhmm(l[0]), t: nomeDe(l[1]) + ' ' + l[2] }; }),
         ssDia: sede ? +sede.ss_mesmo_dia_semana || 0 : 0 };
