@@ -2140,8 +2140,8 @@ setInterval(()=>{if(S.sess&&!document.hidden){tarefasAtualiza();escalaAtualiza()
 setInterval(()=>{if(S.sess&&!document.hidden)resCarrega();},180e3);
 /* 20/12/2026 (Synnuhê): fechou a tela e abriu de novo = pede o PIN (a venda fica guardada). Não bloqueia quando ela só foi tirar foto
    ou escolher arquivo (câmera/galeria), nem numa saída curta: até 10 minutos para as funcionárias (Synnuhê, 23/12/2026; antes 15 s).
-   A gerência continua nos 15 segundos até ele decidir o tempo dela. */
-const TRAVA={oculto:0,arq:0},TRAVA_EQUIPE=6e5,TRAVA_GER=15e3;
+   A gerência tem tempo próprio, mais curto (28/12/2026). */
+const TRAVA={oculto:0,arq:0},TRAVA_EQUIPE=6e5,TRAVA_GER=6e4,GER_PARADA=3e5; /* gerência: 1 min com a tela fechada, 5 min sem tocar (Synnuhê, 28/12/2026) */
 {const ck=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file')TRAVA.arq=Date.now();return ck.apply(this,arguments);};}
 document.addEventListener('click',ev=>{if(ev.target&&ev.target.closest&&ev.target.closest('input[type=file],label'))TRAVA.arq=Date.now();},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){TRAVA.oculto=Date.now();return;}
@@ -2151,7 +2151,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){TRAVA.ocul
 /* fase 3 (21/12/2026): no modo servidor, a gerência sai sozinha depois de 15 min sem tocar no aparelho (o aparelho da loja é compartilhado
    e a sessão da gerência abre as telas administrativas). Funcionárias seguem como antes. */
 let GER_TOQUE=Date.now();['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{GER_TOQUE=Date.now();},true));
-setInterval(()=>{try{if(S.sess&&ehGer(S.sess[0])&&servidorPin()&&Date.now()-GER_TOQUE>9e5&&!(window.naveOcupado&&window.naveOcupado())){sairSess();abreEntrada();}}catch(_){}},30000);
+setInterval(()=>{try{if(S.sess&&ehGer(S.sess[0])&&servidorPin()&&Date.now()-GER_TOQUE>GER_PARADA&&!(window.naveOcupado&&window.naveOcupado())){sairSess();abreEntrada();}}catch(_){}},15000);
 async function vaBusca(ms){const st=vaSt();if(!st||!st.logado||!NaveNuvem.sincronizar)return;try{await Promise.race([NaveNuvem.sincronizar(),new Promise(o=>setTimeout(o,ms||3000))]);}catch(_){}}
 async function entrou(e){iniciaSess(e);$('entrada').hidden=true;S.aba='inicio';renderFila();show('fila');
   await vaBusca();if(!S.sess||S.sess[0]!==e[0]||temVenda()||!$('sheet').hidden)return;renderFila();

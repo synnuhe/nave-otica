@@ -78,7 +78,17 @@ with sync_playwright() as pw:
     def fora(s): p.evaluate("Object.defineProperty(document,'hidden',{get:()=>!!window.__h,configurable:true});window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); p.clock.fast_forward(s * 1000); p.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); p.wait_for_timeout(100); return p.evaluate("S.sess&&S.sess[0]")
     ok(entra('1470') == 'juliana' and fora(20) == 'juliana' and fora(595) == 'juliana', 'funcionária: 9 min 55 s com a tela fechada, continua sem PIN'); p.evaluate("novaVenda(S.sess)"); p.clock.run_for(500); p.fill('#nome', 'CLIENTE EXEMPLO'); p.clock.run_for(2500)
     ok(fora(605) is None and p.evaluate("Object.values(S.salvas).some(x=>x.cliente==='CLIENTE EXEMPLO')"), 'funcionária: passou de 10 min, pede o PIN e a venda fica guardada')
-    ok(entra('2580') == 'pai' and fora(10) == 'pai' and fora(20) is None, 'gerência: continua pedindo depois de 15 s, como antes'); c.close()
+    ok(entra('2580') == 'pai' and fora(50) == 'pai' and fora(65) is None, 'gerência: até 1 min com a tela fechada continua; passou, pede o PIN')
+    ok(entra('1470') == 'juliana' and fora(300) == 'juliana', 'depois da gerência, a funcionária volta a ter os 10 minutos dela'); c.close()
+    # ---------- Gestão parada 30 min (28/12/2026)
+    c, p = novo('gestao/index.html', larg=(1300, 850)); tecla(p, '2580', '#gesGate'); p.wait_for_timeout(3000)
+    atras = lambda m: p.evaluate("m=>{sessionStorage.setItem('ges-toque',String(Date.now()-m*60e3))}", m)
+    atras(29); p.wait_for_timeout(16000); ok(not p.query_selector('#gesGate'), 'Gestão parada há 29 min: continua aberta'); p.mouse.wheel(0, 50); p.wait_for_timeout(300); ok(p.evaluate("Date.now()-sessionStorage['ges-toque']<60e3"), 'Gestão: rolar a tela conta como uso')
+    p.evaluate("GESFX.abre('clientes')"); p.wait_for_timeout(1500); cx = p.query_selector('#fx input'); tem = bool(cx); (cx.fill('TEXTO DIGITADO') if tem else None); atras(31); p.wait_for_timeout(16000)
+    ok('30 minutos' in (p.inner_text('#gesGate') if p.query_selector('#gesGate') else ''), 'Gestão parada há 31 min: pede o PIN'); tecla(p, '2580', '#gesGate'); p.wait_for_timeout(4500)
+    ok(tem and not p.query_selector('#gesGate') and p.evaluate("document.querySelector('#fx input').value") == 'TEXTO DIGITADO', 'Gestão: depois do PIN, o que estava digitado continua lá')
+    atras(45); p.reload(); p.wait_for_timeout(2500); ok(bool(p.query_selector('#gesGate')), 'Gestão: recarregar depois de parada também pede o PIN')
+    ok(not p.er, 'Gestão parada: sem pageerror %s' % p.er[:2]); c.close()
     # ---------- Gestão: nunca zero nem "tudo em dia" sem conferir
     ruim = "(()=>{if(GES.completo()||document.getElementById('gesGate')||document.getElementById('gesSem'))return false;const t=document.body.innerText;return /Tudo em dia|7\\.480|Iara/.test(t)||/(Vendido hoje|Mês até agora|Mês)\\s*R\\$ 0\\b/.test(t)})()"
     def gestao(modo='ok'):

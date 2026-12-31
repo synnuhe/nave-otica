@@ -88,12 +88,15 @@ with sync_playwright() as p:
     digita(pg, '1470'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'juliana', 'sem internet: Juliana entra (já tinha entrado on-line neste aparelho)')
     # 23/12/2026: o verificador guardado tem só 8 bits, então 1 PIN qualquer em ~256 bate com o de uma funcionária e abre COMO ELA (decisão de 21/12). O sorteio fazia este teste
     # reprovar ao acaso (GitHub, 23/12, 19h). Agora os DOIS casos são testados sempre, com o sorteio escolhido: a gerência nunca entra, nem na coincidência.
+    # 28/12/2026: só a Juliana guardada durante os dois casos. Com mais alguém guardado, o sorteio DELA ainda podia reprovar ao acaso (medido: 2 em 400, sempre por coincidência).
+    outros = pg.evaluate("(()=>{const o={};Object.keys(PINOFF).forEach(k=>{if(k!=='juliana'){o[k]=PINOFF[k];delete PINOFF[k]}});return o})()")
     for coincide in (False, True):
         pg.evaluate("sairSess(); localStorage.removeItem('nave-pin-off-erros')")
         pg.evaluate("""async(c)=>{for(;;){const s=hex(crypto.getRandomValues(new Uint8Array(12))),j=(await pinDeriva('juliana','1470',s)).slice(0,PINOFF_BITS),g=(await pinDeriva('juliana','2580',s)).slice(0,PINOFF_BITS);if((j===g)===c){PINOFF.juliana=[s,j];localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF));return;}}}""", coincide)
         digita(pg, '2580'); quem = pg.evaluate("S.sess&&S.sess[0]"); ger = pg.evaluate("!!S.ger||!!NaveNuvem.sessaoPin()")
         if coincide: ok(quem == 'juliana' and not ger, 'sem internet, coincidência do verificador: abre só como a funcionária, sem nenhum poder de gerência (%s)' % quem)
         else: ok(quem is None and 'gerência' in pg.inner_text('#enMsg'), 'sem internet: PIN da gerência NÃO entra (%s)' % pg.inner_text('#enMsg'))
+    pg.evaluate("o=>{Object.assign(PINOFF,o);localStorage.setItem('nave-pin-off',JSON.stringify(PINOFF))}", outros)
     # força bruta no aparelho sem internet: 5 erros travam a entrada sem internet (sem achar 0000..; usa PINs cujo verificador não bate)
     errados = pg.evaluate("""async()=>{const L=[];for(let i=0;i<200&&L.length<6;i++){const p=String(i).padStart(4,'0');let bate=false;for(const q in PINOFF){const h=PINOFF[q];if((await pinDeriva(q,p,h[0])).slice(0,h[1].length)===h[1])bate=true;}if(!bate)L.push(p);}return L;}""")
     pg.evaluate("sairSess(); localStorage.removeItem('nave-pin-off-erros')")
@@ -110,8 +113,9 @@ with sync_playwright() as p:
     ctx.set_offline(False); pg.evaluate("Object.defineProperty(navigator,'onLine',{get:()=>true,configurable:true})")
     digita(pg, '2580'); ok(pg.evaluate("S.sess&&S.sess[0]") == 'pai' and pg.evaluate("NaveNuvem.sessaoPin().perfil") == 'gerencia', 'on-line: Synnuhê entra com sessão de gerência')
     off = json.loads(pg.evaluate("localStorage.getItem('nave-pin-off')") or '{}'); ok('pai' not in off, 'o PIN da gerência nunca fica guardado no aparelho')
-    pg.evaluate("GER_TOQUE = Date.now() - 16*60e3"); pg.wait_for_timeout(31000)
-    ok(pg.evaluate('!S.sess') and pg.evaluate('!NaveNuvem.sessaoPin()'), 'gerência parada 15 min no aparelho da loja → sai sozinha e a sessão cai no servidor')
+    pg.evaluate("GER_TOQUE = Date.now() - 4*60e3"); pg.wait_for_timeout(16000); ok(pg.evaluate('!!S.sess'), 'gerência parada há 4 min: continua')
+    pg.evaluate("GER_TOQUE = Date.now() - 5*60e3 - 1000"); pg.wait_for_timeout(16000)
+    ok(pg.evaluate('!S.sess') and pg.evaluate('!NaveNuvem.sessaoPin()'), 'gerência parada 5 min no aparelho da loja → sai sozinha e a sessão cai no servidor')
     pg.screenshot(path=os.path.join(RAIZ, 'testes', 'captura-pin-gerencia.png'))
     ok(not erros, 'app sem pageerror %s' % erros[:3]); ctx.close()
     # ---------------- banco antigo (antes da migração): tudo como antes

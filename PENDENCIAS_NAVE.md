@@ -112,7 +112,7 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ### SEG-033 · Segurança · P1 · ANTES-OPERAÇÃO-COMERCIAL · Em andamento (pull request, não publicado) · 23/12/2026
 - **O quê:** PIN preso em "Conferindo…" com rede sem resposta (agora 6 s); duas falhas de rede após o PIN desligavam a identificação; funcionária só repete o PIN depois de 10 min com a tela fechada
-  (decisão do Synnuhê). **Gerência continua em 15 s** até ele aprovar a proposta própria. **Evidência [L]:** `testes/rede_ruim.py`. **Falta:** [AF].
+  (decisão do Synnuhê). **Gerência: 1 min com a tela fechada e 5 min sem tocar no app; Gestão: 30 min sem tocar** (aprovado em 28/12/2026). **Evidência [L]:** `testes/rede_ruim.py`. **Falta:** [AF].
 
 ### GES-011 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Em andamento (pull request, não publicado) · 23/12/2026
 - **O quê:** sessão vencida mostrava R$ 0 e "Tudo em dia"; sem internet, a tela "Hoje" mostrava vendas e pessoas de exemplo do protótipo. Agora pede o PIN, mostra traço ou aviso. **Evidência [L]:** `testes/rede_ruim.py`.

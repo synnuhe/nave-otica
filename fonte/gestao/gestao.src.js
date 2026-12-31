@@ -17,17 +17,24 @@
      Falha de internet: os números somem depois de 2 min sem conferir, com aviso no lugar. */
   var caiu = false, VALE = 120000;
   G.completo = function () { return !!(G.hoje && G.sede); };
-  function sessaoCaiu() {
+  function sessaoCaiu(aviso) {
     if (caiu || !G.quem || document.getElementById('gesGate')) return;
     caiu = true; saiPin(); try { sessionStorage.removeItem('ges-quem'); } catch (_) {}
-    G.mes = G.hoje = G.sede = null; cacheMes = {}; emit(); telaPin('Sua sessão terminou. Digite o PIN para continuar.', G.quem[0]);
+    G.mes = G.hoje = G.sede = null; cacheMes = {}; emit(); telaPin(typeof aviso === 'string' ? aviso : 'Sua sessão terminou. Digite o PIN para continuar.', G.quem[0]);
   }
   G.sessaoCaiu = sessaoCaiu;
   (function () { var N = window.NaveNuvem, a0 = N && N.api; if (!a0) return;
     N.api = function () { return a0.apply(N, arguments).catch(function (e) {
       if (e && e.status === 403 && /so_gerencia/.test(String(e.message)) && G.quem && GERS[G.quem[0]]) sessaoCaiu();
       throw e; }); }; })();
-  function vigia() { if (document.visibilityState !== 'hidden' && G.quem && servidorPin() && !window.NaveNuvem.sessaoPin()) sessaoCaiu(); }
+  /* 30 min sem tocar na Gestão: pede o PIN por cima da tela (Synnuhê, 28/12/2026). A hora do último toque fica na aba: vale também ao recarregar e ao acordar o computador */
+  var PARADA = 18e5, K_TOQUE = 'ges-toque', toqueEm = 0;
+  function toque() { var t = Date.now(); if (t - toqueEm < 5000 && t >= toqueEm) return; toqueEm = t; try { sessionStorage.setItem(K_TOQUE, String(t)); } catch (_) {} }
+  function parada() { var t = toqueEm; try { t = +sessionStorage.getItem(K_TOQUE) || t; } catch (_) {} return !!t && Date.now() - t > PARADA; }
+  G.toque = function () { if (!parada()) toque(); };
+  ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(function (n) { document.addEventListener(n, function () { if (G.quem && parada() && !caiu) { sessaoCaiu('Gestão parada por 30 minutos. Digite o PIN para continuar.'); return; } if (G.quem) toque(); }, { capture: true, passive: true }); });
+  function vigia() { if (document.visibilityState !== 'hidden' && G.quem && servidorPin() && parada()) { sessaoCaiu('Gestão parada por 30 minutos. Digite o PIN para continuar.'); return; }
+    if (document.visibilityState !== 'hidden' && G.quem && servidorPin() && !window.NaveNuvem.sessaoPin()) sessaoCaiu(); }
   setInterval(vigia, 15000); document.addEventListener('visibilitychange', vigia);
   function semNumeros() { /* cobre as telas de visualização (cérebro, prédio, salas, Hoje) enquanto não houver dado conferido: a tela "Hoje" do kit mostrava vendas e pessoas INVENTADAS do protótipo */
     var sem = !!G.quem && !window.GES_EQUIPE && !G.completo() && !document.getElementById('gesGate') && /^(#\/(Sede|Main).*|#\/?|)$/.test(location.hash || '') && !(document.getElementById('fx') && document.getElementById('fx').offsetHeight);
@@ -152,7 +159,7 @@
       if (pin.length === 4) { var p = pin, q = quem; conferindo = true; desenha('Conferindo…');
         confPin(q, p).then(function (r) { conferindo = false;
           if (r.ok && caiu) { voltou(q, p, de); return; }
-          if (r.ok) { entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {} guardaChave(q, p); abrir(); return; }
+          if (r.ok) { toqueEm = 0; toque(); entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {} guardaChave(q, p); abrir(); return; }
           pin = ''; desenha(r.msg); }); return; }
       desenha(); };
     document.addEventListener('keydown', function kd(e) { if (!document.getElementById('gesGate')) { document.removeEventListener('keydown', kd); return; } if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
@@ -160,6 +167,7 @@
   }
   /* voltou depois de a sessão cair: a mesma pessoa com algo digitado continua na tela; nos outros casos a página recarrega limpa */
   async function voltou(q, p, de) {
+    toqueEm = 0; toque();
     var digitando = [].some.call(document.querySelectorAll('#fx input,#fx textarea'), function (i) { return i.type !== 'date' && i.type !== 'month' && i.type !== 'checkbox' && i.value && i.value !== i.defaultValue; });
     entra(q); try { sessionStorage.setItem('ges-quem', q); } catch (_) {}
     var g = document.querySelector('#gesGate .cx p'); if (g) g.textContent = 'Abrindo…';
@@ -199,7 +207,7 @@
     if (!window.NaveNuvem || !window.NaveNuvem.status().logado) { telaLogin(); return; }
     var q = null; try { q = sessionStorage.getItem('ges-quem'); } catch (_) {}
     /* banco novo sem sessão válida (expirou ou outra aba): pede o PIN de novo em vez de abrir telas que o servidor vai negar */
-    if (q && (GERS[q] || EQG[q]) && !(servidorPin() && !window.NaveNuvem.sessaoPin())) { entra(q); abrir(); } else telaPin();
+    if (q && (GERS[q] || EQG[q]) && !(servidorPin() && (!window.NaveNuvem.sessaoPin() || parada()))) { if (!sessionStorage.getItem(K_TOQUE)) toque(); entra(q); abrir(); } else { if (q && parada()) saiPin(); telaPin(); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', comecar); else comecar();
 })();
