@@ -1,0 +1,43 @@
+# NAVE TESTE: monta e publica a cópia de homologação. Vive no repositório nave-homolog, separado do app oficial.
+# Uso: Actions > Montar versão de teste > Run workflow > escrever a branch (ou o número do pull request).
+# Não tem senha nem chave secreta: só a chave publicável do banco de TESTE. Não consegue publicar nada em app.navelitz.com.br.
+name: Montar versão de teste
+on:
+  workflow_dispatch:
+    inputs:
+      versao: { description: 'Branch ou número do pull request (ex.: 9)', required: true, default: 'main' }
+permissions: { contents: read }
+concurrency: { group: teste, cancel-in-progress: true }
+jobs:
+  montar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.pub.outputs.page_url }}' }
+    steps:
+      - name: Escolhe a versão
+        id: ref
+        env: { V: '${{ inputs.versao }}' }
+        run: |
+          if [[ "$V" =~ ^[0-9]+$ ]]; then echo "ref=refs/pull/$V/head" >> "$GITHUB_OUTPUT"; echo "nome=PR $V" >> "$GITHUB_OUTPUT"
+          elif [[ "$V" =~ ^[A-Za-z0-9._/-]+$ ]]; then echo "ref=$V" >> "$GITHUB_OUTPUT"; echo "nome=$V" >> "$GITHUB_OUTPUT"
+          else echo "::error::Nome de versão inválido"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { repository: synnuhe/nave-otica, ref: '${{ steps.ref.outputs.ref }}', path: app, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { repository: synnuhe/nave-otica, ref: '${{ vars.FERRAMENTAS || ''main'' }}', path: ferramentas, persist-credentials: false }
+      - name: Monta (para se sobrar qualquer referência à produção)
+        env:
+          NAVE_APP: ${{ github.workspace }}/app
+          NAVE_HOMOLOG_REF: glycfwxitjppyugzyklc
+          NAVE_HOMOLOG_CHAVE: sb_publishable_GUCR2QGVEY4OYHta2EB6Qw_XdQHmS9P
+          NOME: ${{ steps.ref.outputs.nome }}
+        run: |
+          export NAVE_ORIGEM="$NOME · $(git -C app rev-parse --short HEAD)"
+          python3 ferramentas/testes/homolog/monta_homolog.py "$RUNNER_TEMP/site"
+          ! grep -rq "ypysfxtfwxjsnwfktivj" "$RUNNER_TEMP/site"
+          echo "### NAVE TESTE: $NAVE_ORIGEM" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with: { path: '${{ runner.temp }}/site', retention-days: 7 }
+      - id: pub
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

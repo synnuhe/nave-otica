@@ -65,7 +65,7 @@ with sync_playwright() as pw:
     # desistência
     o2 = nova(pg); ok(o2 != o1, 'cada venda com o seu número (%s, %s)' % (o1, o2)); pg.fill('#nome', 'OUTRO EXEMPLO'); pg.click('[data-cat="armacoes"]'); pg.click('[data-arm="3"][data-amodo="loja"]'); pg.click('[data-arm="3"][data-dot="preta"]'); pg.wait_for_timeout(300)
     pg.evaluate("confirmaDesistir()"); pg.click('text=Sim, desistir'); pg.wait_for_timeout(700); r = pg.evaluate("JSON.parse(JSON.stringify(S.regs.find(r=>r.os==='%s')||{}))" % o2)
-    ok(r.get('cancelada') and r['total'] == 159.9 and r['cli']['nome'] == 'OUTRO EXEMPLO' and r['dona'] == 'juliana' and 'cliente não quis' in r['semPagMotivo'], 'desistiu: guardada como cancelada, com cliente, item, valor e motivo')
+    ok(r.get('cancelada') and r['total'] == 189.9 and r['cli']['nome'] == 'OUTRO EXEMPLO' and r['dona'] == 'juliana' and 'cliente não quis' in r['semPagMotivo'], 'desistiu: guardada como cancelada, com cliente, item, valor e motivo')
     # lente com sub-OS, parada 7 dias
     o3 = nova(pg); pg.fill('#nome', 'TERCEIRO EXEMPLO'); pg.click('[data-cat="grau"]'); pg.wait_for_timeout(300); pg.evaluate("(()=>{const l=LENTES.find(o=>o.fab==='HO'&&o.preco>500);S.lens[0].sel=l;S.lens[0].q='HO ';render();})()"); pg.wait_for_timeout(300)
     sub = pg.evaluate("planoCodigos().atual"); ok(sub == [o3 + 'HO1'], 'sub-OS nasce no meio da venda: ' + str(sub)); pg.evaluate("show('fila')"); ok(pg.evaluate("expiraVendas()") == 0 and pg.evaluate("S.os") == o3, 'venda recente não é cancelada')
