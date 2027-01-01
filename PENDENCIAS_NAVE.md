@@ -134,9 +134,15 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
   funções de leitura `ges_os_*`, `os_historico`, `os_vendido`. O aparelho guarda todas as em aberto + as recentes; as concluídas antigas vêm por página, busca, QR, ficha do cliente ou ao abrir.
 - **Mesma limitação em outros módulos, corrigida junto:** reservas ativas, trocas de folga pendentes, perguntas da equipe sem resposta e lembretes em aberto agora vêm todos.
 - **Correções que vieram junto:** venda sem óculos de grau aparecia para sempre como "Na loja" na Gestão; a fase da Gestão passa a ser a mesma do app; OS entregue com valor a receber ganhou filtro próprio.
-- **Prova:** `testes/banco/teste_os_sem_limite.py`, `testes/volume/`, `testes/os_sem_limite.py` (500, 5.000, 50.000 e 100.000 OS; réplica local). **Falta:** prova no Supabase de homologação, teste do Synnuhê na
-  NAVE TESTE, autorização para o banco principal e para publicar. Ordem: primeiro o banco, depois o app. Para voltar: primeiro o app, depois o DESFAZER.
-- **Não resolvido aqui:** as fotos continuam dentro da OS (VEN-015). Com foto em toda OS, o aparelho novo ainda baixa as fotos das OS em aberto e recentes.
+- **Fotos sob demanda (31/12/2026):** a foto continua inteira dentro da OS, no mesmo lugar. Listas e sincronização usam uma cópia sem fotos (`os_leve`, um código no lugar de cada foto);
+  a foto é baixada só quando alguém abre a OS (`os_fotos`) e sai da memória ao sair dela. Ao editar, o aparelho manda o código e o banco repõe a foto (gatilho `registros_b_fotos_tg`).
+- **Caixa:** `_caixa_acum` relia todas as OS, com as fotos, a cada consulta. Agora soma uma coluna pronta; valor conferido igual.
+- **Prova:** Supabase de homologação com 20.000 OS fictícias (31/12/2026, `testes/evidencias-banco.json`); réplica local com até 100.000 sem foto e 20.000 com fotos no peso real (3,3 GB):
+  aparelho novo baixa 3,2 MB, 1.614 OS, 20 MB de memória. Permanentes: `testes/banco/teste_os_sem_limite.py`, `testes/os_sem_limite.py`, T16 de `testes/nuvem-auditoria.test.mjs`; `testes/volume/` mede.
+- **Falta:** teste do Synnuhê em iPhone de verdade na NAVE TESTE (o Safari não pôde ser simulado), OK das telas que mudaram, autorização para o banco principal e para publicar.
+  Ordem: primeiro o banco, depois o app. Para voltar: primeiro o app, depois o DESFAZER, e em cada aparelho "Zerar" (baixa de novo do banco), porque a versão antiga não entende o código da foto.
+- **Limitação que continua (ver BD-024):** o histórico guarda a OS inteira, com as fotos, a cada gravação, e grava em dobro. Medido: 2,8 MB por OS com 9 gravações, cerca de 110 MB por dia com 40 OS.
+  Precisa ser resolvido antes da operação comercial. Não entrou aqui por ser de outra frente (pull request 16).
 
 ## B. DURANTE A IMPLANTAÇÃO
 
@@ -231,6 +237,7 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 - **O quê:** percentuais de comissão do varejo e do atacado por funcionária; comissão sobre as vendas feitas na NAVE (hoje usa as do SS). **Quem decide:** Synnuhê/Rúbia.
 
 ### VEN-015 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **31/12/2026:** a parte do aparelho foi resolvida no GES-003 (pull request 20: fotos sob demanda). Resta o espaço no banco, principalmente o histórico (BD-024).
 - **O quê:** fotos das OS fora do registro (Storage do Supabase); hoje cada OS com foto pesa ~170 KB e um aparelho novo baixa tudo.
 
 ### COM-001 · Informações comerciais · P2 · ANTES-OPERAÇÃO-COMERCIAL · Aguardando autorização · 21/12/2026

@@ -1,1 +1,16 @@
-{}
+{
+ "supabase/propostas/PROPOSTA_20261231_os_sem_limite.sql": {
+  "sha256": "8e266a1213207bd68d5201e1d392d482d8d7db1ec685385502cb886f2897302e",
+  "resultado": "aprovado",
+  "ambiente": "homologação (Supabase) e réplica local",
+  "data": "2026-12-31",
+  "prova": "Aplicada no Supabase de homologação em 31/12/2026, 22h, autorizada pelo Synnuhê, com 20.000 OS fictícias (200 com foto de 162 KB), numa transação desfeita no fim: 367 de 367 em aberto visíveis (a mais antiga com 499 dias), caixa igual à conta antiga, comissão, pagamentos parciais, busca, foto sob demanda e edição só com o código da foto corretas; nada aberto sem login. Repetida com 500 a 100.000 OS na réplica local (testes/banco/teste_os_sem_limite.py)"
+ },
+ "supabase/propostas/PROPOSTA_20261231_os_sem_limite_DESFAZER.sql": {
+  "sha256": "adc3daeee2bdc7edb6863517750889dac08d7395ae82fc114bf810433a720993",
+  "resultado": "aprovado",
+  "ambiente": "homologação (Supabase) e réplica local",
+  "data": "2026-12-31",
+  "prova": "Executada no mesmo ensaio: as 1.259 OS que já existiam, as funções, as permissões e as colunas ficaram idênticas por md5"
+ }
+}

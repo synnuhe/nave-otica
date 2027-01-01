@@ -8,6 +8,6 @@ h=b(b'{"alg":"HS256","typ":"JWT"}')+'.'+b(json.dumps({'sub':'11111111-1111-4111-
 P
 )
 for n in "$@"; do echo "=== $n"
-  [ -n "$SEM_CARGA" ] || VOLUME_FICA=1 python3 testes/banco/teste_os_sem_limite.py $n | grep -E "FALHOU|TUDO"
+  [ -n "$SEM_CARGA" ] || VOLUME_FICA=1 python3 testes/banco/teste_os_sem_limite.py $n | grep -E "FALHOU|TUDO|Error|ms) e tam|  [A-Z].*: [0-9.]+/"
   PGRST_DB_URI="postgres://postgres@/nave_volume?host=/var/run/postgresql" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$SEG PGRST_SERVER_PORT=3999 PGRST_SERVER_HOST=127.0.0.1 PGRST_DB_MAX_ROWS=1000 "$PGRST" >/tmp/pgrst.log 2>&1 & pid=$!
   sleep 3; VOLUME_N=$n python3 testes/os_sem_limite.py 2>&1 | grep -E "MEDIDA|Error|FALH"; kill $pid; wait $pid 2>/dev/null; done; true

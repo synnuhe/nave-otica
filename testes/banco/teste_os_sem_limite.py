@@ -41,7 +41,7 @@ for N in TAM:
     for i, (o, d) in enumerate(gera(N, agora, fotos=FOTOS)):
         j = json.dumps(d, ensure_ascii=False); tmp.write(j + '\n'); w.writerow([o, j, 1, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(max(e[0] for e in d['eventos']) / 1000))])
         if i % (200 if FOTOS else 5000) == 199 or i % 5000 == 4999: manda()
-    manda(); tmp.close(); k.execute('set session_replication_role = origin'); k.execute('select md5(string_agg(os||dados::text,%s order by os)) from public.registros', ('|',)); antes = k.fetchone()[0]
+    manda(); tmp.close(); k.execute('set session_replication_role = origin'); k.execute('select md5(string_agg(md5(os||dados::text),%s order by os)) from public.registros', ('|',)); antes = k.fetchone()[0]
     k.execute('select public._caixa_acum()'); cx0 = k.fetchone()[0]
     t = time.time(); sql(PROP + '.sql'); med.setdefault('aplicar a proposta', {})[N] = [round((time.time() - t) * 1000), 0]; k.execute('vacuum analyze public.registros'); k.execute('select (extract(epoch from now())*1000)::bigint'); agora = k.fetchone()[0]
     R = tempo(k, 'Início da Gestão', 'select public.ges_os_resumo(%s, 0)', (agora - DIA // 2,))
@@ -92,7 +92,7 @@ for N in TAM:
         x = api(k, "insert into public.registros(os,dados,versao_base) values ('OSTE0004','{}',0) on conflict (os) do update set dados=excluded.dados, versao_base=excluded.versao_base"); ok(isinstance(x, Exception) and 'conflito_versao' in str(x), 'a proteção contra um aparelho gravar por cima do outro continua valendo')
         est = '22222222-2222-4222-8222-222222222222'; ok(all(isinstance(api(k, q, papel='anon'), Exception) for q in ('select public.ges_os_lista()', 'select public.os_historico(1)', 'select public.ges_os_resumo(0)')), 'sem login: recusado')
         r = api(k, 'select public.ges_os_lista()', sub=est)[0][0]; r2 = api(k, 'select public.ges_os_resumo(0)', sub=est)[0][0]; ok(r['itens'] == [] and r['n'] is None and r2['abertas'] == 0, 'conta sem acesso à loja: não vê nada')
-        k.execute("delete from public.registros where os like 'OSTE%'"); sql(PROP + '_DESFAZER.sql'); k.execute('select md5(string_agg(os||dados::text,%s order by os)) from public.registros', ('|',)); depois = k.fetchone()[0]
+        k.execute("delete from public.registros where os like 'OSTE%'"); sql(PROP + '_DESFAZER.sql'); k.execute('select md5(string_agg(md5(os||dados::text),%s order by os)) from public.registros', ('|',)); depois = k.fetchone()[0]
         k.execute("select count(*) from pg_proc where pronamespace='public'::regnamespace and (proname like '\\_os\\_%' or proname like 'ges\\_os\\_%' or proname in ('os_historico','os_vendido'))"); ok(antes == depois and k.fetchone()[0] == 0, 'desfazer devolve o banco como era e nenhuma venda mudou'); sql(PROP + '.sql'); ok(True, 'aplicar de novo depois de desfazer funciona')
     c.close(); os.unlink(tmp.name)
 c = con('postgres'); 
