@@ -35,7 +35,7 @@ def rota(route):
         return r(sorted(EST.values(), key=lambda x: x['atualizado_em']))
     if cam == '/rest/v1/registros':
         if q.method == 'POST': REG.setdefault('_n', []).append(b['os']); REG[b['os']] = {'os': b['os'], 'dados': b['dados'], 'atualizado_em': hora()}; return r(None, 201)
-        if 'versao_base' in u: return r({'message': 'coluna'}, 400)
+        if 'versao_base' in u or 'os_aberta' in u or 'os_leve' in u: return r({'message': 'coluna'}, 400)  # banco antigo, sem as colunas novas
         return r(sorted([v for k, v in REG.items() if k != '_n'], key=lambda x: x['atualizado_em']))
     if cam == '/functions/v1/nfe':
         if b['acao'] == 'status': return r({'ativo': True, 'ambiente': 'homologacao', 'nota': SRV['nota'], 'venda_mudou': SRV['mudou']})

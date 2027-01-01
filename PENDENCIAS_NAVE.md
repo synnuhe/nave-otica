@@ -88,6 +88,17 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ---
 
+### BD-024 · Banco · P1 · ANTES-OPERAÇÃO-COMERCIAL (obrigatória, decisão do Synnuhê de 31/12/2026) · Consolidado no pull request 20 · 29/12/2026
+- **Defeito comprovado:** cada alteração de OS ou de `estado` deixa uma linha falsa no histórico. Uma gravação + uma alteração dão `INSERT v1, INSERT v1, UPDATE v2`. Confirmado no histórico real (só leitura) e reproduzido na homologação.
+- **Causa:** os gatilhos de histórico eram BEFORE; o app grava com upsert e o BEFORE INSERT dispara antes de o banco ver que a linha já existe.
+- **Impacto:** nenhuma OS errada nem perdida; o histórico fica maior e confunde a leitura de "quem mexeu". As linhas falsas antigas ficam como estão.
+- **Correção:** o histórico passa a AFTER; a versão e a hora são carimbadas por gatilhos BEFORE separados. App, conflito 409 e permissões não mudam.
+- **Fotos (01/01/2027):** cada foto fica guardada uma vez em `registros_fotos`; a linha do histórico leva o código. `os_hist_completa(id)` devolve a OS inteira, com as fotos daquele momento. Linhas antigas não mudam.
+- **Compatibilidade com o pull request 20:** os gatilhos foram juntados e a ordem testada: confere versão, sobe versão, repõe fotos (antes de gravar) e histórico (depois de gravar).
+- **Medido** (40 OS por dia, 300 dias, 9 gravações por OS, fotos no peso real): de 3,8 MB para 0,47 MB por OS. Banco em 1, 5 e 10 anos: 46, 229 e 457 GB antes; 6, 30 e 59 GB agora.
+- **Cópia independente:** as fotos, receitas e o histórico estão dentro do Postgres, então entram no `pg_dump` e no backup diário. Restauração conferida com `testes/banco/teste_copia.py`. Storage: vazio.
+- **Arquivos:** `supabase/propostas/PROPOSTA_20261231_os_sem_limite.sql` e `_DESFAZER.sql` (os do pull request 16 ficam preservados na branch dele). Testes: `testes/historico_banco.py`, `testes/volume/projeta_historico.py`.
+
 ### VEN-001 · Vendas · P1 · ANTES-CONSOLIDAÇÃO · Concluído e implantado · 21/12/2026
 - **Defeito comprovado [L] (teste T11 falha sem a correção):** um aparelho que **já tinha OS guardadas** antes da migração relê o banco para aprender as versões.
   Durante essa releitura (segundos), editar uma OS antiga cuja versão ele ainda não conhece mandava a gravação **sem conferir versão**: se outro aparelho tivesse
@@ -125,14 +136,25 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
   Reproduzido de novo em 21/12/2026 com registros de teste da branch (o app envia a OS com número vazio). **Banco principal: 0 casos** (conferido só com leitura).
   O app sempre grava o número; só registros criados fora do app (testes, rotinas) teriam esse formato. **Como:** conferir se alguma rotina grava OS sem o campo; não mudar o app sem autorização.
 
-### GES-003 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
-- **O quê (achado na homologação, já existe na `main`, NÃO é regressão):** algumas telas da Gestão leem só as OS mais recentes (ordem: última alteração), sem aviso.
-- **Afetado (lê direto as OS):**
-  - Início da Gestão (`gestao.src.js`, 500 OS, atualiza a cada 20 s): vendido e recebido hoje, nº de vendas, vendas por consultora, laboratório atrasado (>10 dias),
-    óculos prontos aguardando retirada.
-  - `fluxo.js` (1.000 OS): Fluxo do dia, "Quem mexeu" (eventos das OS), lista de OS e etapas, Início (vendas sem pagamento e pendências fiscais).
-- **Não afetado:** comissões, financeiro, caixa, mês, painel, vendas, clientes, estoque e Litz Cam (cálculo no banco, funções `ges_*`, sem esse limite).
-- **Quando vira problema:** a partir de ~500 OS na NAVE (hoje: 1). **Como:** paginação/consulta no banco, antes da operação comercial; sem reestruturar a Gestão.
+### GES-003 · Gestão e app · P1 · ANTES-OPERAÇÃO-COMERCIAL (OBRIGATÓRIA, decisão do Synnuhê de 31/12/2026) · Em homologação · 21/12/2026
+- **Regras dele (31/12/2026):** nada de só aumentar o limite; OS pendente nunca some por antiguidade; histórico concluído com filtros, pesquisa e paginação; indicadores sobre todas as OS;
+  sem infraestrutura adicional; resultados antes de publicar.
+- **O que limitava:** Gestão lia as 500 (Início) ou 1.000 (Fluxo do dia, Quem mexeu, OS, Notas) OS alteradas por último; a lista do app mostrava 80 por aba; e cada aparelho novo baixava
+  a base inteira. Medido com OS fictícias sem foto: com 5.000, a página da versão atual caiu por falta de memória na máquina de teste (7 GB).
+- **Solução (branch `comercial/os-sem-limite`, sobre o pull request 10):** o Postgres calcula a situação de cada OS na gravação (colunas calculadas em `registros`, sem gatilho nem tabela nova);
+  funções de leitura `ges_os_*`, `os_historico`, `os_vendido`. O aparelho guarda todas as em aberto + as recentes; as concluídas antigas vêm por página, busca, QR, ficha do cliente ou ao abrir.
+- **Mesma limitação em outros módulos, corrigida junto:** reservas ativas, trocas de folga pendentes, perguntas da equipe sem resposta e lembretes em aberto agora vêm todos.
+- **Correções que vieram junto:** venda sem óculos de grau aparecia para sempre como "Na loja" na Gestão; a fase da Gestão passa a ser a mesma do app; OS entregue com valor a receber ganhou filtro próprio.
+- **Fotos sob demanda (31/12/2026):** a foto continua inteira dentro da OS, no mesmo lugar. Listas e sincronização usam uma cópia sem fotos (`os_leve`, um código no lugar de cada foto);
+  a foto é baixada só quando alguém abre a OS (`os_fotos`) e sai da memória ao sair dela. Ao editar, o aparelho manda o código e o banco repõe a foto (gatilho `registros_b_fotos_tg`).
+- **Caixa:** `_caixa_acum` relia todas as OS, com as fotos, a cada consulta. Agora soma uma coluna pronta; valor conferido igual.
+- **Prova:** Supabase de homologação com 20.000 OS fictícias (31/12/2026, `testes/evidencias-banco.json`); réplica local com até 100.000 sem foto e 20.000 com fotos no peso real (3,3 GB):
+  aparelho novo baixa 3,2 MB, 1.614 OS, 20 MB de memória. Permanentes: `testes/banco/teste_os_sem_limite.py`, `testes/os_sem_limite.py`, T16 de `testes/nuvem-auditoria.test.mjs`; `testes/volume/` mede.
+- **Consolidado com o BD-024 (01/01/2027, autorizado pelo Synnuhê em 31/12/2026, 23h16):** uma migração só (`PROPOSTA_20261231_os_sem_limite.sql`) e uma versão só para testar.
+- **Falta:** teste do Synnuhê em iPhone de verdade na NAVE TESTE (roteiro em `central.html`), OK das telas que mudaram, autorização para o banco principal e para publicar. Ordem: primeiro o banco, depois o app.
+- **Volta segura:** publicar a branch `recuperacao/volta-os-sem-limite` (a versão oficial de 30/12 + um ajuste). Não zera aparelho: fila, vendas abertas e OS feitas sem internet continuam, e o aparelho relê o que falta.
+  O banco novo FICA (serve às duas versões); o DESFAZER só depois, se necessário, e não apaga o guarda-fotos. Ensaio: `testes/volume/volta.py`. A versão antiga continua com o limite dela:
+  com muitas OS fica pesada, então depois das primeiras semanas de operação é preferível corrigir para a frente.
 
 ## B. DURANTE A IMPLANTAÇÃO
 
@@ -227,6 +249,7 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 - **O quê:** percentuais de comissão do varejo e do atacado por funcionária; comissão sobre as vendas feitas na NAVE (hoje usa as do SS). **Quem decide:** Synnuhê/Rúbia.
 
 ### VEN-015 · Vendas · P2 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
+- **31/12/2026:** a parte do aparelho foi resolvida no GES-003 (pull request 20: fotos sob demanda). Resta o espaço no banco, principalmente o histórico (BD-024).
 - **O quê:** fotos das OS fora do registro (Storage do Supabase); hoje cada OS com foto pesa ~170 KB e um aparelho novo baixa tudo.
 
 ### COM-001 · Informações comerciais · P2 · ANTES-OPERAÇÃO-COMERCIAL · Aguardando autorização · 21/12/2026

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prepara o banco de testes numa máquina vazia (GitHub Actions) e roda os dois testes de segurança do banco.
+# Prepara o banco de testes numa máquina vazia (GitHub Actions) e roda os testes de segurança e o de volume (OS sem limite) do banco.
 # A ESTRUTURA do banco (tabelas, funções, permissões; nenhum dado) NÃO fica no repositório, que é público: vem do Secret NAVE_ESTRUTURA (xz + base64).
 # Regra: com o Secret presente, qualquer problema aqui REPROVA. Sem o Secret, sai com 3 = NÃO EXECUTADO (nunca aparece como aprovado).
 # Uso: NAVE_ESTRUTURA=... bash testes/banco/ci.sh   (como root ou com sudo; Postgres 16 instalado, como nas máquinas ubuntu-24.04 do GitHub)
@@ -21,4 +21,4 @@ psql -qX -v ON_ERROR_STOP=1 -d postgres -c 'create role anon nologin; create rol
 psql -qX -v ON_ERROR_STOP=1 -d nave_teste -f "$T/estrutura.sql" >/dev/null
 echo "Banco de teste montado: $(psql -XAtd nave_teste -c "select count(*)||' funções, '||(select count(*) from pg_policies)||' políticas' from pg_proc where pronamespace='public'::regnamespace")"
 r=0; portas=$(psql -XAtq -v ON_ERROR_STOP=1 -d nave_teste -f testes/banco/portas.sql); [ -z "$portas" ] && echo "ok   nenhuma porta aberta na estrutura" || { echo "$portas"; echo "REPROVADO: portas abertas"; r=1; }
-for t in teste_seguranca teste_adversarial; do python3 "testes/banco/$t.py" || { echo "REPROVADO: $t"; r=1; }; done; exit $r
+for t in teste_seguranca teste_adversarial teste_os_sem_limite teste_copia; do python3 "testes/banco/$t.py" || { echo "REPROVADO: $t"; r=1; }; done; exit $r

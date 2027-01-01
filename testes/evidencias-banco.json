@@ -1,1 +1,16 @@
-{}
+{
+ "supabase/propostas/PROPOSTA_20261231_os_sem_limite.sql": {
+  "sha256": "71b1885f1351e1d045690632813016552752bfbc2d655d9dfe7062c63532113f",
+  "resultado": "aprovado",
+  "ambiente": "homologação (Supabase) e réplica local",
+  "data": "2026-12-31",
+  "prova": "Consolidada com o BD-024 e aplicada no Supabase de homologação em 31/12/2026, 23h37, com autorização do Synnuhê: as 1.259 OS de lá idênticas por md5, gatilhos na ordem certa, histórico de 1 linha por gravação que devolve a OS inteira. Parte do pull request 20 já provada lá com 20.000 OS fictícias. Réplica local: até 100.000 OS, teste_copia, historico_banco e projeta_historico"
+ },
+ "supabase/propostas/PROPOSTA_20261231_os_sem_limite_DESFAZER.sql": {
+  "sha256": "c60d4056cc4f0acdc2690a56256adec36bd281c4e383e50dd46459e04d8816f4",
+  "resultado": "aprovado",
+  "ambiente": "homologação (Supabase) e réplica local",
+  "data": "2026-12-31",
+  "prova": "Executada e reaplicada no mesmo banco, em transação desfeita: OS idênticas, funções e colunas de antes, guarda-fotos preservado e histórico novo legível"
+ }
+}

@@ -19,11 +19,12 @@ SUITES = [
     ('nuvem', ['node', 'testes/nuvem-auditoria.test.mjs']), ('nuvem-rede', ['node', 'testes/nuvem-rede.test.mjs']), ('rede-ruim', [PY, 'testes/rede_ruim.py']),
     ('carga', [PY, 'testes/carga_paginas.py']), ('numero-os', [PY, 'testes/fluxo_numero_os.py']), ('pin', [PY, 'testes/fluxo_pin.py']), ('nomes', [PY, 'testes/xss_nomes.py']),
     ('fiscal-telas', [PY, 'testes/fiscal_telas.py']), ('acessorios', [PY, 'testes/acessorios.py']), ('venda-cancelada', [PY, 'testes/venda_cancelada.py']),
-    ('dois-aparelhos', [PY, 'testes/venda_dois_aparelhos.py']), ('trofeu', [PY, 'testes/trofeu_meta.py']), ('regressao', [PY, 'testes/regressao_main_vs_branch.py']),
+    ('dois-aparelhos', [PY, 'testes/venda_dois_aparelhos.py']), ('trofeu', [PY, 'testes/trofeu_meta.py']), ('os-sem-limite', [PY, 'testes/os_sem_limite.py']), ('regressao', [PY, 'testes/regressao_main_vs_branch.py']),
     ('impressao', [PY, 'fonte/impressao-assinada/teste_assinatura.py']),
 ]
-BANCO = [('banco-seguranca', [PY, 'testes/banco/teste_seguranca.py']), ('banco-adversarial', [PY, 'testes/banco/teste_adversarial.py'])]
+BANCO = [('banco-seguranca', [PY, 'testes/banco/teste_seguranca.py']), ('banco-adversarial', [PY, 'testes/banco/teste_adversarial.py']), ('banco-os', [PY, 'testes/banco/teste_os_sem_limite.py']), ('banco-espaco', [PY, 'testes/volume/projeta_historico.py']), ('banco-copia', [PY, 'testes/banco/teste_copia.py'])]
 SUITES += [('homologacao', [PY, 'testes/homologacao.py'])]  # 28/12/2026: a cópia de teste nunca alcança produção, nota fiscal ou cliente
+SUITES += [('historico', [PY, 'testes/historico_banco.py'])]  # 29/12/2026, BD-024: uma gravação = uma linha no histórico (Postgres descartável)
 NAO_SAO_SUITES = {'testes/portao.py', 'testes/portao_negativo.py'}
 LIMITE = int(os.environ.get('NAVE_LIMITE_S', '600'))
 args = sys.argv[1:]; so = None

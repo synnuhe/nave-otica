@@ -59,7 +59,7 @@
       var r = await Promise.all([
         api('GET', 'ia_conversas?select=id,quem,papel,texto,tipo,modo,contexto,em&' + f + '&order=em.asc&limit=3000'),
         api('GET', 'ia_orientacoes?select=*&order=atualizado_em.desc&limit=500'),
-        api('GET', 'ia_perguntas_chefe?select=*&order=criado_em.desc&limit=150'),
+        Promise.all([window.NaveNuvem.apiTudo('ia_perguntas_chefe?select=*&resposta=is.null&order=criado_em.desc,id'), api('GET', 'ia_perguntas_chefe?select=*&resposta=not.is.null&order=criado_em.desc&limit=150')]).then(function (x) { return (x[0] || []).concat(x[1] || []); }), /* sem resposta: todas */
         api('GET', 'ia_conhecimento?select=chave,titulo,texto,atualizado_em&order=chave'),
         S.quem ? api('GET', 'ia_perfil?select=quem,memoria,nome_ia&quem=eq.' + S.quem) : Promise.resolve(null),
         api('GET', 'ia_pareceres?select=*&order=em.desc&limit=300').catch(function () { return []; })]);

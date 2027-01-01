@@ -33,12 +33,17 @@ function banco() {
     if (caminho === 'registros' && (op.method || 'GET') === 'GET' && u.searchParams.get('limit') === '0') { (B.sondas = (B.sondas || 0) + 1);
       return B.v2 ? resp([]) : resp({ code: '42703', message: 'column registros.versao_base does not exist' }, 400); }
     if (caminho === 'registros' && (op.method || 'GET') === 'GET') {
-      const gt = u.searchParams.get('atualizado_em'), or = u.searchParams.get('or'); let filtro = () => true;
+      const gt = u.searchParams.get('atualizado_em'), and = u.searchParams.get('and'); let or = u.searchParams.get('or'), filtro = () => true, janela = () => true;
+      /* 31/12/2026 (GES-003): banco sem as colunas calculadas responde 400, como o Postgres de verdade; com elas (B.colunas), aplica o filtro da primeira carga */
+      if (/os_leve/.test(u.searchParams.get('select')) && !B.colunas) return resp({ code: '42703', message: 'column registros.os_leve does not exist' }, 400);
+      if (/os_aberta/.test(or || and || '')) { if (!B.colunas) return resp({ code: '42703', message: 'column registros.os_aberta does not exist' }, 400);
+        const c = +/os_data\.gte\.(\d+)/.exec(or || and)[1]; janela = r => r.dados.aberta || r.dados.data >= c; or = and ? and.slice(and.indexOf(',or(atualizado_em') + 3, -1) : null; }
       if (gt) { const d = gt.replace('gt.', ''); filtro = r => r.atualizado_em > d; }
       if (or) { const m = /^\(atualizado_em\.gt\."([^"]+)",and\(atualizado_em\.eq\."([^"]+)",os\.gt\."([^"]+)"\)\)$/.exec(or); if (!m) throw new Error('filtro or inválido: ' + or);
         filtro = r => r.atualizado_em > m[1] || (r.atualizado_em === m[2] && r.os > m[3]); }
-      B.getsRegistros.push(gt || or);
-      return resp(B.registros.filter(filtro).sort((a, b) => a.atualizado_em < b.atualizado_em ? -1 : a.atualizado_em > b.atualizado_em ? 1 : a.os < b.os ? -1 : 1).slice(0, 500));
+      B.getsRegistros.push(gt || or); if (B.aoLer) B.aoLer(u);
+      if (u.searchParams.get('limit') === '1') return resp(B.registros.map(r => r.atualizado_em).sort().slice(-1).map(x => ({ atualizado_em: x })));
+      return resp(B.registros.filter(r => janela(r) && filtro(r)).map(r => ({ ...r })).sort((a, b) => a.atualizado_em < b.atualizado_em ? -1 : a.atualizado_em > b.atualizado_em ? 1 : a.os < b.os ? -1 : 1).slice(0, 500));
     }
     if (caminho === 'estado' && (op.method || 'GET') === 'GET') return resp([]);
     if (caminho === 'eventos') { (B.eventos = B.eventos || []).push(JSON.parse(op.body)); return resp(null, 201); }
@@ -50,7 +55,7 @@ function abreAba(ls, B, recebidos, versao) {
   const ctx = { localStorage: ls, TypeError, sessionStorage: armazenamento(), navigator: { onLine: true }, console, setTimeout, clearTimeout, setInterval: () => 0, Promise, JSON, Date, Math, URL, encodeURIComponent,
     fetch: B.fetch, addEventListener() {}, document: { body: null, addEventListener() {}, getElementById: () => null, visibilityState: 'visible' }, location: { protocol: 'https:', hostname: 'x' } };
   ctx.window = ctx; if (versao) ctx.NAVE_VERSAO = versao; vm.createContext(ctx); vm.runInContext(SRC, ctx);
-  const N = ctx.NaveNuvem; N._S.sessao = { access: 't', refresh: 'r', expira: Date.now() + 3600e3 }; N._S.aoMudar = (t, k, d, l) => recebidos && recebidos.push(k + '@' + l.atualizado_em);
+  const N = ctx.NaveNuvem; N._S.sessao = { access: 't', refresh: 'r', expira: Date.now() + 3600e3 }; N._S.aoMudar = (t, k, d, l) => recebidos && l && recebidos.push(k + '@' + l.atualizado_em);
   return N;
 }
 
@@ -213,5 +218,18 @@ function abreAba(ls, B, recebidos, versao) {
   ok(e.length === 1 && e[0].detalhes.versao === '2026-12-21 99:99' && e[0].detalhes.onde === 'app' && e[0].aparelho, 'T13 versão do app registrada uma vez, com o aparelho');
   const C = abreAba(armazenamento(), banco(), []); await espera(50);
   ok(!C._S.fila.some(x => x.k === 'app_versao'), 'T13 sem identificador de build, nada é registrado'); }
+
+/* T16 — GES-003: aparelho novo recebe todas as OS em aberto (de qualquer idade) e as recentes, em páginas; as concluídas antigas ficam no banco */
+{ const ls = armazenamento(), B = banco(), rec = []; B.v2 = true; B.colunas = true; const D = 864e5, hoje = Date.now(), iso = t => new Date(t).toISOString();
+  for (let i = 0; i < 3000; i++) { const data = hoje - (3000 - i) * D / 8; B.registros.push({ os: 'OSV' + String(i).padStart(5, '0'), dados: { data, aberta: i % 5 === 0 }, versao: 1, versao_base: null, atualizado_em: iso(data) }); }
+  const A = abreAba(ls, B, rec), quer = B.registros.filter(r => r.dados.aberta || r.dados.data >= A.corteOS()).map(r => r.os), velha = B.registros[0]; let leu = 0;
+  /* no meio da carga, outro aparelho entrega uma OS antiga que este já recebeu como em aberto */
+  B.aoLer = u => { if (/os_aberta/.test(u.search) && ++leu === 2) { velha.dados = { ...velha.dados, aberta: false, entregue: true }; velha.versao = 2; velha.atualizado_em = iso(hoje + 1000); } };
+  await espera(20); await A.sincronizar(); for (let i = 0; i < 40 && (A._S.sinc.carga || A._S.sincP); i++) await espera(30);
+  const os = rec.map(x => x.split('@')[0]); ok(new Set(os).size === quer.length && quer.every(o => os.includes(o)) && quer.length < 1500, `T16 recebeu as ${quer.length} em aberto ou recentes, de ${B.registros.length}`);
+  await A.sincronizar(); ok(rec.filter(x => x.startsWith(velha.os + '@')).length === 2 && A._S.versoes[velha.os] === 2, 'T16 OS que mudou no meio da carga é recebida de novo (não fica como em aberto para sempre)');
+  const b = B.registros[1]; b.versao = 2; b.atualizado_em = iso(hoje + 2000); await A.sincronizar(); ok(rec.some(x => x.startsWith(b.os + '@')), 'T16 depois da carga, mudança em OS antiga chega ao aparelho');
+  const c = B.registros[2]; A.salvarOS(c.os, { edicao: 1 }, 'x'); await espera(60); ok(A.recusados().some(x => x.conflito) && !c.dados.edicao, 'T16 OS antiga que o aparelho não conhece nunca é gravada por cima em silêncio');
+  A.reenviarRecusados(); await espera(60); const d = B.registros[3]; await A.trazerOS(d.os); ok(A._S.versoes[d.os] === 1 && rec.some(x => x.startsWith(d.os + '@')), 'T16 abrir uma OS antiga traz a OS e a versão'); d.dados = { ...d.dados }; A.salvarOS(d.os, { ...d.dados, edicao: 2 }, 'x'); await espera(60); ok(d.dados.edicao === 2 && d.versao === 2, 'T16 e ela pode ser editada sem conflito falso'); }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTODOS OS TESTES OK'); process.exit(falhas ? 1 : 0);

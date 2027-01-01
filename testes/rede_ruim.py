@@ -37,6 +37,7 @@ if(c.endsWith('/rpc/pin_conferir')){const x=P[b.p_pin];return J(x&&x[0]===b.p_qu
 if(c.endsWith('/rpc/sessao_quem'))return J(quem||null);if(c.endsWith('/rpc/proxima_os')){const n=g('n');n.v=(n.v||6)+1;p('n',n);return J(n.v);}
 if(c.endsWith('/registros')&&o.method==='POST'){const R=g('reg'),x=R[b.os];if(b.versao_base!=null&&x&&x.versao!==b.versao_base)return J({code:'PT409',message:'conflito_versao'},409);const v=x?x.versao+1:1;R[b.os]={os:b.os,dados:b.dados,versao:v,versao_base:null,aparelho:b.aparelho,quem,atualizado_em:new Date().toISOString()};p('reg',R);const H=g('hist');H[b.os+'|'+v]=R[b.os];p('hist',H);return J([{versao:v}],201);}
 if(c.endsWith('/registros_hist')){const d=new URL(u).searchParams,H=g('hist');return J(Object.values(H).filter(x=>'eq.'+x.os===d.get('os')));}
+if(c.endsWith('/registros')&&/os_leve|os_aberta/.test(u))return J({code:'42703',message:'banco antigo, sem as colunas novas'},400);
 if(c.endsWith('/registros'))return J(u.includes('limit=0')?[]:Object.values(g('reg')));
 if(c.endsWith('/estado')&&o.method==='POST'){const E=g('est');E[b.chave]={chave:b.chave,dados:b.dados,atualizado_em:new Date().toISOString()};p('est',E);return J(null,201);}
 if(c.endsWith('/estado'))return J(u.includes('chave=eq.loja')?[g('est').loja||{dados:{}}]:Object.values(g('est')));
