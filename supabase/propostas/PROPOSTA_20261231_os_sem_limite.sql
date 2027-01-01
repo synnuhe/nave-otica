@@ -1,7 +1,7 @@
 /* GES-003 (31/12/2026): OS sem limite. PROPOSTA — não aplicar no banco principal sem autorização específica do Synnuhê.
    O que faz: o próprio banco calcula, a cada gravação da OS, a situação dela (em aberto, fase, data, busca). As telas passam a pedir
    "todas as pendentes" e a paginar o histórico, em vez de baixar as últimas 500/1.000 OS.
-   Não muda nenhum dado das vendas, não cria tabela, serviço nem gatilho. Colunas calculadas pelo Postgres: não há como ficarem desatualizadas.
+   Não muda nenhum dado das vendas, não cria tabela nem serviço. Colunas calculadas pelo Postgres: não há como ficarem desatualizadas.
    As funções auxiliares NUNCA dão erro com dado estranho (se dessem, a venda não seria gravada): valor inesperado vira "em aberto" = continua aparecendo.
    As funções de leitura usam a permissão de quem chama (as mesmas regras de acesso da tabela registros). Desfazer: PROPOSTA_20261231_os_sem_limite_DESFAZER.sql */
 begin;
@@ -52,7 +52,44 @@ as $$ select left(public._os_limpa(concat_ws(' ', os,
       d->'cli'->>'nome', d->'cli'->>'tel', regexp_replace(coalesce(d->'cli'->>'tel', ''), '\D', '', 'g'),
       d->'cli'->>'cpf', regexp_replace(coalesce(d->'cli'->>'cpf', ''), '\D', '', 'g'))), 600) $$;
 
+/* ---------- fotos sob demanda ----------
+   A foto continua guardada inteira dentro da OS, no mesmo lugar. Muda só o que viaja: as listas e a sincronização usam uma cópia da OS em que cada foto
+   vira um código ("idb:h<md5>_<tamanho>", o mesmo que o aparelho calcula). A foto só é baixada quando alguém abre a OS. */
+create or replace function public._os_imgs(d jsonb) returns table(ref text, img text) language sql immutable parallel safe set search_path to ''
+as $$ select distinct 'idb:h' || md5(x #>> '{}') || '_' || length(x #>> '{}'), x #>> '{}'
+  from jsonb_path_query(d, 'strict $.** ? (@.type() == "string" && @ starts with "data:image")') x where length(x #>> '{}') > 2000 $$;
+
+create or replace function public._os_leve(d jsonb) returns jsonb language plpgsql immutable parallel safe set search_path to ''
+as $$ declare t text; i record; begin
+  t := d::text; if position('"data:image' in t) = 0 then return d; end if;
+  for i in select * from public._os_imgs(d) loop t := replace(t, to_jsonb(i.img)::text, to_jsonb(i.ref)::text); end loop;
+  return t::jsonb;
+exception when others then return d; end $$;
+
+/* o aparelho grava a OS só com os códigos das fotos que o banco já tem; aqui cada código volta a ser a foto, antes de gravar e antes do histórico.
+   Código desconhecido fica como está (a venda nunca deixa de ser gravada por causa de foto). */
+create or replace function public.tg_registros_fotos() returns trigger language plpgsql security definer set search_path to ''
+as $$ declare t text; r text; f text; begin
+  t := new.dados::text; if position('"idb:h' in t) = 0 then return new; end if;
+  for r in select distinct m[1] from regexp_matches(t, '"(idb:h[0-9a-f]{32}_[0-9]+)"', 'g') m loop
+    f := null; select i.img into f from public.registros g, public._os_imgs(g.dados) i where g.os = new.os and i.ref = r limit 1;
+    if f is null then select i.img into f from public.registros_hist h, public._os_imgs(h.dados) i where h.os = new.os and i.ref = r order by h.id desc limit 1; end if;
+    if f is null then select e.dados->>'u' into f from public.estado e where e.chave = 'foto:' || substr(r, 5) and jsonb_typeof(e.dados->'u') = 'string'; end if;
+    if f is not null then t := replace(t, '"' || r || '"', to_jsonb(f)::text); end if;
+  end loop;
+  new.dados := t::jsonb; return new;
+end $$;
+revoke all on function public.tg_registros_fotos() from public, anon, authenticated;
+/* ordem dos gatilhos (alfabética): confere a versão, repõe as fotos, grava o histórico */
+create trigger registros_b_fotos_tg before insert or update on public.registros for each row execute function public.tg_registros_fotos();
+
+/* dinheiro recebido na OS: mesma conta do caixa, guardada pronta */
+create or replace function public._os_dinheiro(d jsonb) returns numeric language sql immutable parallel safe set search_path to ''
+as $$ select case when coalesce(d->>'ex', 'false') = 'true' then 0 else (select coalesce(sum(public._os_num(p->'valor')), 0) from jsonb_array_elements(public._os_lista(d->'pags')) p where p->>'meio' = 'Dinheiro') end $$;
+
 alter table public.registros
+  add column os_leve jsonb generated always as (public._os_leve(dados)) stored,
+  add column os_dinheiro numeric generated always as (public._os_dinheiro(dados)) stored,
   add column os_data bigint generated always as (public._os_ms(dados->'data')) stored,
   add column os_fase smallint generated always as (public._os_fase(dados)) stored,
   add column os_aberta boolean generated always as (public._os_aberta(dados)) stored,
@@ -64,6 +101,7 @@ alter table public.registros
 create index registros_os_abertas_idx on public.registros (os_data desc, os desc) where os_aberta;
 create index registros_os_fase_idx on public.registros (os_fase, os_data desc, os desc);
 create index registros_os_busca_idx on public.registros (os_data desc, os desc) include (os_fase, os_dona, os_aberta, os_nf, os_fiscal, os_busca);
+create index registros_os_dinheiro_idx on public.registros (os_dinheiro) where os_dinheiro <> 0;
 create index registros_os_fiscal_idx on public.registros (os_data desc, os desc) where os_fiscal = 2;
 
 /* desde quando está no laboratório: último "enviado ao laboratório" que não foi desfeito; sem isso, a data da venda */
@@ -76,14 +114,14 @@ as $$ select coalesce((select public._os_ms(e->0) from jsonb_array_elements(publ
 create or replace function public.ges_os_resumo(p_hoje bigint, p_desde bigint default 0) returns jsonb language sql stable security invoker set search_path to ''
 as $$
   with ag as (select (extract(epoch from now()) * 1000)::bigint t),
-  hj as (select os_dona dona, public._os_num(dados->'total') total,
-           (select coalesce(sum(public._os_num(p->'valor')), 0) from jsonb_array_elements(public._os_lista(dados->'pags')) p) pago
-         from public.registros where os_data >= greatest(p_hoje, p_desde) and dados->'semPag' is distinct from 'true'::jsonb),
-  ab as (select os, os_dona, os_data, os_fase, dados, atualizado_em from public.registros where os_aberta),
-  lab as (select ab.os, ab.os_dona, ab.os_data, ab.atualizado_em, ab.dados->'cli'->>'nome' cli, f.f, f.n, public._os_num(f.f->'st') st, (ag.t - ab.os_data) / 86400000 dias
-          from ab, ag, jsonb_array_elements(public._os_lista(ab.dados->'fichas')) with ordinality f(f, n) where ab.os_data >= p_desde),
-  sp as (select os, os_data, dados->'cli'->>'nome' cli from ab where dados->'semPag' = 'true'::jsonb and dados->'perdida' is distinct from 'true'::jsonb),
-  fp as (select os, os_data from public.registros where os_fiscal = 2 and os_fase not in (-1, 4) and dados->'semPag' is distinct from 'true'::jsonb)
+  hj as (select os_dona dona, public._os_num(os_leve->'total') total,
+           (select coalesce(sum(public._os_num(p->'valor')), 0) from jsonb_array_elements(public._os_lista(os_leve->'pags')) p) pago
+         from public.registros where os_data >= greatest(p_hoje, p_desde) and os_leve->'semPag' is distinct from 'true'::jsonb),
+  ab as (select os, os_dona, os_data, os_fase, os_leve, atualizado_em from public.registros where os_aberta),
+  lab as (select ab.os, ab.os_dona, ab.os_data, ab.atualizado_em, ab.os_leve->'cli'->>'nome' cli, f.f, f.n, public._os_num(f.f->'st') st, (ag.t - ab.os_data) / 86400000 dias
+          from ab, ag, jsonb_array_elements(public._os_lista(ab.os_leve->'fichas')) with ordinality f(f, n) where ab.os_data >= p_desde),
+  sp as (select os, os_data, os_leve->'cli'->>'nome' cli from ab where os_leve->'semPag' = 'true'::jsonb and os_leve->'perdida' is distinct from 'true'::jsonb),
+  fp as (select os, os_data from public.registros where os_fiscal = 2 and os_fase not in (-1, 4) and os_leve->'semPag' is distinct from 'true'::jsonb)
   select jsonb_build_object(
     'n', (select count(*) from hj), 'vendido', (select coalesce(sum(total), 0) from hj), 'recebido', (select coalesce(sum(pago), 0) from hj),
     'por', (select coalesce(jsonb_object_agg(dona, n), '{}') from (select coalesce(dona, '') dona, count(*) n from hj group by 1) x),
@@ -109,17 +147,17 @@ begin
       where r.os_data >= p_de and r.os_data < p_ate and (p_dona is null or r.os_dona = p_dona)
         and (q = '' or position(q in r.os_busca) > 0 or r.os_dona = any(p_donas)) and r.os_fase >= 0 group by 1) x;
     select count(*) into n_atr from public.registros r where r.os_fase = 1 and r.os_data >= p_de and r.os_data < p_ate and (p_dona is null or r.os_dona = p_dona)
-        and (q = '' or position(q in r.os_busca) > 0 or r.os_dona = any(p_donas)) and public._os_lab_desde(r.dados) <= corte;
+        and (q = '' or position(q in r.os_busca) > 0 or r.os_dona = any(p_donas)) and public._os_lab_desde(r.os_leve) <= corte;
     /* entregue, mas falta receber ou está em assistência */
     select count(*) into n_pend from public.registros r where r.os_aberta and r.os_fase = 3 and r.os_data >= p_de and r.os_data < p_ate and (p_dona is null or r.os_dona = p_dona)
         and (q = '' or position(q in r.os_busca) > 0 or r.os_dona = any(p_donas));
   end if;
-  select coalesce(jsonb_agg(jsonb_build_object('os', y.os, 'data', y.os_data, 'cli', y.dados->'cli'->>'nome', 'dona', y.os_dona, 'fase', y.os_fase,
-      'desde', public._os_lab_desde(y.dados), 'eventos', public._os_lista(y.dados->'eventos')) order by y.os_data desc, y.os desc), '[]') into it
-  from (select r.os, r.os_data, r.os_dona, r.os_fase, r.dados from public.registros r
+  select coalesce(jsonb_agg(jsonb_build_object('os', y.os, 'data', y.os_data, 'cli', y.os_leve->'cli'->>'nome', 'dona', y.os_dona, 'fase', y.os_fase,
+      'desde', public._os_lab_desde(y.os_leve), 'eventos', public._os_lista(y.os_leve->'eventos')) order by y.os_data desc, y.os desc), '[]') into it
+  from (select r.os, r.os_data, r.os_dona, r.os_fase, r.os_leve from public.registros r
     where r.os_data >= p_de and r.os_data < p_ate and (p_dona is null or r.os_dona = p_dona)
       and (q = '' or position(q in r.os_busca) > 0 or r.os_dona = any(p_donas))
-      and case when f is not null then r.os_fase = f when p_fase = 'atr' then r.os_fase = 1 and public._os_lab_desde(r.dados) <= corte when p_fase = 'pend' then r.os_fase = 3 and r.os_aberta else r.os_fase in (0, 1, 2, 3) end
+      and case when f is not null then r.os_fase = f when p_fase = 'atr' then r.os_fase = 1 and public._os_lab_desde(r.os_leve) <= corte when p_fase = 'pend' then r.os_fase = 3 and r.os_aberta else r.os_fase in (0, 1, 2, 3) end
       and (p_apos_data is null or (r.os_data, r.os) < (p_apos_data, p_apos_os))
     order by r.os_data desc, r.os desc limit lim + 1) y;
   return jsonb_build_object('n', c, 'atr', n_atr, 'pend', n_pend, 'mais', jsonb_array_length(it) > lim, 'itens', case when jsonb_array_length(it) > lim then it - lim else it end);
@@ -127,14 +165,14 @@ end $$;
 
 /* Fluxo do dia: todas as vendas da NAVE entre dois horários */
 create or replace function public.ges_os_dia(p_de bigint, p_ate bigint) returns jsonb language sql stable security invoker set search_path to ''
-as $$ select coalesce(jsonb_agg(jsonb_build_object('os', os, 'data', os_data, 'dona', os_dona, 'fin', dados->>'fin', 'cli', dados->'cli'->>'nome',
-      'total', public._os_num(dados->'total'), 'desc', public._os_num(dados->'desc'), 'canal', dados->>'canal') order by os_data), '[]')
-    from public.registros where os_data >= p_de and os_data < p_ate and os_fase >= 0 and dados->'semPag' is distinct from 'true'::jsonb $$;
+as $$ select coalesce(jsonb_agg(jsonb_build_object('os', os, 'data', os_data, 'dona', os_dona, 'fin', os_leve->>'fin', 'cli', os_leve->'cli'->>'nome',
+      'total', public._os_num(os_leve->'total'), 'desc', public._os_num(os_leve->'desc'), 'canal', os_leve->>'canal') order by os_data), '[]')
+    from public.registros where os_data >= p_de and os_data < p_ate and os_fase >= 0 and os_leve->'semPag' is distinct from 'true'::jsonb $$;
 
 /* Quem mexeu: eventos das OS desde um horário. Evento novo sempre regrava a OS, então basta olhar as OS alteradas desde um dia antes */
 create or replace function public.ges_os_eventos(p_de bigint) returns jsonb language sql stable security invoker set search_path to ''
 as $$ select coalesce(jsonb_agg(jsonb_build_array(public._os_ms(e->0), e->>1, r.os, r.os_dona) order by public._os_ms(e->0) desc), '[]')
-    from public.registros r, jsonb_array_elements(public._os_lista(r.dados->'eventos')) e
+    from public.registros r, jsonb_array_elements(public._os_lista(r.os_leve->'eventos')) e
     where r.atualizado_em >= to_timestamp(p_de / 1000.0) - interval '1 day' and jsonb_typeof(e) = 'array' and public._os_ms(e->0) >= p_de $$;
 
 /* Notas fiscais (só leitura; não emite nada): contagens de todas as vendas com itens fiscais, uma página de vendas e a última nota de cada uma */
@@ -152,11 +190,11 @@ begin
     into c from public.registros r left join lateral (select status, ambiente from public.notas_fiscais n where n.os = r.os order by n.criado_em desc limit 1) n on true
     where r.os_data >= p_mes and r.os_fase = 3 and r.os_fiscal > 0;
   end if;
-  select coalesce(jsonb_agg(jsonb_build_object('os', y.os, 'data', y.os_data, 'entregue', y.os_fase = 3, 'cli', y.dados->'cli', 'total', y.dados->'total', 'pags', public._os_lista(y.dados->'pags'),
-      'fiscal', jsonb_build_object('itens', public._os_lista(y.dados->'fiscal'->'itens'), 'pend', public._os_lista(y.dados->'fiscal'->'pend'), 'alerta', y.dados->'fiscal'->'alerta', 'erro', y.dados->'fiscal'->'erro'),
+  select coalesce(jsonb_agg(jsonb_build_object('os', y.os, 'data', y.os_data, 'entregue', y.os_fase = 3, 'cli', y.os_leve->'cli', 'total', y.os_leve->'total', 'pags', public._os_lista(y.os_leve->'pags'),
+      'fiscal', jsonb_build_object('itens', public._os_lista(y.os_leve->'fiscal'->'itens'), 'pend', public._os_lista(y.os_leve->'fiscal'->'pend'), 'alerta', y.os_leve->'fiscal'->'alerta', 'erro', y.os_leve->'fiscal'->'erro'),
       'nota', (select jsonb_build_object('os', n.os, 'status', n.status, 'numero', n.numero, 'ambiente', n.ambiente) from public.notas_fiscais n where n.os = y.os order by n.criado_em desc limit 1))
       order by y.os_data desc, y.os desc), '[]') into it
-  from (select r.os, r.os_data, r.os_fase, r.dados from public.registros r where r.os_fiscal > 0 and r.os_fase >= 0 and (q = '' or position(q in r.os_busca) > 0)
+  from (select r.os, r.os_data, r.os_fase, r.os_leve from public.registros r where r.os_fiscal > 0 and r.os_fase >= 0 and (q = '' or position(q in r.os_busca) > 0)
       and (p_apos_data is null or (r.os_data, r.os) < (p_apos_data, p_apos_os)) order by r.os_data desc, r.os desc limit lim + 1) y;
   return jsonb_build_object('n', c, 'mais', jsonb_array_length(it) > lim, 'itens', case when jsonb_array_length(it) > lim then it - lim else it end);
 end $$;
@@ -174,8 +212,8 @@ begin
       and (q = '' or position(q in r.os_busca) > 0 or r.os_dona = any(p_donas));
   end if;
   if lim > 0 and p_aba is distinct from 'contar' then
-    select coalesce(jsonb_agg(y.dados - 'fotos' - 'recFotos' - 'rasc' || jsonb_build_object('os', y.os, 'temRasc', y.dados ? 'rasc') order by y.os_data desc, y.os desc), '[]') into it
-    from (select r.os, r.os_data, r.dados from public.registros r where r.os_data < p_corte and not r.os_aberta and r.os_fase >= 0 and (p_dona is null or r.os_dona = p_dona)
+    select coalesce(jsonb_agg(y.os_leve - 'fotos' - 'recFotos' - 'rasc' || jsonb_build_object('os', y.os, 'temRasc', y.os_leve ? 'rasc') order by y.os_data desc, y.os desc), '[]') into it
+    from (select r.os, r.os_data, r.os_leve from public.registros r where r.os_data < p_corte and not r.os_aberta and r.os_fase >= 0 and (p_dona is null or r.os_dona = p_dona)
         and (q = '' or position(q in r.os_busca) > 0 or r.os_dona = any(p_donas))
         and case p_aba when 'entregue' then r.os_fase = 3 when 'nf' then r.os_fase <> 4 and not r.os_nf when 'cancelada' then r.os_fase = 4 else true end
         and (p_apos_data is null or (r.os_data, r.os) < (p_apos_data, p_apos_os)) order by r.os_data desc, r.os desc limit lim + 1) y;
@@ -185,12 +223,20 @@ end $$;
 
 /* App: total vendido por atendente num período (troféu do mês passado), sem depender das OS guardadas no aparelho */
 create or replace function public.os_vendido(p_de bigint, p_ate bigint) returns jsonb language sql stable security invoker set search_path to ''
-as $$ select coalesce(jsonb_object_agg(dona, t), '{}') from (select os_dona dona, sum(public._os_num(dados->'total')) t from public.registros
-    where os_data >= p_de and os_data < p_ate and os_fase >= 0 and os_dona is not null and dados->'semPag' is distinct from 'true'::jsonb and dados->'comissao' is distinct from 'false'::jsonb group by 1) x $$;
+as $$ select coalesce(jsonb_object_agg(dona, t), '{}') from (select os_dona dona, sum(public._os_num(os_leve->'total')) t from public.registros
+    where os_data >= p_de and os_data < p_ate and os_fase >= 0 and os_dona is not null and os_leve->'semPag' is distinct from 'true'::jsonb and os_leve->'comissao' is distinct from 'false'::jsonb group by 1) x $$;
+
+/* App: fotos de UMA OS, na hora em que ela é aberta */
+create or replace function public.os_fotos(p_os text, p_refs text[]) returns jsonb language sql stable security invoker set search_path to ''
+as $$ select coalesce(jsonb_object_agg(i.ref, i.img), '{}') from public.registros r, public._os_imgs(r.dados) i where r.os = p_os and i.ref = any(p_refs) $$;
+
+/* Caixa: a mesma soma de antes, sem abrir as fotos de toda a história a cada consulta */
+create or replace function public._caixa_acum() returns numeric language sql stable security definer set search_path to ''
+as $$ select coalesce(sum(os_dinheiro), 0) from public.registros where os_dinheiro <> 0 $$;
 
 do $$ declare f record; begin
   for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
-    ('_os_num','_os_lista','_os_ms','_os_fase','_os_aberta','_os_fiscal','_os_limpa','_os_busca','_os_lab_desde','ges_os_resumo','ges_os_lista','ges_os_dia','ges_os_eventos','ges_os_notas','os_historico','os_vendido') loop
+    ('_os_num','_os_lista','_os_ms','_os_fase','_os_aberta','_os_fiscal','_os_limpa','_os_busca','_os_lab_desde','ges_os_resumo','ges_os_lista','ges_os_dia','ges_os_eventos','ges_os_notas','os_historico','os_vendido','os_fotos','_os_imgs','_os_leve','_os_dinheiro') loop
     execute format('revoke all on function %s from public, anon', f.s); execute format('grant execute on function %s to authenticated, service_role', f.s);
   end loop; end $$;
 analyze public.registros;

@@ -37,12 +37,12 @@ for N in TAM:
     k.execute("set session_replication_role = replica")
     def manda():
         buf.seek(0); k.copy_expert("copy public.registros(os,dados,versao,atualizado_em) from stdin with csv", buf); buf.seek(0); buf.truncate()
-    for i, (o, d) in enumerate(gera(N, agora)):
+    FOTOS = bool(os.environ.get('VOLUME_FOTOS')) or N <= 500
+    for i, (o, d) in enumerate(gera(N, agora, fotos=FOTOS)):
         j = json.dumps(d, ensure_ascii=False); tmp.write(j + '\n'); w.writerow([o, j, 1, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(max(e[0] for e in d['eventos']) / 1000))])
-        if i % 5000 == 4999: manda()
+        if i % (200 if FOTOS else 5000) == 199 or i % 5000 == 4999: manda()
     manda(); tmp.close(); k.execute('set session_replication_role = origin'); k.execute('select md5(string_agg(os||dados::text,%s order by os)) from public.registros', ('|',)); antes = k.fetchone()[0]
-    if N == TAM[0]:  # antes: o que as telas mostravam
-        pass
+    k.execute('select public._caixa_acum()'); cx0 = k.fetchone()[0]
     t = time.time(); sql(PROP + '.sql'); med.setdefault('aplicar a proposta', {})[N] = [round((time.time() - t) * 1000), 0]; k.execute('vacuum analyze public.registros'); k.execute('select (extract(epoch from now())*1000)::bigint'); agora = k.fetchone()[0]
     R = tempo(k, 'Início da Gestão', 'select public.ges_os_resumo(%s, 0)', (agora - DIA // 2,))
     ab, _ = [x[0] for x in api(k, 'select os from public.registros where os_aberta order by os')], 0
@@ -58,13 +58,30 @@ for N in TAM:
     tempo(k, 'Pesquisa por nome', LISTA, ('todas', 'joao concei', None, None, 50, [])); m = todas[len(todas) // 2]; k.execute('select os_data from public.registros where os=%s', (m,)); dm = k.fetchone()[0]; tempo(k, 'Página do meio do histórico', LISTA, ('3', '', dm, m, 50, []))
     D = tempo(k, 'Fluxo do dia', 'select public.ges_os_dia(%s,%s)', (agora - DIA // 2, agora + DIA)); ok(sorted(x['os'] for x in D) == F['dia'], 'Fluxo do dia: as mesmas %d vendas' % len(D))
     E = tempo(k, 'Quem mexeu, 30 dias', 'select public.ges_os_eventos(%s)', (agora - 30 * DIA,), 3); E7 = tempo(k, 'Quem mexeu, 7 dias', 'select public.ges_os_eventos(%s)', (agora - 7 * DIA,), 3); ok([len(E), len(E7)] == [F['eventos'], F['eventos7']], 'Quem mexeu: %d e %d registros, iguais' % (len(E), len(E7)))
+    tempo(k, 'Caixa: dinheiro acumulado', 'select public.caixa_ver()', (), 3); k.execute('select public._caixa_acum()'); cx1 = k.fetchone()[0]; ok(cx0 == cx1 and round(float(cx1), 2) == F['caixa'], 'Caixa: dinheiro acumulado igual antes, depois e na referência (R$ %s)' % cx1)
+    k.execute("select round(sum(case when os_fase<>4 then p else 0 end),2), round(sum(case when os_fase<>4 and t-p>0 then t-p else 0 end),2), count(*) filter (where os_fase<>4 and p>0 and t-p>0) from (select os_fase, public._os_num(os_leve->'total') t, (select coalesce(sum(public._os_num(x->'valor')),0) from jsonb_array_elements(os_leve->'pags') x) p from public.registros) z"); z = k.fetchone(); ok([float(z[0]), float(z[1]), z[2]] == [F['recebido'], F['aReceber'], F['parciais']], 'pagamentos: recebido R$ %s, a receber R$ %s, %d vendas com pagamento parcial, iguais' % z)
     T = tempo(k, 'Notas fiscais (1ª página)', 'select public.ges_os_notas(%s)', (agora - 20 * DIA,)); ok([T['n']['vendas'], T['n']['pend'], T['n']['entregues']] == [F['notas'][x] for x in ('vendas', 'pend', 'entregues')], 'Notas: vendas com itens, pendências e entregues do mês iguais')
     H = tempo(k, 'App: histórico (1ª página)', 'select public.os_historico(%s,%s)', (agora - 31 * DIA, 'entregue')); ok(H['n'] == F['antigas'], 'App: contagem do histórico igual: %s' % H['n'])
     ok(all('fotos' not in x for x in H['itens']), 'App: histórico vem sem as fotos'); V = tempo(k, 'App: vendido por atendente', 'select public.os_vendido(%s,%s)', (agora - 20 * DIA, agora + DIA)); ok({a: round(float(b), 2) for a, b in V.items()} == F['vendidoMes'], 'App: vendido por atendente no período igual')
-    tempo(k, 'App: aparelho novo, 1ª leva', "select json_agg(x) from (select * from public.registros where os_aberta or os_data >= %s order by atualizado_em, os limit 500) x", (agora - 31 * DIA,), 3)
+    tempo(k, 'App: aparelho novo, 1ª leva', "select json_agg(x) from (select os,versao,atualizado_em,os_leve from public.registros where os_aberta or os_data >= %s order by atualizado_em, os limit 500) x", (agora - 31 * DIA,), 3)
     k.execute("select count(*), pg_size_pretty(pg_total_relation_size('public.registros')), count(*) filter (where os_aberta or os_data >= %s) from public.registros", (agora - 31 * DIA,)); q = k.fetchone(); med.setdefault('OS que um aparelho novo baixa (antes, agora)', {})[N] = [q[0], q[2]]; print('     tabela com índices: %s; aparelho novo baixa %d OS em vez de %d' % (q[1], q[2], q[0]))
+    if FOTOS:
+        k.execute("select os, dados, versao from public.registros where jsonb_array_length(dados->'fotos') > 0 and jsonb_array_length(dados->'recFotos') > 0 order by os_data desc limit 1"); o1, d1, v1 = k.fetchone()
+        k.execute("select coalesce(sum(pg_column_size(dados)),0)/1024, sum(length(dados::text))/1024, sum(length(os_leve::text))/1024, count(*) from public.registros where os_leve::text like '%%data:image%%' or true"); z = k.fetchone(); print('     OS completas: %d KB; sem fotos: %d KB (%.1f%%)' % (z[1], z[2], z[2] * 100 / z[1])); med.setdefault('OS que texto KB (com fotos, sem fotos)', {})[N] = [int(z[1]), int(z[2])]
+        k.execute("select count(*) from public.registros where position('data:image' in os_leve::text) > 0"); ok(k.fetchone()[0] == 0, 'nenhuma foto viaja na lista nem na sincronização')
+        k.execute('select os_leve from public.registros where os=%s', (o1,)); lv = k.fetchone()[0]; im = d1['fotos'] + d1['recFotos']; cod = lv['fotos'] + lv['recFotos']; ok(cod == ['idb:h%s_%d' % (hashlib.md5(x.encode()).hexdigest(), len(x)) for x in im], 'código da foto = o que o aparelho calcula')
+        X = tempo(k, 'Abrir OS: baixar as fotos dela', 'select public.os_fotos(%s,%s)', (o1, cod)); ok([X[c] for c in cod] == im, 'abrir a OS traz as fotos certas, inteiras'); ok(api(k, 'select public.os_fotos(%s,%s)', (o1, cod), sub='22222222-2222-4222-8222-222222222222')[0][0] == {}, 'conta sem acesso à loja não baixa foto')
+        GV = "insert into public.registros(os,dados,versao_base,atualizado_por,aparelho) values (%s,%s,%s,'t','ap') on conflict (os) do update set dados=excluded.dados, versao_base=excluded.versao_base, aparelho=excluded.aparelho returning versao"
+        le = lambda: (k.execute('select dados, versao from public.registros where os=%s', (o1,)), k.fetchone())[1]
+        ed = dict(lv, obs='editada'); r = api(k, GV, (o1, json.dumps(ed), v1)); d2, v2 = le(); ok(r == [(v1 + 1,)] and d2 == dict(d1, obs='editada'), 'editar mandando só os códigos: o banco repõe as fotos, nada se perde')
+        k.execute('select dados from public.registros_hist where os=%s order by id desc limit 1', (o1,)); ok(k.fetchone()[0] == d2, 'o histórico guarda a OS com as fotos')
+        nova = im[0][:-12] + 'Zm90b25vdmEx'; r = api(k, GV, (o1, json.dumps(dict(ed, fotos=lv['fotos'] + [nova], recFotos=[])), v2)); d3, v3 = le(); ok(d3['fotos'] == d1['fotos'] + [nova] and d3['recFotos'] == [], 'foto nova entra, foto tirada sai, as outras ficam')
+        r = api(k, GV, (o1, json.dumps(ed), v1)); ok(isinstance(r, Exception) and 'conflito_versao' in str(r) and le()[1] == v3, 'aparelho atrasado continua sendo recusado')
+        r = api(k, "insert into public.registros(os,dados) values (%s,%s) on conflict (os) do update set dados=excluded.dados", (o1, json.dumps(ed))); ok(le()[0]['recFotos'] == d1['recFotos'], 'foto tirada e gravada por cima de propósito: volta do histórico')
+        r = api(k, "insert into public.registros(os,dados) values ('OSTE7777',%s) returning dados", (json.dumps({'os': 'OSTE7777', 'fotos': ['idb:h' + 'a' * 32 + '_5000']}),)); ok(not isinstance(r, Exception), 'foto desconhecida nunca impede a venda de ser gravada')
+        k.execute("delete from public.registros where os='OSTE7777'"); k.execute("set session_replication_role=replica"); k.execute('update public.registros set dados=%s, versao=%s where os=%s', (json.dumps(d1), v1, o1)); k.execute('set session_replication_role=origin')
     # gravar uma venda continua funcionando e rápido
-    d0 = json.dumps(next(gera(1, agora, 99))[1]); GR = "insert into public.registros(os,dados,atualizado_por,aparelho) values ('OSTE9999',%s,'teste','ap') on conflict (os) do update set dados=excluded.dados"; tempo(k, 'Gravar uma OS', GR + ' returning versao', (d0,)); 
+    d0 = json.dumps(next(gera(1, agora, 99, FOTOS))[1]); GR = "insert into public.registros(os,dados,atualizado_por,aparelho) values ('OSTE9999',%s,'teste','ap') on conflict (os) do update set dados=excluded.dados"; tempo(k, 'Gravar uma OS', GR + ' returning versao', (d0,)); 
     pior = max(v[N][0] for a, v in med.items() if N in v and not a.startswith(('aplicar', 'abertas', 'OS que'))); ok(pior < 1500, 'a leitura mais lenta levou %.0f ms (limite do teste: 1500 ms)' % pior)
     if N == TAM[0]:
         ruins = ['[]', '1', '"x"', 'null', '{}', '{"data":"ontem","fichas":{},"pags":5,"total":"abc","cli":[1],"sub":"x","eventos":[1,[],["a"],null],"fiscal":[]}', '{"data":-5,"fichas":[1,null,"x",{"st":"a","ass":[1]}],"grau":true,"pags":[null,{"valor":"9"}],"eventos":{"a":1}}', '{"data":1e300,"total":1e300,"etapa":[],"fiscal":{"pend":3,"alerta":{"a":1}},"cli":{"nome":{"a":1},"tel":5}}', '{"data":%d,"cli":{"nome":"%s"}}' % (agora, 'Ç' * 9000)]

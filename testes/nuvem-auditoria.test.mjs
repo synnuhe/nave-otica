@@ -35,6 +35,7 @@ function banco() {
     if (caminho === 'registros' && (op.method || 'GET') === 'GET') {
       const gt = u.searchParams.get('atualizado_em'), and = u.searchParams.get('and'); let or = u.searchParams.get('or'), filtro = () => true, janela = () => true;
       /* 31/12/2026 (GES-003): banco sem as colunas calculadas responde 400, como o Postgres de verdade; com elas (B.colunas), aplica o filtro da primeira carga */
+      if (/os_leve/.test(u.searchParams.get('select')) && !B.colunas) return resp({ code: '42703', message: 'column registros.os_leve does not exist' }, 400);
       if (/os_aberta/.test(or || and || '')) { if (!B.colunas) return resp({ code: '42703', message: 'column registros.os_aberta does not exist' }, 400);
         const c = +/os_data\.gte\.(\d+)/.exec(or || and)[1]; janela = r => r.dados.aberta || r.dados.data >= c; or = and ? and.slice(and.indexOf(',or(atualizado_em') + 3, -1) : null; }
       if (gt) { const d = gt.replace('gt.', ''); filtro = r => r.atualizado_em > d; }

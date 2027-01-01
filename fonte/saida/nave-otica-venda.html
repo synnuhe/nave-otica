@@ -522,7 +522,7 @@ h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.01em}
 .vez.cheia{opacity:.7}
 .in.sug{color:var(--cyan2);font-style:italic}
 
-.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.ftx{display:flex;align-items:center;justify-content:center;min-height:110px;padding:10px;text-align:center;font-size:13px;border:1px dashed rgba(120,170,255,.35);border-radius:12px;cursor:pointer}.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .ft{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:rgba(255,255,255,.03);display:block}
 .ft img{width:100%;height:100%;object-fit:cover;display:block}
 .ft .xdel{position:absolute;top:6px;right:6px;background:rgba(5,8,18,.75)}
@@ -1522,7 +1522,9 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
      como "outro aparelho mudou" (conflito falso). Agora cada envio deixa anotado, no aparelho, de que versão partiu e o resumo do que mandou.
      No 409, o app procura no histórico do banco a versão seguinte: se foi este aparelho, com o mesmo conteúdo, a gravação já valeu. */
   var K_TENT = 'nave-nuvem-tentativas'; S.tent = ler(K_TENT, {}) || {};
-  function ordena(v) { if (Array.isArray(v)) return v.map(ordena); if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = ordena(v[k]); }); return o; } return v; }
+  function ordena(v) { /* foto inteira e código da mesma foto contam como iguais: o banco guarda a foto, o aparelho manda o código */
+    if (typeof v === 'string' && v.length > 2000 && v.slice(0, 10) === 'data:image') return 'foto:' + v.length; if (typeof v === 'string' && /^idb:h[0-9a-f]{32}_\d+$/.test(v)) return 'foto:' + v.split('_')[1];
+    if (Array.isArray(v)) return v.map(ordena); if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = ordena(v[k]); }); return o; } return v; }
   function resumo(d) { /* o banco (jsonb) reordena as chaves: o resumo não pode depender da ordem */
     var s = JSON.stringify(ordena(JSON.parse(JSON.stringify(d === undefined ? null : d)))), a = 0xdeadbeef, b = 0x41c6ce57;
     for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
@@ -1627,6 +1629,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   /* GES-003 (31/12/2026): aparelho novo (ou relendo tudo) baixa TODAS as OS em aberto, de qualquer data, e as concluídas recentes; antes baixava a base inteira.
      As concluídas antigas ficam no banco: aparecem na busca e no histórico, e a OS inteira vem quando alguém abre (trazerOS).
      Só a primeira carga é filtrada. Depois dela o aparelho recebe toda mudança, de qualquer OS, como sempre foi. */
+  var COL_LEVE = 'os,versao,versao_base,atualizado_em,atualizado_por,aparelho,por_verificado,dados:os_leve';
   function corteOS() { var h = new Date(); return Math.min(+new Date(h.getFullYear(), h.getMonth(), 1), +new Date(h.getFullYear(), h.getMonth(), h.getDate() - 15)); }
   async function puxar(tabela, chaveCol) {
     var desde = S.sinc[tabela], filtro = '', carga = null;
@@ -1642,9 +1645,14 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
       filtro = (carga ? '&and=' : '&or=') + encodeURIComponent((carga ? '(or(os_aberta.is.true,os_data.gte.' + carga.corte + '),or' : '') + '(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))' + (carga ? ')' : ''));
     else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
     if (carga && filtro.indexOf('&and=') < 0) filtro += '&or=' + encodeURIComponent('(os_aberta.is.true,os_data.gte.' + carga.corte + ')');
-    var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
+    /* fotos sob demanda (GES-003): a OS viaja com um código no lugar de cada foto (os_leve). A foto só é baixada quando alguém abre a OS */
+    var leve = tabela === 'registros' && !S.semColunas;
+    if (tabela === 'estado' && !desde) S.sinc.estadoCarga = true; /* aparelho novo: venda aberta que já terminou não interessa, só as que estão em andamento */
+    if (tabela === 'estado' && S.sinc.estadoCarga) filtro += '&dados->>fim=is.null';
+    var q = tabela + '?select=' + (leve ? COL_LEVE : '*') + '&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
     var linhas; try { linhas = await rest('GET', q, undefined, undefined, true); }
-    catch (e) { if (!carga || e.status !== 400) throw e; S.semColunas = true; delete S.sinc.carga; return puxar(tabela, chaveCol); } /* banco ainda sem as colunas calculadas: baixa tudo, como antes */
+    catch (e) { if (!leve || e.status !== 400) throw e; S.semColunas = true; S.leve = false; delete S.sinc.carga; return puxar(tabela, chaveCol); } /* banco ainda sem as colunas calculadas: baixa tudo, como antes */
+    if (leve) S.leve = true; if (tabela === 'estado' && linhas.length < 500) delete S.sinc.estadoCarga;
     cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
     S.lote = !!S.aoMudar && linhas.length > 20; /* muitas de uma vez: a tela e a gravação no aparelho são feitas uma vez só, no fim (antes de guardar o cursor) */
     try { linhas.forEach(function (l) {
@@ -1665,7 +1673,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   /* busca UMA OS inteira no banco (com a versão, para poder ser editada). Edição ainda não enviada deste aparelho nunca é trocada */
   async function trazerOS(os) {
     if (S.fila.some(function (x) { return x.t === 'os' && x.k === os; })) return null;
-    var L = await rest('GET', 'registros?select=*&os=eq.' + encodeURIComponent(os)), l = L && L[0];
+    var L = await rest('GET', 'registros?select=' + (S.semColunas ? '*' : COL_LEVE) + '&os=eq.' + encodeURIComponent(os)), l = L && L[0];
     if (!l || S.fila.some(function (x) { return x.t === 'os' && x.k === os; })) return null;
     if (l.versao != null) { if (S.versoes[os] != null && l.versao < S.versoes[os]) return null; S.versoes[os] = l.versao; gravarVersoes(); }
     if (S.aoMudar) S.aoMudar('os', os, l.dados, l);
@@ -1683,7 +1691,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
     if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
     try { await enviar(); var n = await puxar('registros', 'os');
-      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); await enviar(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); await enviar(); } var m = await puxar('estado', 'chave'); if (n === 500 || m === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();
@@ -2286,7 +2294,7 @@ function vaAgenda(){if(!VA.t)VA.t=setTimeout(vaManda,1500);}
 function vaFim(os,x){try{const tinha=VA.env[os]||VA.rem[os];VA.rem[os]={fim:true};delete VA.env[os];if(tinha&&vaSt()&&vaSt().logado){NaveNuvem.salvarEstado('venda:'+os,{fim:true,os,em:Date.now()},nvQuem());
     vaIds(JSON.stringify(x||snap(),fotoRep)).forEach(i=>{if(VA.fot[i]){delete VA.fot[i];NaveNuvem.salvarEstado('foto:'+i,{fim:true},nvQuem());}});}vaGuarda();}catch(e){console.error('vaFim',e);}}
 async function vaFotosTela(x){try{await fotosResolve(x);const falta=vaIds(JSON.stringify([x.fotos,x.recFotos,x.oculos]));
-    if(falta.length&&vaSt()&&vaSt().logado){for(const i of falta){const r=await NaveNuvem.api('GET','estado?select=dados&chave=eq.'+encodeURIComponent('foto:'+i));const u=r&&r[0]&&r[0].dados&&r[0].dados.u;if(u){VA.fot[i]=1;FOTOS.set(i,u);FOTO_ID.set(u,i);idbPut(i,u).catch(()=>{});}}await fotosResolve(x);}
+    if(falta.length&&vaSt()&&vaSt().logado){for(const i of falta){const r=await NaveNuvem.api('GET','estado?select=dados&chave=eq.'+encodeURIComponent('foto:'+i));const u=r&&r[0]&&r[0].dados&&r[0].dados.u;if(u){VA.fot[i]=1;fotoNova(i,u);}}await fotosResolve(x);}
     if(S.os!==x.os||S.feito)return;S.fotos={1:[...((x.fotos||{})[1]||[])],2:[...((x.fotos||{})[2]||[])]};S.recFotos=[...(x.recFotos||[])];render();}catch(e){console.error('fotos',e);}}
 /* a venda que está na tela mudou em outro aparelho */
 function vaSaiDaTela(os,tit,msg){const naTela=S.tela==='venda';S.os=null;S.dona=null;S.feito=false;topo();renderFila();if(naTela){show('fila');
@@ -3960,13 +3968,22 @@ const FOTOS=new Map(),FOTO_ID=new Map();let _idb=null;
 function idb(){if(_idb)return _idb;_idb=new Promise((ok,er)=>{try{const q=indexedDB.open('nave-fotos',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>er(q.error);}catch(e){er(e);}});return _idb;}
 function idbPut(id,url){return idb().then(db=>new Promise((ok,er)=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(url,id);t.oncomplete=ok;t.onerror=()=>er(t.error);}));}
 function idbGet(id){return idb().then(db=>new Promise(ok=>{const q=db.transaction('f').objectStore('f').get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);}));}
-function fotoRef(url){let id=FOTO_ID.get(url);if(!id){id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);FOTO_ID.set(url,id);FOTOS.set(id,url);idbPut(id,url).catch(()=>{});}return 'idb:'+id;}
+/* código da foto = md5 do conteúdo + tamanho: o banco calcula igual, então a mesma foto tem o mesmo código em qualquer aparelho (GES-003, 31/12/2026) */
+const md5=(()=>{const K=Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0),R=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
+  return t=>{const n=t.length,W=new Int32Array((((n+8)>>>6)+1)<<4);for(let i=0;i<n;i++)W[i>>2]|=(t.charCodeAt(i)&255)<<((i&3)<<3);W[n>>2]|=128<<((n&3)<<3);W[W.length-2]=n<<3;W[W.length-1]=n>>>29;let a=1732584193,b=-271733879,c=-1732584194,d=271733878;
+    for(let o=0;o<W.length;o+=16){let A=a,B=b,C=c,D=d;for(let i=0;i<64;i++){let f,g;const q=i>>4;if(q===0){f=(B&C)|(~B&D);g=i;}else if(q===1){f=(D&B)|(~D&C);g=(5*i+1)&15;}else if(q===2){f=B^C^D;g=(3*i+5)&15;}else{f=C^(B|~D);g=(7*i)&15;}
+        const x=(A+f+K[i]+W[o+g])|0,s=R[(q<<2)|(i&3)];A=D;D=C;C=B;B=(B+((x<<s)|(x>>>(32-s))))|0;}a=(a+A)|0;b=(b+B)|0;c=(c+C)|0;d=(d+D)|0;}
+    return [a,b,c,d].map(v=>[0,8,16,24].map(k=>((v>>>k)&255).toString(16).padStart(2,'0')).join('')).join('');};})();
+const FOTO_OK=new Set(); /* já guardadas no IndexedDB deste aparelho: podem sair da memória */
+function fotoNova(id,url){FOTO_ID.set(url,id);FOTOS.set(id,url);idbPut(id,url).then(()=>FOTO_OK.add(id)).catch(()=>{});}
+function fotoRef(url){let id=FOTO_ID.get(url);if(!id){id='h'+md5(url)+'_'+url.length;fotoNova(id,url);}return 'idb:'+id;}
 /* ---------- ARQUIVO (18/12/2026): OS entregues e quitadas há mais de ARQ_DIAS dias saem do localStorage (limite ~5 MB)
    e ficam no IndexedDB deste aparelho e no banco. Continuam na lista e na busca; nada é apagado. ---------- */
 const ARQ_DIAS=7; /* 31/12/2026: era 30; com ~40 vendas por dia, um mês inteiro chegava perto do limite de memória do iPhone */let _arqDb=null;S.arqH=S.arqH||new Map();
 function arqDb(){if(_arqDb)return _arqDb;_arqDb=new Promise((ok,er)=>{try{const q=indexedDB.open('nave-arquivo',1);q.onupgradeneeded=()=>q.result.createObjectStore('r');q.onsuccess=()=>ok(q.result);q.onerror=()=>er(q.error);}catch(e){er(e);}});return _arqDb;}
 function arqPut(os,j){return arqDb().then(db=>new Promise((ok,er)=>{const t=db.transaction('r','readwrite');t.objectStore('r').put(j,os);t.oncomplete=ok;t.onerror=()=>er(t.error);t.onabort=()=>er(t.error);}));}
 function arqTodos(){return arqDb().then(db=>new Promise((ok,er)=>{const out=[];const q=db.transaction('r').objectStore('r').openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.push([c.key,c.value]);c.continue();}else ok(out);};q.onerror=()=>er(q.error);}));}
+const canon=r=>JSON.stringify(r,fotoRep); /* a OS com o código no lugar das fotos: abrir ou fechar uma foto não é mudança da OS */
 const hashTxt=t=>{let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+':'+t.length;};
 const fotoRep=(k,v)=>typeof v==='string'&&v.length>2000&&v.startsWith('data:image')?fotoRef(v):v;
 function nuvemPendente(os){try{return !!(window.NaveNuvem&&NaveNuvem._S.fila.some(x=>x.t==='os'&&x.k===os));}catch(_){return true;}}
@@ -4018,26 +4035,48 @@ function arqCarrega(){return arqTodos().then(L=>{if(!L.length)return;const tem=n
 function fotosResolve(obj){const refs=[];const anda=(o)=>{if(Array.isArray(o))o.forEach((v,i)=>{if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,i]);else if(v&&typeof v==='object')anda(v);});
     else if(o&&typeof o==='object')for(const k in o){const v=o[k];if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,k]);else if(v&&typeof v==='object')anda(v);}};
   anda(obj);if(!refs.length)return Promise.resolve(false);
-  return Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);const u=FOTOS.get(id);if(u){o[k]=u;return;}return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);o[k]=u;}});})).then(()=>true);}
+  return Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);const u=FOTOS.get(id);if(u){o[k]=u;return;}return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);FOTO_OK.add(id);o[k]=u;}});})).then(()=>true);}
+/* só o que está na memória, sem esperar */
+function fotosJa(obj,menos){let falta=0;const anda=o=>{if(!o||typeof o!=='object')return;for(const k in o){const v=o[k];if(typeof v==='string'){if(v.startsWith('idb:')&&!(menos&&menos.has(v.slice(4)))){const u=FOTOS.get(v.slice(4));if(u)o[k]=u;else falta++;}}else if(v&&typeof v==='object')anda(v);}};anda(obj);return falta;}
+/* ---------- FOTOS SOB DEMANDA (GES-003, 31/12/2026) ----------
+   A lista e a sincronização trazem só o código da foto. Ao abrir a OS: memória, depois este aparelho, depois o banco (só as fotos daquela OS). */
+async function fotosDaOS(r){await fotosResolve(r);const falta=vaIds(canon(r)).filter(i=>i[0]==='h'&&!FOTOS.has(i));if(!falta.length)return true;
+  const m=await NaveNuvem.api('POST','rpc/os_fotos',{p_os:r.os,p_refs:falta.map(i=>'idb:'+i)});let n=0;for(const k in m||{}){if(typeof m[k]==='string'&&m[k].startsWith('data:image')){fotoNova(k.slice(4),m[k]);n++;}}await fotosResolve(r);return n===falta.length;}
+const fotoHTML=(u,alt,onde)=>u.startsWith('idb:')?`<span class="ft ftx" role="button" tabindex="0" data-ftx="${onde}" data-alt="${alt}">${S._fotoErro===S.osAberta?'Foto não carregou. Toque para tentar de novo.':'Carregando foto…'}</span>`:`<a class="ft" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${alt}"></a>`;
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-ftx]')&&S._fotoErro){S._fotoErro=null;S._fotoTentou.delete(S.osAberta);abrirOS(S.osAberta);}});
+/* devolve a memória: fora da OS aberta, a foto que já está guardada no aparelho volta a ser código. Não muda a OS nem regrava nada */
+function fotosSolta(){const ab=S.tela==='osd'?S.osAberta:null,solta=new Set();for(const r of S.regs){if(r.os===ab||r.ex)continue;let n=0;
+    const anda=o=>{if(!o||typeof o!=='object')return;for(const k in o){const v=o[k];if(typeof v==='string'){if(v.length>2000&&v.startsWith('data:image')){const id=fotoRef(v).slice(4);if(FOTO_OK.has(id)){o[k]='idb:'+id;n++;}}}else if(v&&typeof v==='object')anda(v);}};anda(r.fotos);anda(r.recFotos);anda(r.fichas);if(n&&S._fotoTentou)S._fotoTentou.delete(r.os);}
+  const usa=new Set(vaIds(JSON.stringify([S.salvas,temVenda()?snap():null,S.orcs,ab?S.regs.filter(r=>r.os===ab):[]],fotoRep)));for(const [id,u] of FOTOS)if(FOTO_OK.has(id)&&!usa.has(id)){FOTOS.delete(id);FOTO_ID.delete(u);}}
+setInterval(()=>{try{fotosSolta();}catch(e){console.error('fotos',e);}},30000);
+/* devolve o espaço do aparelho: foto de OS concluída há mais de ARQ_DIAS dias, já gravada no banco, sai do IndexedDB. Uma vez por abertura do app */
+async function fotosFaxina(){if(!window.NaveNuvem||!NaveNuvem._S.leve||NaveNuvem._S.fila.length||NaveNuvem._S.recusados.length)return;const ag=Date.now(),usa=new Set(vaIds(JSON.stringify([S.regs.filter(r=>!arquivavel(r,ag)),S.salvas,temVenda()?snap():null,S.orcs],fotoRep)));
+  const db=await idb();await new Promise((ok,er)=>{const x=db.transaction('f','readwrite'),q=x.objectStore('f').openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;const id=String(c.key);if(id[0]==='h'&&!usa.has(id)&&!FOTOS.has(id)){x.objectStore('f').delete(c.key);FOTO_OK.delete(id);}c.continue();};x.oncomplete=ok;x.onerror=()=>er(x.error);});}
+setTimeout(()=>{fotosFaxina().catch(e=>console.error('faxina',e));},90000);
 function grava(){try{let atual=null;try{vaMuda();if(temVenda())atual=Object.assign(snap(),{pessoaId:S.pessoa&&S.pessoa[0]});}catch(_){}
     const txt=JSON.stringify({regs:arqSepara(),seq:S.seq,fila:S.fila,log:S.log,st:S.st,salvas:S.salvas,atual},fotoRep);
     localStorage.setItem(BASE,txt);if(S.gravaErro){S.gravaErro=false;avisoGrava();}nuvemEnvia();return true;}
   catch(e){S.gravaErro=true;avisoGrava();nuvemEnvia();return false;}}
 /* ---------- NUVEM: cada OS e o estado da loja vão para o banco nave-otica (fila no aparelho se estiver sem internet) ---------- */
-const NV={os:{},loja:null};
+const NV={os:{},loja:null,srv:new Map(),vez:{}}; /* srv: fotos que o banco já tem, por OS (não precisam subir de novo) */
+/* manda a OS: foto que o banco já tem vai como código (o banco repõe); foto nova vai inteira */
+function nvManda(os,j,q){const leve=!!NaveNuvem._S.leve,sv=leve?NV.srv.get(os)||new Set():null,c=JSON.parse(j),vez=NV.vez[os]=(NV.vez[os]||0)+1;
+  if(!fotosJa(c,sv)){NaveNuvem.salvarOS(os,c,q);return;}
+  const g=new Set(sv||[]);const tira=JSON.parse(JSON.stringify(c),(k,v)=>typeof v==='string'&&v.startsWith('idb:')&&g.has(v.slice(4))?'@'+v:v);
+  fotosResolve(tira).then(()=>{if(NV.vez[os]!==vez)return;const cj=JSON.stringify(tira),f=JSON.parse(cj,(k,v)=>typeof v==='string'&&v.startsWith('@idb:')?v.slice(1):v);
+    if(!cj.includes('"idb:')||(leve&&!/"idb:[^h]/.test(cj)))NaveNuvem.salvarOS(os,f,q);else{NV.os[os]=null;console.error('nuvem: foto não encontrada no aparelho',os);}});}
 function nvQuem(){return S.pessoa?S.pessoa[1]:(S.ger?S.ger[1]||null:null);}
 function nvLoja(){return {fila:S.fila,st:S.st,log:S.log.slice(0,300)};}
 function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;vaAgenda();
-  try{for(const r of S.regs){if(r.ex)continue;const j=JSON.stringify(r);if(NV.os[r.os]!==j){NV.os[r.os]=j;
-      if(j.includes('"idb:')){const c=JSON.parse(j),q=nvQuem();fotosResolve(c).then(()=>{const cj=JSON.stringify(c);if(!cj.includes('"idb:'))NaveNuvem.salvarOS(r.os,c,q);else{NV.os[r.os]=null;console.error('nuvem: foto não encontrada no aparelho',r.os);}});}
-      else NaveNuvem.salvarOS(r.os,JSON.parse(j),nvQuem());}}
+  try{for(const r of S.regs){if(r.ex)continue;const j=canon(r);if(NV.os[r.os]!==j){NV.os[r.os]=j;
+      if(j.includes('"idb:'))nvManda(r.os,j,nvQuem());else NaveNuvem.salvarOS(r.os,JSON.parse(j),nvQuem());}}
     const l=JSON.stringify(nvLoja());if(NV.loja!==l&&NaveNuvem.status().pronto){NV.loja=l;NaveNuvem.salvarEstado('loja',JSON.parse(l),nvQuem());}}catch(e){console.error('nuvem',e);}}
 function nuvemRecebe(tipo,k,d){const lote=!!(window.NaveNuvem&&NaveNuvem._S.lote);
   if(tipo==='lote'){S.nvAplicando=true;try{S.regs.sort((a,b)=>(b.data||0)-(a.data||0));atualizaPend();if(S.tela==='os')renderOS();else if(S.tela==='fila')renderFila();grava();}finally{S.nvAplicando=false;}return;}
   if(!d)return;S.nvAplicando=true;try{
-  if(tipo==='os'){if(NV.os[k]===JSON.stringify(d))return;migra(d);const i=S.regs.findIndex(r=>r.os===k);
+  if(tipo==='os'){const jd=canon(d),rf=vaIds(jd);if(rf.length)NV.srv.set(k,new Set(rf));else NV.srv.delete(k);if(NV.os[k]===jd)return;migra(d);if(S.osAberta===k&&rf.length){fotosJa(d);S._fotoTentou&&S._fotoTentou.delete(k);}const i=S.regs.findIndex(r=>r.os===k);
     if(i>=0)S.regs[i]=d;else{S.regs.push(d);if(!lote)S.regs.sort((a,b)=>(b.data||0)-(a.data||0));}
-    NV.os[k]=JSON.stringify(d);delete S.salvas[k];VA.rem[k]={fim:true};if(temVenda()&&S.os===k)vaSaiDaTela(k,d.cancelada?'Venda cancelada':'Venda concluída','A '+k+' já foi '+(d.cancelada?'cancelada':'concluída')+' em outro aparelho.');
+    NV.os[k]=canon(d);delete S.salvas[k];VA.rem[k]={fim:true};if(temVenda()&&S.os===k)vaSaiDaTela(k,d.cancelada?'Venda cancelada':'Venda concluída','A '+k+' já foi '+(d.cancelada?'cancelada':'concluída')+' em outro aparelho.');
     const e=EQUIPE.find(x=>k.startsWith('OS'+x[3]));if(e){const n=parseInt(k.slice(2+e[3].length,6+e[3].length),10);if(n>(S.seq[e[0]]||0))S.seq[e[0]]=n;}
     if(!lote){atualizaPend();if(S.tela==='os')renderOS();}
     if(S.tela==='os');else if(S.tela==='osd'&&S.osAberta===k&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('input,textarea,select,#edFaltas')))abrirOS(k);}
@@ -4046,7 +4085,7 @@ function nuvemRecebe(tipo,k,d){const lote=!!(window.NaveNuvem&&NaveNuvem._S.lote
     const vis=new Set(),log=[];for(const x of [...(d.log||[]),...S.log]){const c=x[0]+'|'+x[1]+'|'+x[2];if(!vis.has(c)){vis.add(c);log.push(x);}}
     S.log=log.sort((a,b)=>b[0]-a[0]).slice(0,400);NV.loja=JSON.stringify(nvLoja());if(S.tela==='fila')renderFila();}
   else if(tipo==='estado'&&String(k).startsWith('venda:'))vaRecebe(String(k).slice(6),d);
-  else if(tipo==='estado'&&String(k).startsWith('foto:')){const id=String(k).slice(5);if(d.u){VA.fot[id]=1;FOTOS.set(id,d.u);FOTO_ID.set(d.u,id);idbPut(id,d.u).catch(()=>{});Object.values(S.salvas).forEach(x=>{if(JSON.stringify(x).includes(id))fotosResolve(x).catch(()=>{});});}}
+  else if(tipo==='estado'&&String(k).startsWith('foto:')){const id=String(k).slice(5);if(d.u){VA.fot[id]=1;fotoNova(id,d.u);Object.values(S.salvas).forEach(x=>{if(JSON.stringify(x).includes(id))fotosResolve(x).catch(()=>{});});}}
   else if(tipo==='estado'&&String(k).startsWith('orc:')){const id=String(k).slice(4);if(!(S.orc&&S.orc.id===id)){S.orcs[id]=d;orcGrava(false);if(S.tela==='prod')renderOrcs();}}
   else if(tipo==='estado'&&k==='prazos'){S.prazo=d;try{localStorage.setItem('nave-prazos-v1',JSON.stringify(d));}catch(_){}}
   if(!lote)grava();}catch(e){console.error('nuvem',e);}finally{S.nvAplicando=false;}}
@@ -4058,9 +4097,7 @@ function carrega(){try{const x=JSON.parse(localStorage.getItem(BASE)||'null');if
   /* troca "idb:código" pela foto de verdade */
   const refs=[];const anda=(o)=>{if(Array.isArray(o))o.forEach((v,i)=>{if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,i]);else if(v&&typeof v==='object')anda(v);});
     else if(o&&typeof o==='object')for(const k in o){const v=o[k];if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,k]);else if(v&&typeof v==='object')anda(v);}};
-  anda(S.regs);anda(S.salvas);if(refs.length)Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);o[k]=u;}});})).then(()=>{
-    /* 18/12: trocar "idb:" pela foto não é mudança da OS: não reenviar ao banco (antes reenviava todas as OS com foto a cada abertura do app) */
-    for(const r of S.regs){const j=NV.os[r.os];if(j&&j.includes('"idb:')&&JSON.stringify(r,(k,v)=>typeof v==='string'&&v.startsWith('data:image')&&FOTO_ID.has(v)?'idb:'+FOTO_ID.get(v):v)===j)NV.os[r.os]=JSON.stringify(r);}
+  /* as fotos das OS não são mais postas todas na memória ao abrir o app: vêm quando a OS é aberta */anda(S.salvas);if(refs.length)Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);o[k]=u;}});})).then(()=>{
     if(S.tela==='osd'&&S.osAberta&&!document.activeElement?.closest?.('#edFaltas'))abrirOS(S.osAberta);}).catch(()=>{});}
 function sinc(r){if(!r.grau){r.etapa=4;return;}const F=r.fichas||[];if(!F.length)return;F.forEach(f=>{if(f.st==null)f.st=0;normalizaFicha(f);});
   const m=Math.min(...F.map(f=>f.st));r.entregue=F.every(f=>f.st>=3);r.etapa=r.entregue?4:m>=2?(r.arrumado?3:2):m>=1?1:0;}
@@ -4075,7 +4112,7 @@ const NUVEM_ID='nuvem-2026-12-07';
 try{if(localStorage.getItem('nave-nuvem-inicio')!==NUVEM_ID){const old=localStorage.getItem(BASE);if(old)localStorage.setItem('nave-base-antes-nuvem',old);
   localStorage.removeItem(BASE);localStorage.setItem('nave-nuvem-inicio',NUVEM_ID);}}catch(_){}
 carrega();S.regs.forEach(migra);
-S.regs.forEach(r=>{NV.os[r.os]=JSON.stringify(r);});NV.loja=JSON.stringify(nvLoja());arqCarrega();
+S.regs.forEach(r=>{NV.os[r.os]=canon(r);});NV.loja=JSON.stringify(nvLoja());arqCarrega();
 /* 19/12/2026: cupom que ficou sem resposta da Sefaz é reenviado sozinho (sem duplicar) */
 setInterval(()=>{try{window.NaveCupom&&NaveCupom.fila();}catch(_){}},300000);
 if(window.NaveNuvem){NaveNuvem.reservar(EQUIPE.map(e=>e[3]).concat(Object.values(GER).map(g=>g[3])));NaveNuvem.iniciar({aoMudar:nuvemRecebe});let _nvP=false;NaveNuvem.aoStatus(st=>{if(st.pronto&&!_nvP){_nvP=true;nuvemEnvia();carregaPins();hiApi({p_aba:'contar'}).catch(()=>{});setTimeout(()=>{try{iaCarregaCfg();}catch(e){}},0);}});}S.minhas=false;S.ger=null;
@@ -4747,7 +4784,8 @@ function abrirOS(os){
   if(!r){if(!window.NaveNuvem||S._trazendo===os)return;S._trazendo=os;osTraz(os).then(x=>{S._trazendo=null;if(x)abrirOS(os);else folha('Não consegui abrir a '+os,'Ela é antiga e está guardada no banco. Confira a internet e tente de novo.',[{html:'<div><b>Fechar</b></div>',on:fechaSheet}]);});return;}
   if(r.cancelada)return telaCancelada(r);
   S._fotoTentou=S._fotoTentou||new Set();
-  if(!S._fotoTentou.has(os)&&JSON.stringify(r).includes('"idb:')&&!S._fotoAbrindo){S._fotoAbrindo=os;S._fotoTentou.add(os);const j0=NV.os[os];fotosResolve(r).then(()=>{if(j0===NV.os[os])NV.os[os]=JSON.stringify(r);S._fotoAbrindo=null;if(S.osAberta===os&&S.tela==='osd')abrirOS(os);}).catch(()=>{S._fotoAbrindo=null;});}S.osAberta=os;S.acertoMeio=S.acertoMeio||'Pix';const op=opAtual();
+  if(!S._fotoTentou.has(os)&&JSON.stringify([r.fotos,r.recFotos]).includes('"idb:')){S._fotoTentou.add(os);S._fotoErro=null;fotosDaOS(r).catch(()=>false).then(ok=>{if(!ok&&S.osAberta===os)S._fotoErro=os;
+      const a=S.regs.find(x=>x.os===os);if(a&&a!==r)fotosJa(a);if(a&&S.osAberta===os&&S.tela==='osd')document.querySelectorAll('#osd [data-ftx]').forEach(el=>{const [c,k]=el.dataset.ftx.split(':'),u=(a[c]||[])[+k];if(u)el.outerHTML=fotoHTML(u,el.dataset.alt,el.dataset.ftx);});});}S.osAberta=os;S.acertoMeio=S.acertoMeio||'Pix';const op=opAtual();
   sinc(r);const sd=saldoDe(r),pago=pagoDe(r);
   const F=r.fichas||[],vol=F.filter(f=>f.st>=2).length;const FL=faltasOS(r);
   $('osd').innerHTML=`${r.entBaixa&&saldoDe(r)>0?`<div class="faltabox" style="margin-bottom:12px"><b>⚠ Entrada de ${r.entBaixa.pct}% (abaixo de 30%)</b><div><span>Fechada por ${esc(pessoa(r.entBaixa.por)[1])}. A comissão desta venda só conta quando o cliente pagar.</span></div></div>`:''}${r.semPag?`<div class="faltabox" style="margin-bottom:12px"><b>${r.perdida?'✕ Venda perdida':'⏳ Cliente ainda não pagou'}${r.semPagMotivo?' · '+esc(r.semPagMotivo):''}</b><div><span>${r.perdida?'Passou de '+SEMPAG_DIAS+' dias sem pagamento. Se o cliente voltar, registre o pagamento abaixo que a venda volta a valer.':'Guardada em '+fmtData(r.semPagDesde||r.data)+'. A ficha do laboratório e a via do cliente liberam quando ele pagar. Vira venda perdida em '+Math.max(0,SEMPAG_DIAS-Math.floor((Date.now()-(r.semPagDesde||r.data))/864e5))+' dia(s).'}</span></div><div class="chips" style="margin-top:8px"><button class="chip on" type="button" id="spZap">💬 Chamar no WhatsApp</button></div></div>`:''}
@@ -4792,8 +4830,8 @@ function abrirOS(os){
     <div class="pgl">${r.pags.map(p=>`<div class="pgi"><span>✓ ${p.meio}${p.meio==='Crédito'?' · '+p.parc+'x':''}</span><b>${brl(p.valor)}</b></div>`).join('')}</div>
     <div class="note">Pago ${brl(pago)}${sd>0?' · falta '+brl(sd):' · quitado'}</div>
   </div>
-  ${(r.recFotos||[]).length?`<div class="sec"><header><h2>Receita anexada</h2><span class="tag t-mute">${r.recFotos.length} foto${r.recFotos.length>1?'s':''}</span></header><div class="fotos">${r.recFotos.map(u=>`<a class="ft" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Foto da receita"></a>`).join('')}</div></div>`:''}
-  ${(r.fotos||[]).length?`<div class="sec"><header><h2>Fotos da armação no rosto</h2></header><div class="fotos">${r.fotos.map(u=>`<a class="ft" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Foto da armação no rosto"></a>`).join('')}</div></div>`:''}
+  ${(r.recFotos||[]).length?`<div class="sec"><header><h2>Receita anexada</h2><span class="tag t-mute">${r.recFotos.length} foto${r.recFotos.length>1?'s':''}</span></header><div class="fotos">${r.recFotos.map((u,k)=>fotoHTML(u,'Foto da receita','recFotos:'+k)).join('')}</div></div>`:''}
+  ${(r.fotos||[]).length?`<div class="sec"><header><h2>Fotos da armação no rosto</h2></header><div class="fotos">${r.fotos.map((u,k)=>fotoHTML(u,'Foto da armação no rosto','fotos:'+k)).join('')}</div></div>`:''}
   ${(r.eventos||[]).length?`<div class="sec"><header><h2>Histórico</h2></header><div class="kv hist">${r.eventos.map(([t,e])=>`<span>${new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span><b class="${corEv(e)}">${e}</b>`).join('')}</div></div>`:''}`;
   show('osd');ajustaPrev();grava();
   const ev=(t,p)=>{(r.eventos=r.eventos||[]).push([Date.now(),t+' · '+p[1]]);};
