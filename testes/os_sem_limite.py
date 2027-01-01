@@ -29,31 +29,31 @@ def lista_reg(u):
     so_leve = 'os_leve' in u
     if ('os_aberta' in f or 'os_data' in f or so_leve) and T['velho']: return 400, {'code': '42703', 'message': 'column does not exist'}
     m = re.search(r'os_data\.gte\.(\d+)', f);
-    if m: L = [x for x in L if x['c']['aberta'] or x['dados']['data'] >= int(m[1])]
+    if m: L = [x for x in L if x['c']['aberta'] or x['dados'].get('data', 0) >= int(m[1])]
     if 'os' in p: L = [x for x in L if x['os'] == p['os'][0][3:]]
     if 'atualizado_em' in p: L = [x for x in L if x['atualizado_em'] > p['atualizado_em'][0][3:].replace('Z', '')]
     m = re.search(r'atualizado_em\.gt\."([^"]+)".*?os\.gt\."([^"]+)"', f)
     if m: L = [x for x in L if (x['atualizado_em'], x['os']) > (m[1], m[2])]
     L.sort(key=lambda x: (x['atualizado_em'], x['os']), reverse='desc' in p.get('order', [''])[0]); return 200, [{k: (leve(v) if so_leve and k == 'dados' else v) for k, v in x.items() if k != 'c'} for x in L[:min(1000, int(p.get('limit', ['1000'])[0]))]]
 def filtra(b, tira_abertas):
-    q = lim((b.get('p_busca') or '').strip()); L = [x for x in REG.values() if (not q or q in x['c']['busca'] or x['dados']['dona'] in (b.get('p_donas') or [])) and (not b.get('p_dona') or x['dados']['dona'] == b['p_dona'])]
-    return sorted([x for x in L if not tira_abertas or (not x['c']['aberta'] and x['dados']['data'] < b['p_corte'])], key=lambda x: (-x['dados']['data'], x['os']))
+    q = lim((b.get('p_busca') or '').strip()); L = [x for x in REG.values() if (not q or q in x['c']['busca'] or x['dados'].get('dona') in (b.get('p_donas') or [])) and (not b.get('p_dona') or x['dados'].get('dona') == b['p_dona'])]
+    return sorted([x for x in L if not tira_abertas or (not x['c']['aberta'] and x['dados'].get('data', 0) < b['p_corte'])], key=lambda x: (-x['dados'].get('data', 0), x['os']))
 def pagina(L, b):
     if b.get('p_apos_data'): i = next(i for i, x in enumerate(L) if x['os'] == b['p_apos_os']); L = L[i + 1:]
     n = b.get('p_limite') or 50; return L[:n], len(L) > n
 def rpc(nome, b):
     if T['velho']: return 404, {'code': 'PGRST202'}
     if nome == 'os_historico':
-        L = filtra(b, True); c = lambda f: sum(1 for x in L if f(x)); n = None if b.get('p_apos_data') else {'entregue': c(lambda x: x['c']['fase'] == 3), 'nf': c(lambda x: x['c']['fase'] != 4 and not x['dados']['nf']), 'cancelada': c(lambda x: x['c']['fase'] == 4)}
-        a = b.get('p_aba'); P, m = pagina([x for x in L if a is None or (a == 'entregue' and x['c']['fase'] == 3) or (a == 'nf' and x['c']['fase'] != 4 and not x['dados']['nf']) or (a == 'cancelada' and x['c']['fase'] == 4)], b); return 200, {'n': n, 'mais': m, 'itens': [{k: v for k, v in x['dados'].items() if k not in ('fotos', 'recFotos', 'rasc')} for x in P]}
+        L = filtra(b, True); c = lambda f: sum(1 for x in L if f(x)); n = None if b.get('p_apos_data') else {'entregue': c(lambda x: x['c']['fase'] == 3), 'nf': c(lambda x: x['c']['fase'] != 4 and not x['dados'].get('nf')), 'cancelada': c(lambda x: x['c']['fase'] == 4)}
+        a = b.get('p_aba'); P, m = pagina([x for x in L if a is None or (a == 'entregue' and x['c']['fase'] == 3) or (a == 'nf' and x['c']['fase'] != 4 and not x['dados'].get('nf')) or (a == 'cancelada' and x['c']['fase'] == 4)], b); return 200, {'n': n, 'mais': m, 'itens': [{k: v for k, v in x['dados'].items() if k not in ('fotos', 'recFotos', 'rasc')} for x in P]}
     if nome == 'os_fotos': F_ = fotos_de(REG[b['p_os']]['dados']); return 200, {k: v for k, v in F_.items() if k in b['p_refs']}
-    if nome == 'os_vendido': o = {}; [o.__setitem__(x['dados']['dona'], o.get(x['dados']['dona'], 0) + x['dados']['total']) for x in REG.values() if b['p_de'] <= x['dados']['data'] < b['p_ate'] and not x['dados'].get('semPag')]; return 200, o
+    if nome == 'os_vendido': o = {}; [o.__setitem__(x['dados']['dona'], o.get(x['dados']['dona'], 0) + x['dados']['total']) for x in REG.values() if b['p_de'] <= x['dados'].get('data', 0) < b['p_ate'] and not x['dados'].get('semPag')]; return 200, o
     if nome == 'ges_os_lista':
         L = filtra(b, False); f = b['p_fase']; n = {}; [n.__setitem__(str(x['c']['fase']), n.get(str(x['c']['fase']), 0) + 1) for x in L]; pe = [x for x in L if x['c']['fase'] == 3 and x['c']['aberta']]
-        P, m = pagina(pe if f == 'pend' else [x for x in L if (x['c']['fase'] != 4 if f == 'todas' else str(x['c']['fase']) == f)], b); return 200, {'n': n, 'atr': 0, 'pend': len(pe), 'mais': m, 'itens': [{'os': x['os'], 'data': x['dados']['data'], 'cli': x['dados']['cli']['nome'], 'dona': x['dados']['dona'], 'fase': x['c']['fase'], 'desde': x['dados']['data'], 'eventos': x['dados']['eventos']} for x in P]}
+        P, m = pagina(pe if f == 'pend' else [x for x in L if (x['c']['fase'] != 4 if f == 'todas' else str(x['c']['fase']) == f)], b); return 200, {'n': n, 'atr': 0, 'pend': len(pe), 'mais': m, 'itens': [{'os': x['os'], 'data': x['dados'].get('data', 0), 'cli': (x['dados'].get('cli') or {}).get('nome'), 'dona': x['dados'].get('dona'), 'fase': x['c']['fase'], 'desde': x['dados'].get('data', 0), 'eventos': x['dados'].get('eventos', [])} for x in P]}
     if nome == 'ges_os_resumo': return 200, {'n': 3, 'vendido': 600, 'recebido': 300, 'por': {'juliana': 3}, 'atras': 1, 'prontas': 0, 'lab': [{'os': 'OSJU0001HO1', 'cli': 'Cliente <b>x</b>', 'prod': 'Lente', 'dona': 'juliana', 'data': AG - 90 * DIA, 'st': 1, 'dias': 90}], 'sempag_n': 2, 'sempag': ['Ana <i>', None], 'fiscal_n': 4, 'fiscal': ['OSJU0003'], 'abertas': 9}
     if nome in ('ges_os_dia', 'ges_os_eventos'): return 200, []
-    if nome == 'ges_os_notas': x = REG[max(REG, key=lambda o: REG[o]['dados']['data'])]; d = x['dados']; return 200, {'n': {'vendas': 98000, 'pend': 12, 'entregues': 40, 'com': 10, 'emitidas': 5000, 'recusadas': 2}, 'mais': True, 'itens': [{'os': x['os'], 'data': d['data'], 'entregue': True, 'cli': d['cli'], 'total': d['total'], 'pags': d['pags'], 'fiscal': {'itens': [{}], 'pend': []}, 'nota': {'status': 'autorizado', 'numero': 77, 'ambiente': 'producao'}}]}
+    if nome == 'ges_os_notas': x = REG[max(REG, key=lambda o: REG[o]['dados'].get('data', 0))]; d = x['dados']; return 200, {'n': {'vendas': 98000, 'pend': 12, 'entregues': 40, 'com': 10, 'emitidas': 5000, 'recusadas': 2}, 'mais': True, 'itens': [{'os': x['os'], 'data': d['data'], 'entregue': True, 'cli': d['cli'], 'total': d['total'], 'pags': d['pags'], 'fiscal': {'itens': [{}], 'pend': []}, 'nota': {'status': 'autorizado', 'numero': 77, 'ambiente': 'producao'}}]}
     return None
 def rota(rt):
     q = rt.request; u = q.url
@@ -104,6 +104,8 @@ if not API:
         d.update(os=o, sub=[sub], data=AG - 400 * DIA, total=500, pags=[{'meio': 'Pix', 'valor': pg}], etapa=4 if st == 3 else 1, eventos=[[AG - 400 * DIA, 'Venda concluída por Juliana']], nf=True, fotos=[fotof(RF, 'rosto')], recFotos=[fotof(RF, 'receita')], semPag=False, perdida=False); d['cli']['nome'] = nome; d['fichas'][0].update(os=o, sub=sub, st=st, cliente=nome); d['fichas'][0].pop('ass', None)
         if st == 3: d['entregue'] = True; d['fichas'][0]['tEnt'] = AG - 390 * DIA
         poe(o, d, time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime((AG - 390 * DIA) / 1000)) + '.000+00:00')
+    BASE_ = {'fichas': [], 'pags': [], 'total': 0, 'sub': [], 'cli': {'nome': '', 'tel': '', 'cpf': ''}, 'os': '', 'data': 0, 'dona': '', 'nf': False, 'eventos': []}
+    for o, d in (('OSVOL00001', {'os': 'OSVOL00001', 'teste': True, 'total': 101}), ('OSHM0001', {'v': 'B', 'total': 100}), ('OSHB01', {'os': 'OSHB01', 'pags': [{'meio': 'Dinheiro', 'valor': 9.9}], 'total': 9.9})): poe(o, dict(BASE_, **dict(d, os=o)), '2025-01-01T00:00:00.000+00:00'); REG[o]['dados'] = d  # registros incompletos, como os do banco de homologação
     AB = {o for o, x in REG.items() if x['c']['aberta']}; CORTE = None
 with sync_playwright() as pw:
     nav = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox', '--js-flags=--expose-gc', '--enable-precise-memory-info'])
@@ -141,8 +143,8 @@ with sync_playwright() as pw:
     ok(REG['OSJU9002']['versao'] == 1, 'só abrir não regrava a OS'); p.evaluate("(()=>{const r=S.regs.find(r=>r.os==='OSJU9002');r.fichas[0].ass=[{n:1,t:Date.now(),tEnt:null}];r.fichas[0].st=0;r.fichas[0].tEnt=null;sinc(r);grava();})()"); p.wait_for_timeout(1500)
     ok(REG['OSJU9002']['versao'] == 2 and REG['OSJU9002']['c']['aberta'] and len(REG['OSJU9002']['dados']['fotos']) == 1 and not p.evaluate("NaveNuvem.recusados().length"), 'reaberta em assistência: gravada sem conflito, sem perder a foto, volta a ser pendência')
     p.evaluate("$('osq').value=''"); poe('OSJU9002', dict(REG['OSJU9002']['dados'], fichas=[dict(REG['OSJU9002']['dados']['fichas'][0], st=3, tEnt=AG, ass=[])], etapa=4)); p.evaluate("NaveNuvem.sincronizar()"); p.wait_for_timeout(1200); ok(p.evaluate("(S.regs.find(r=>r.os==='OSJU9002')||{}).etapa") == 4, 'mudança feita em outro aparelho numa OS antiga chega a este')
-    vel = next(o for o, x in REG.items() if not x['c']['aberta'] and x['c']['fase'] == 3 and x['dados']['data'] < CORTE and o not in tem and x['dados']['sub'] and o != 'OSJU9002'); p.evaluate("c=>processaQR('NAVE:'+c)", REG[vel]['dados']['sub'][0]); p.wait_for_timeout(1500); ok(vel in p.inner_text('#sheet') and 'não encontrada' not in p.inner_text('#sheet'), 'QR de óculos antigo encontra a OS no banco'); p.evaluate("fechaSheet()")
-    cn = next(x for o, x in REG.items() if not x['c']['aberta'] and x['c']['fase'] == 3 and x['dados']['data'] < CORTE and o not in tem and o != vel); p.evaluate("abrirPasta('cli')") if p.evaluate("!!document.querySelector('.tabbar [data-tab=cli]')") else p.evaluate("document.querySelector('.tabbar [data-tab^=cl]').click()"); p.fill('#cliq', cn['dados']['cli']['nome']); p.wait_for_timeout(1500); ok(cn['dados']['cli']['nome'] in p.inner_text('#clilist'), 'cliente só com compra antiga aparece na busca de clientes')
+    ok(not er and {'OSVOL00001', 'OSHM0001'} <= tem, 'registro incompleto não derruba as telas'); vel = next(o for o, x in REG.items() if not x['c']['aberta'] and x['c']['fase'] == 3 and x['dados'].get('data', 9e15) < CORTE and o not in tem and x['dados']['sub'] and o != 'OSJU9002'); p.evaluate("c=>processaQR('NAVE:'+c)", REG[vel]['dados']['sub'][0]); p.wait_for_timeout(1500); ok(vel in p.inner_text('#sheet') and 'não encontrada' not in p.inner_text('#sheet'), 'QR de óculos antigo encontra a OS no banco'); p.evaluate("fechaSheet()")
+    cn = next(x for o, x in REG.items() if not x['c']['aberta'] and x['c']['fase'] == 3 and x['dados'].get('data', 9e15) < CORTE and o not in tem and o != vel); p.evaluate("abrirPasta('cli')") if p.evaluate("!!document.querySelector('.tabbar [data-tab=cli]')") else p.evaluate("document.querySelector('.tabbar [data-tab^=cl]').click()"); p.fill('#cliq', cn['dados']['cli']['nome']); p.wait_for_timeout(1500); ok(cn['dados']['cli']['nome'] in p.inner_text('#clilist'), 'cliente só com compra antiga aparece na busca de clientes')
     p.evaluate("([n,t])=>[...document.querySelectorAll('#clilist [data-ck]')].find(b=>b.dataset.ck===norm(n)+'|'+t).click()", [cn['dados']['cli']['nome'], cn['dados']['cli']['tel']]); p.wait_for_timeout(900); ok(cn['os'] in p.inner_text('#clid'), 'ficha do cliente mostra a compra antiga: ' + p.inner_text('#clid')[:150])
     ok(p.evaluate("(()=>{campeaMesPassado();return 1})()") and (p.wait_for_timeout(700) or True) and any(x[1].endswith('os_vendido') for x in PED), 'troféu do mês passado soma no banco')
     T['rede'] = False; p.evaluate("NaveNuvem.sincronizar()"); p.wait_for_timeout(500); aba(p, 1); ok(conta(p, 1) == sum(1 for x in REG.values() if x['c']['fase'] == 1), 'sem internet: as em aberto continuam todas na tela'); p.evaluate("$('osq').value='antiga'"); aba(p, 4); p.wait_for_timeout(700); ok('Sem conexão' in p.inner_text('#oslist'), 'sem internet: avisa que as antigas podem estar incompletas'); T['rede'] = True

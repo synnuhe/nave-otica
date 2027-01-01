@@ -88,6 +88,17 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 
 ---
 
+### BD-024 · Banco · P1 · ANTES-OPERAÇÃO-COMERCIAL (obrigatória, decisão do Synnuhê de 31/12/2026) · Consolidado no pull request 20 · 29/12/2026
+- **Defeito comprovado:** cada alteração de OS ou de `estado` deixa uma linha falsa no histórico. Uma gravação + uma alteração dão `INSERT v1, INSERT v1, UPDATE v2`. Confirmado no histórico real (só leitura) e reproduzido na homologação.
+- **Causa:** os gatilhos de histórico eram BEFORE; o app grava com upsert e o BEFORE INSERT dispara antes de o banco ver que a linha já existe.
+- **Impacto:** nenhuma OS errada nem perdida; o histórico fica maior e confunde a leitura de "quem mexeu". As linhas falsas antigas ficam como estão.
+- **Correção:** o histórico passa a AFTER; a versão e a hora são carimbadas por gatilhos BEFORE separados. App, conflito 409 e permissões não mudam.
+- **Fotos (01/01/2027):** cada foto fica guardada uma vez em `registros_fotos`; a linha do histórico leva o código. `os_hist_completa(id)` devolve a OS inteira, com as fotos daquele momento. Linhas antigas não mudam.
+- **Compatibilidade com o pull request 20:** os gatilhos foram juntados e a ordem testada: confere versão, sobe versão, repõe fotos (antes de gravar) e histórico (depois de gravar).
+- **Medido** (40 OS por dia, 300 dias, 9 gravações por OS, fotos no peso real): de 3,8 MB para 0,47 MB por OS. Banco em 1, 5 e 10 anos: 46, 229 e 457 GB antes; 6, 30 e 59 GB agora.
+- **Cópia independente:** as fotos, receitas e o histórico estão dentro do Postgres, então entram no `pg_dump` e no backup diário. Restauração conferida com `testes/banco/teste_copia.py`. Storage: vazio.
+- **Arquivos:** `supabase/propostas/PROPOSTA_20261231_os_sem_limite.sql` e `_DESFAZER.sql` (os do pull request 16 ficam preservados na branch dele). Testes: `testes/historico_banco.py`, `testes/volume/projeta_historico.py`.
+
 ### VEN-001 · Vendas · P1 · ANTES-CONSOLIDAÇÃO · Concluído e implantado · 21/12/2026
 - **Defeito comprovado [L] (teste T11 falha sem a correção):** um aparelho que **já tinha OS guardadas** antes da migração relê o banco para aprender as versões.
   Durante essa releitura (segundos), editar uma OS antiga cuja versão ele ainda não conhece mandava a gravação **sem conferir versão**: se outro aparelho tivesse
@@ -139,10 +150,11 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
 - **Caixa:** `_caixa_acum` relia todas as OS, com as fotos, a cada consulta. Agora soma uma coluna pronta; valor conferido igual.
 - **Prova:** Supabase de homologação com 20.000 OS fictícias (31/12/2026, `testes/evidencias-banco.json`); réplica local com até 100.000 sem foto e 20.000 com fotos no peso real (3,3 GB):
   aparelho novo baixa 3,2 MB, 1.614 OS, 20 MB de memória. Permanentes: `testes/banco/teste_os_sem_limite.py`, `testes/os_sem_limite.py`, T16 de `testes/nuvem-auditoria.test.mjs`; `testes/volume/` mede.
-- **Falta:** teste do Synnuhê em iPhone de verdade na NAVE TESTE (o Safari não pôde ser simulado), OK das telas que mudaram, autorização para o banco principal e para publicar.
-  Ordem: primeiro o banco, depois o app. Para voltar: primeiro o app, depois o DESFAZER, e em cada aparelho "Zerar" (baixa de novo do banco), porque a versão antiga não entende o código da foto.
-- **Limitação que continua (ver BD-024):** o histórico guarda a OS inteira, com as fotos, a cada gravação, e grava em dobro. Medido: 2,8 MB por OS com 9 gravações, cerca de 110 MB por dia com 40 OS.
-  Precisa ser resolvido antes da operação comercial. Não entrou aqui por ser de outra frente (pull request 16).
+- **Consolidado com o BD-024 (01/01/2027, autorizado pelo Synnuhê em 31/12/2026, 23h16):** uma migração só (`PROPOSTA_20261231_os_sem_limite.sql`) e uma versão só para testar.
+- **Falta:** teste do Synnuhê em iPhone de verdade na NAVE TESTE (roteiro em `central.html`), OK das telas que mudaram, autorização para o banco principal e para publicar. Ordem: primeiro o banco, depois o app.
+- **Volta segura:** publicar a branch `recuperacao/volta-os-sem-limite` (a versão oficial de 30/12 + um ajuste). Não zera aparelho: fila, vendas abertas e OS feitas sem internet continuam, e o aparelho relê o que falta.
+  O banco novo FICA (serve às duas versões); o DESFAZER só depois, se necessário, e não apaga o guarda-fotos. Ensaio: `testes/volume/volta.py`. A versão antiga continua com o limite dela:
+  com muitas OS fica pesada, então depois das primeiras semanas de operação é preferível corrigir para a frente.
 
 ## B. DURANTE A IMPLANTAÇÃO
 

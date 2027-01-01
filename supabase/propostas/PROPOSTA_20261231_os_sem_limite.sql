@@ -1,7 +1,7 @@
-/* GES-003 (31/12/2026): OS sem limite. PROPOSTA — não aplicar no banco principal sem autorização específica do Synnuhê.
+/* GES-003 + BD-024 (pull requests 20 e 16, consolidados em 01/01/2027): OS sem limite, fotos sob demanda e histórico sem repetição. PROPOSTA — não aplicar no banco principal sem autorização específica do Synnuhê.
    O que faz: o próprio banco calcula, a cada gravação da OS, a situação dela (em aberto, fase, data, busca). As telas passam a pedir
    "todas as pendentes" e a paginar o histórico, em vez de baixar as últimas 500/1.000 OS.
-   Não muda nenhum dado das vendas, não cria tabela nem serviço. Colunas calculadas pelo Postgres: não há como ficarem desatualizadas.
+   Não muda nenhum dado das vendas, não cria serviço. Uma tabela nova (registros_fotos) guarda cada foto do histórico uma vez só. Colunas calculadas pelo Postgres: não há como ficarem desatualizadas.
    As funções auxiliares NUNCA dão erro com dado estranho (se dessem, a venda não seria gravada): valor inesperado vira "em aberto" = continua aparecendo.
    As funções de leitura usam a permissão de quem chama (as mesmas regras de acesso da tabela registros). Desfazer: PROPOSTA_20261231_os_sem_limite_DESFAZER.sql */
 begin;
@@ -68,11 +68,30 @@ exception when others then return d; end $$;
 
 /* o aparelho grava a OS só com os códigos das fotos que o banco já tem; aqui cada código volta a ser a foto, antes de gravar e antes do histórico.
    Código desconhecido fica como está (a venda nunca deixa de ser gravada por causa de foto). */
+/* ---------- histórico sem repetição (BD-024) ----------
+   Antes: cada gravação deixava a linha certa e mais uma linha falsa (o gatilho BEFORE INSERT do upsert dispara antes de o banco ver que a OS já existe),
+   e as duas guardavam todas as fotos de novo. Agora: uma gravação = uma linha, e cada foto fica guardada UMA vez em registros_fotos; a linha leva o código.
+   Nada do histórico antigo é alterado ou apagado. os_hist_completa(id) devolve a OS inteira, com as fotos, como era naquela gravação. */
+create table if not exists public.registros_fotos (os text not null, ref text not null, img text not null, em timestamptz not null default now(), primary key (os, ref));
+alter table public.registros_fotos enable row level security;
+revoke all on public.registros_fotos from public, anon, authenticated; grant select on public.registros_fotos to authenticated; grant select, insert on public.registros_fotos to service_role;
+drop policy if exists ler on public.registros_fotos; create policy ler on public.registros_fotos for select to authenticated using ((select public.tem_acesso()));
+
+create or replace function public._os_repoe(p_os text, d jsonb) returns jsonb language plpgsql stable security invoker set search_path to ''
+as $$ declare t text := d::text; f record; begin
+  if d is null or position('"idb:h' in t) = 0 then return d; end if;
+  for f in select g.ref, g.img from public.registros_fotos g where g.os = p_os loop t := replace(t, '"' || f.ref || '"', to_jsonb(f.img)::text); end loop;
+  return t::jsonb; end $$;
+create or replace function public.os_hist_completa(p_id bigint) returns jsonb language sql stable security invoker set search_path to ''
+as $$ select public._os_repoe(h.os, h.dados) from public.registros_hist h where h.id = p_id $$;
+revoke all on function public._os_repoe(text, jsonb), public.os_hist_completa(bigint) from public, anon; grant execute on function public._os_repoe(text, jsonb), public.os_hist_completa(bigint) to authenticated, service_role;
+
 create or replace function public.tg_registros_fotos() returns trigger language plpgsql security definer set search_path to ''
 as $$ declare t text; r text; f text; begin
   t := new.dados::text; if position('"idb:h' in t) = 0 then return new; end if;
   for r in select distinct m[1] from regexp_matches(t, '"(idb:h[0-9a-f]{32}_[0-9]+)"', 'g') m loop
     f := null; select i.img into f from public.registros g, public._os_imgs(g.dados) i where g.os = new.os and i.ref = r limit 1;
+    if f is null then select g.img into f from public.registros_fotos g where g.os = new.os and g.ref = r; end if;
     if f is null then select i.img into f from public.registros_hist h, public._os_imgs(h.dados) i where h.os = new.os and i.ref = r order by h.id desc limit 1; end if;
     if f is null then select e.dados->>'u' into f from public.estado e where e.chave = 'foto:' || substr(r, 5) and jsonb_typeof(e.dados->'u') = 'string'; end if;
     if f is not null then t := replace(t, '"' || r || '"', to_jsonb(f)::text); end if;
@@ -80,8 +99,38 @@ as $$ declare t text; r text; f text; begin
   new.dados := t::jsonb; return new;
 end $$;
 revoke all on function public.tg_registros_fotos() from public, anon, authenticated;
-/* ordem dos gatilhos (alfabética): confere a versão, repõe as fotos, grava o histórico */
+/* ordem dos gatilhos de registros: BEFORE a_versao (confere o conflito), b_carimba (sobe a versão), b_fotos (repõe as fotos); AFTER hist (registra o que foi gravado) */
 create trigger registros_b_fotos_tg before insert or update on public.registros for each row execute function public.tg_registros_fotos();
+
+create or replace function public.tg_registros_carimba() returns trigger language plpgsql set search_path to '' as $$
+begin new.versao := old.versao + 1; new.atualizado_em := now(); return new; end $$;
+revoke all on function public.tg_registros_carimba() from public, anon, authenticated;
+create trigger registros_b_carimba_tg before update on public.registros for each row execute function public.tg_registros_carimba();
+
+create or replace function public.tg_registros_hist() returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare r record; begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  insert into public.registros_fotos(os, ref, img) select r.os, i.ref, i.img from public._os_imgs(r.dados) i on conflict do nothing;
+  insert into public.registros_hist(os,dados,versao,operacao,por,aparelho) values (r.os,public._os_leve(r.dados),r.versao,tg_op,r.atualizado_por,r.aparelho);
+  return null;
+end $$;
+drop trigger if exists registros_hist_tg on public.registros;
+create trigger registros_hist_tg after insert or update or delete on public.registros for each row execute function public.tg_registros_hist();
+
+/* estado (venda aberta, fila, foto da venda em andamento): do mesmo jeito. A foto entra com o número da OS dela, e não se repete quando a venda é concluída */
+create or replace function public.tg_estado_carimba() returns trigger language plpgsql set search_path to '' as $$
+begin new.atualizado_em := now(); return new; end $$;
+revoke all on function public.tg_estado_carimba() from public, anon, authenticated;
+create trigger estado_carimba_tg before insert or update on public.estado for each row execute function public.tg_estado_carimba();
+create or replace function public.tg_estado_hist() returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare r record; begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  insert into public.registros_fotos(os, ref, img) select coalesce(r.dados->>'os', r.chave), i.ref, i.img from public._os_imgs(r.dados) i on conflict do nothing;
+  insert into public.estado_hist(chave,dados,por) values (r.chave,public._os_leve(r.dados),r.atualizado_por);
+  return null;
+end $$;
+drop trigger if exists estado_hist_tg on public.estado;
+create trigger estado_hist_tg after insert or update or delete on public.estado for each row execute function public.tg_estado_hist();
 
 /* dinheiro recebido na OS: mesma conta do caixa, guardada pronta */
 create or replace function public._os_dinheiro(d jsonb) returns numeric language sql immutable parallel safe set search_path to ''

@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-31 21:43';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><script>window.NAVE_VERSAO='2026-12-31 23:36';</script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4082,7 +4082,7 @@ function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;vaAgenda();
 function nuvemRecebe(tipo,k,d){const lote=!!(window.NaveNuvem&&NaveNuvem._S.lote);
   if(tipo==='lote'){S.nvAplicando=true;try{S.regs.sort((a,b)=>(b.data||0)-(a.data||0));atualizaPend();if(S.tela==='os')renderOS();else if(S.tela==='fila')renderFila();grava();}finally{S.nvAplicando=false;}return;}
   if(!d)return;S.nvAplicando=true;try{
-  if(tipo==='os'){const jd=canon(d),rf=vaIds(jd);if(rf.length)NV.srv.set(k,new Set(rf));else NV.srv.delete(k);if(NV.os[k]===jd)return;migra(d);if(S.osAberta===k&&rf.length){fotosJa(d);S._fotoTentou&&S._fotoTentou.delete(k);}const i=S.regs.findIndex(r=>r.os===k);
+  if(tipo==='os'){const jd=canon(d),rf=vaIds(jd);if(rf.length)NV.srv.set(k,new Set(rf));else NV.srv.delete(k);if(NV.os[k]===jd)return;if(!d.os)d.os=k;migra(d);if(S.osAberta===k&&rf.length){fotosJa(d);S._fotoTentou&&S._fotoTentou.delete(k);}const i=S.regs.findIndex(r=>r.os===k);
     if(i>=0)S.regs[i]=d;else{S.regs.push(d);if(!lote)S.regs.sort((a,b)=>(b.data||0)-(a.data||0));}
     NV.os[k]=canon(d);delete S.salvas[k];VA.rem[k]={fim:true};if(temVenda()&&S.os===k)vaSaiDaTela(k,d.cancelada?'Venda cancelada':'Venda concluída','A '+k+' já foi '+(d.cancelada?'cancelada':'concluída')+' em outro aparelho.');
     const e=EQUIPE.find(x=>k.startsWith('OS'+x[3]));if(e){const n=parseInt(k.slice(2+e[3].length,6+e[3].length),10);if(n>(S.seq[e[0]]||0))S.seq[e[0]]=n;}
@@ -4109,7 +4109,8 @@ function carrega(){try{const x=JSON.parse(localStorage.getItem(BASE)||'null');if
     if(S.tela==='osd'&&S.osAberta&&!document.activeElement?.closest?.('#edFaltas'))abrirOS(S.osAberta);}).catch(()=>{});}
 function sinc(r){if(!r.grau){r.etapa=4;return;}const F=r.fichas||[];if(!F.length)return;F.forEach(f=>{if(f.st==null)f.st=0;normalizaFicha(f);});
   const m=Math.min(...F.map(f=>f.st));r.entregue=F.every(f=>f.st>=3);r.etapa=r.entregue?4:m>=2?(r.arrumado?3:2):m>=1?1:0;}
-function migra(r){if(r.v===2)return;const old=r.etapa||0;
+/* registro incompleto (ensaio antigo, gravação de fora do app) nunca derruba a lista das outras OS */
+function migra(r){r.cli=r.cli||{};for(const k of ['pags','sub','fichas','itens','eventos','hist','avulsos'])if(!Array.isArray(r[k]))r[k]=[];r.data=+r.data||0;r.total=+r.total||0;if(r.v===2)return;const old=r.etapa||0;
   if(r.grau){const st=[0,1,1,2,2,2,3][old]??0;(r.fichas||[]).forEach(f=>{if(f.st==null)f.st=st;});if(old>=5)r.arrumado=r.arrumado||{t:r.data,por:r.dona};}
   r.v=2;sinc(r);}
 /* zerar a base uma única vez (pedido do Synnuhê em 04/12 para testar do zero); os prazos da gerência ficam */

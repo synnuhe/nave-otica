@@ -13,7 +13,7 @@ def ok(c, m):
 def con(bd=BD): c = psycopg2.connect(dbname=bd, **SERV); c.autocommit = True; return c
 def cria():
     c = con('postgres'); k = c.cursor(); k.execute('drop database if exists %s with (force)' % BD); k.execute('create database %s template nave_teste' % BD); c.close()
-    subprocess.run(['psql', '-qX', '-U', 'postgres', '-h', SERV['host'], '-d', BD, '-v', 'ON_ERROR_STOP=1', '-c', "insert into auth.users(id,email) values ('%s','loja@teste.invalid') on conflict do nothing; insert into public.acesso_loja(user_id,nome) values ('%s','Loja (teste)') on conflict do nothing; truncate public.registros, public.registros_hist" % (LOJA, LOJA)], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(['psql', '-qX', '-U', 'postgres', '-h', SERV['host'], '-d', BD, '-v', 'ON_ERROR_STOP=1', '-c', "insert into auth.users(id,email) values ('%s','loja@teste.invalid') on conflict do nothing; insert into public.acesso_loja(user_id,nome) values ('%s','Loja (teste)') on conflict do nothing; truncate public.registros, public.registros_hist, public.estado, public.estado_hist" % (LOJA, LOJA)], check=True, stdout=subprocess.DEVNULL)
 def sql(arq): subprocess.run(['psql', '-qX', '-U', 'postgres', '-h', SERV['host'], '-d', BD, '-v', 'ON_ERROR_STOP=1', '-f', arq], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def api(k, q, p=(), papel='authenticated', sub=LOJA):
     k.execute('begin'); k.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps({'sub': sub}),)); k.execute('set local role ' + papel)
@@ -74,7 +74,7 @@ for N in TAM:
         GV = "insert into public.registros(os,dados,versao_base,atualizado_por,aparelho) values (%s,%s,%s,'t','ap') on conflict (os) do update set dados=excluded.dados, versao_base=excluded.versao_base, aparelho=excluded.aparelho returning versao"
         le = lambda: (k.execute('select dados, versao from public.registros where os=%s', (o1,)), k.fetchone())[1]
         ed = dict(lv, obs='editada'); r = api(k, GV, (o1, json.dumps(ed), v1)); d2, v2 = le(); ok(r == [(v1 + 1,)] and d2 == dict(d1, obs='editada'), 'editar mandando só os códigos: o banco repõe as fotos, nada se perde')
-        k.execute('select dados from public.registros_hist where os=%s order by id desc limit 1', (o1,)); ok(k.fetchone()[0] == d2, 'o histórico guarda a OS com as fotos')
+        k.execute('select public.os_hist_completa(id), length(dados::text), count(*) over () from public.registros_hist where os=%s order by id desc limit 1', (o1,)); z = k.fetchone(); ok(z[0] == d2 and z[1] < 20000 and z[2] == 1, 'histórico: 1 gravação = 1 linha de %d KB, que devolve a OS inteira com as fotos' % (z[1] // 1024))
         nova = im[0][:-12] + 'Zm90b25vdmEx'; r = api(k, GV, (o1, json.dumps(dict(ed, fotos=lv['fotos'] + [nova], recFotos=[])), v2)); d3, v3 = le(); ok(d3['fotos'] == d1['fotos'] + [nova] and d3['recFotos'] == [], 'foto nova entra, foto tirada sai, as outras ficam')
         r = api(k, GV, (o1, json.dumps(ed), v1)); ok(isinstance(r, Exception) and 'conflito_versao' in str(r) and le()[1] == v3, 'aparelho atrasado continua sendo recusado')
         r = api(k, "insert into public.registros(os,dados) values (%s,%s) on conflict (os) do update set dados=excluded.dados", (o1, json.dumps(ed))); ok(le()[0]['recFotos'] == d1['recFotos'], 'foto tirada e gravada por cima de propósito: volta do histórico')
@@ -93,7 +93,7 @@ for N in TAM:
         est = '22222222-2222-4222-8222-222222222222'; ok(all(isinstance(api(k, q, papel='anon'), Exception) for q in ('select public.ges_os_lista()', 'select public.os_historico(1)', 'select public.ges_os_resumo(0)')), 'sem login: recusado')
         r = api(k, 'select public.ges_os_lista()', sub=est)[0][0]; r2 = api(k, 'select public.ges_os_resumo(0)', sub=est)[0][0]; ok(r['itens'] == [] and r['n'] is None and r2['abertas'] == 0, 'conta sem acesso à loja: não vê nada')
         k.execute("delete from public.registros where os like 'OSTE%'"); sql(PROP + '_DESFAZER.sql'); k.execute('select md5(string_agg(md5(os||dados::text),%s order by os)) from public.registros', ('|',)); depois = k.fetchone()[0]
-        k.execute("select count(*) from pg_proc where pronamespace='public'::regnamespace and (proname like '\\_os\\_%' or proname like 'ges\\_os\\_%' or proname in ('os_historico','os_vendido'))"); ok(antes == depois and k.fetchone()[0] == 0, 'desfazer devolve o banco como era e nenhuma venda mudou'); sql(PROP + '.sql'); ok(True, 'aplicar de novo depois de desfazer funciona')
+        k.execute("select count(*) from pg_proc where pronamespace='public'::regnamespace and proname <> '_os_repoe' and (proname like '\\_os\\_%' or proname like 'ges\\_os\\_%' or proname in ('os_historico','os_vendido'))"); ok(antes == depois and k.fetchone()[0] == 0, 'desfazer devolve o banco como era e nenhuma venda mudou (fica só o guarda-fotos do histórico)'); sql(PROP + '.sql'); ok(True, 'aplicar de novo depois de desfazer funciona')
     c.close(); os.unlink(tmp.name)
 c = con('postgres'); 
 if not os.environ.get('VOLUME_FICA'): c.cursor().execute('drop database if exists %s with (force)' % BD)
