@@ -1363,6 +1363,8 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   var S = { sessao: ler(K_SESSAO, null), fila: ler(K_FILA, []), sinc: ler(K_SINC, { registros: null, estado: null }),
             reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [],
             filaEm: +(localStorage.getItem(K_FILA_EM) || 0), filaPronta: false, novos: [], erroFila: false, recusados: ler(K_RECUSADOS, []) };
+  /* veio da versão nova: falta no aparelho o que ela deixava só no banco. Relê a lista inteira uma vez, sem apagar nada; a fila de envio e as vendas abertas ficam como estão */
+  try { if (localStorage.getItem('nave-hist-ok')) { S.reler = S.volta = true; delete S.sinc.carga; if (S.sinc.estadoCarga) { delete S.sinc.estadoCarga; S.sinc.estado = null; } } } catch (e) {}
 
   /* Fase 2 da auditoria (21/12/2026): sessão individual dada pelo SERVIDOR depois do PIN (pin_entrar). O token vai no
      cabeçalho x-nave-sessao; o banco decide o que cada pessoa pode fazer. Na Gestão fica só na aba (sessionStorage).
@@ -1376,7 +1378,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
   S.versoes = ler(K_VERSOES, null); S.versoesProntas = !!(S.versoes && S.versoes.__prontas); if (!S.versoes) S.versoes = {};
   S.temVersao = !!S.versoes.__temVersao;
   /* VEN-001 (21/12/2026): app fechado no meio da releitura → recomeça a releitura (antes ficava pela metade para sempre) */
-  S.reler = S.temVersao && !S.versoesProntas;
+  S.reler = S.volta || (S.temVersao && !S.versoesProntas);
   function gravarVersoes() { gravar(K_VERSOES, S.versoes); }
   function sessaoValida() { return !!(S.pinSess && S.pinSess.token && Date.parse(S.pinSess.expira_em) > Date.now()); }
   function cabecalhos() {
@@ -1556,8 +1558,10 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     if (desde && cheio[tabela] && cheio[tabela].k != null) /* continuação da página cheia: (hora, chave) depois da última linha lida — linhas com a mesma hora não se perdem */
       filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
     else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
-    var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
-    var linhas = await rest('GET', q);
+    /* VERSÃO DE RETORNO (01/01/2027): aparelho que já usou a versão "OS sem limite" tem códigos no lugar das fotos. Lê a OS do mesmo jeito (sem fotos); a foto vem ao abrir */
+    var leve = tabela === 'registros' && !S.semLeve, linhas, resto = '&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
+    try { linhas = await rest('GET', tabela + '?select=' + (leve ? 'os,versao,versao_base,atualizado_em,atualizado_por,aparelho,por_verificado,dados:os_leve' : '*') + resto, undefined, undefined); S.leve = leve || S.leve; }
+    catch (e) { if (!leve || e.status !== 400) throw e; S.semLeve = true; return puxar(tabela, chaveCol); }
     cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
     linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
@@ -1578,7 +1582,7 @@ mark.hl{background:rgba(255,208,48,.28);color:#FFE38A;border-radius:4px;padding:
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
     if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
     try { await enviar(); var n = await puxar('registros', 'os');
-      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); await enviar(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+      if (S.relendo && n < 500) { S.relendo = false; if (S.volta) { S.volta = false; try { localStorage.removeItem('nave-hist-ok'); } catch (e) {} } S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); await enviar(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();
@@ -3875,7 +3879,9 @@ function arqCarrega(){return arqTodos().then(L=>{if(!L.length)return;const tem=n
 function fotosResolve(obj){const refs=[];const anda=(o)=>{if(Array.isArray(o))o.forEach((v,i)=>{if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,i]);else if(v&&typeof v==='object')anda(v);});
     else if(o&&typeof o==='object')for(const k in o){const v=o[k];if(typeof v==='string'&&v.startsWith('idb:'))refs.push([o,k]);else if(v&&typeof v==='object')anda(v);}};
   anda(obj);if(!refs.length)return Promise.resolve(false);
-  return Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);const u=FOTOS.get(id);if(u){o[k]=u;return;}return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);o[k]=u;}});})).then(()=>true);}
+  return Promise.all(refs.map(([o,k])=>{const id=o[k].slice(4);const u=FOTOS.get(id);if(u){o[k]=u;return;}return idbGet(id).then(u=>{if(u){FOTOS.set(id,u);FOTO_ID.set(u,id);o[k]=u;}});})).then(()=>{ /* versão de retorno: foto que não está no aparelho vem do banco */
+    const falta=[...new Set(refs.map(([o,k])=>o[k]).filter(v=>/^idb:h/.test(v)))];if(!falta.length||!obj.os||!window.NaveNuvem)return true;
+    return NaveNuvem.api('POST','rpc/os_fotos',{p_os:obj.os,p_refs:falta}).then(m=>{refs.forEach(([o,k])=>{const c=o[k],u=(m||{})[c];if(u){const id=c.slice(4);FOTOS.set(id,u);FOTO_ID.set(u,id);idbPut(id,u).catch(()=>{});o[k]=u;}});return true;}).catch(()=>true);});}
 function grava(){try{let atual=null;try{vaMuda();if(temVenda())atual=Object.assign(snap(),{pessoaId:S.pessoa&&S.pessoa[0]});}catch(_){}
     const txt=JSON.stringify({regs:arqSepara(),seq:S.seq,fila:S.fila,log:S.log,st:S.st,salvas:S.salvas,atual},fotoRep);
     localStorage.setItem(BASE,txt);if(S.gravaErro){S.gravaErro=false;avisoGrava();}nuvemEnvia();return true;}
@@ -3886,12 +3892,13 @@ function nvQuem(){return S.pessoa?S.pessoa[1]:(S.ger?S.ger[1]||null:null);}
 function nvLoja(){return {fila:S.fila,st:S.st,log:S.log.slice(0,300)};}
 function nuvemEnvia(){if(!window.NaveNuvem||S.nvAplicando)return;vaAgenda();
   try{for(const r of S.regs){if(r.ex)continue;const j=JSON.stringify(r);if(NV.os[r.os]!==j){NV.os[r.os]=j;
-      if(j.includes('"idb:')){const c=JSON.parse(j),q=nvQuem();fotosResolve(c).then(()=>{const cj=JSON.stringify(c);if(!cj.includes('"idb:'))NaveNuvem.salvarOS(r.os,c,q);else{NV.os[r.os]=null;console.error('nuvem: foto não encontrada no aparelho',r.os);}});}
+      if(j.includes('"idb:')){const c=JSON.parse(j),q=nvQuem();fotosResolve(c).then(()=>{const cj=JSON.stringify(c);if(!cj.includes('"idb:')||!/"idb:[^h]/.test(cj))NaveNuvem.salvarOS(r.os,c,q); /* código de foto que o banco tem: o banco repõe */else{NV.os[r.os]=null;console.error('nuvem: foto não encontrada no aparelho',r.os);}});}
       else NaveNuvem.salvarOS(r.os,JSON.parse(j),nvQuem());}}
     const l=JSON.stringify(nvLoja());if(NV.loja!==l&&NaveNuvem.status().pronto){NV.loja=l;NaveNuvem.salvarEstado('loja',JSON.parse(l),nvQuem());}}catch(e){console.error('nuvem',e);}}
 function nuvemRecebe(tipo,k,d){if(!d)return;S.nvAplicando=true;try{
   if(tipo==='os'){if(NV.os[k]===JSON.stringify(d))return;migra(d);const i=S.regs.findIndex(r=>r.os===k);
     if(i>=0)S.regs[i]=d;else{S.regs.push(d);S.regs.sort((a,b)=>(b.data||0)-(a.data||0));}
+    if(S._fotoTentou)S._fotoTentou.delete(k); /* versão de retorno: chegou com códigos, procura as fotos de novo */
     NV.os[k]=JSON.stringify(d);delete S.salvas[k];VA.rem[k]={fim:true};if(temVenda()&&S.os===k)vaSaiDaTela(k,d.cancelada?'Venda cancelada':'Venda concluída','A '+k+' já foi '+(d.cancelada?'cancelada':'concluída')+' em outro aparelho.');
     const e=EQUIPE.find(x=>k.startsWith('OS'+x[3]));if(e){const n=parseInt(k.slice(2+e[3].length,6+e[3].length),10);if(n>(S.seq[e[0]]||0))S.seq[e[0]]=n;}
     atualizaPend();if(S.tela==='os')renderOS();

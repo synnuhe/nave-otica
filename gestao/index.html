@@ -234,6 +234,8 @@
   var S = { sessao: ler(K_SESSAO, null), fila: ler(K_FILA, []), sinc: ler(K_SINC, { registros: null, estado: null }),
             reserva: ler(K_RESERVA, {}), enviando: false, online: navigator.onLine !== false, aoMudar: null, ouvintes: [],
             filaEm: +(localStorage.getItem(K_FILA_EM) || 0), filaPronta: false, novos: [], erroFila: false, recusados: ler(K_RECUSADOS, []) };
+  /* veio da versão nova: falta no aparelho o que ela deixava só no banco. Relê a lista inteira uma vez, sem apagar nada; a fila de envio e as vendas abertas ficam como estão */
+  try { if (localStorage.getItem('nave-hist-ok')) { S.reler = S.volta = true; delete S.sinc.carga; if (S.sinc.estadoCarga) { delete S.sinc.estadoCarga; S.sinc.estado = null; } } } catch (e) {}
 
   /* Fase 2 da auditoria (21/12/2026): sessão individual dada pelo SERVIDOR depois do PIN (pin_entrar). O token vai no
      cabeçalho x-nave-sessao; o banco decide o que cada pessoa pode fazer. Na Gestão fica só na aba (sessionStorage).
@@ -247,7 +249,7 @@
   S.versoes = ler(K_VERSOES, null); S.versoesProntas = !!(S.versoes && S.versoes.__prontas); if (!S.versoes) S.versoes = {};
   S.temVersao = !!S.versoes.__temVersao;
   /* VEN-001 (21/12/2026): app fechado no meio da releitura → recomeça a releitura (antes ficava pela metade para sempre) */
-  S.reler = S.temVersao && !S.versoesProntas;
+  S.reler = S.volta || (S.temVersao && !S.versoesProntas);
   function gravarVersoes() { gravar(K_VERSOES, S.versoes); }
   function sessaoValida() { return !!(S.pinSess && S.pinSess.token && Date.parse(S.pinSess.expira_em) > Date.now()); }
   function cabecalhos() {
@@ -427,8 +429,10 @@
     if (desde && cheio[tabela] && cheio[tabela].k != null) /* continuação da página cheia: (hora, chave) depois da última linha lida — linhas com a mesma hora não se perdem */
       filtro = '&or=' + encodeURIComponent('(atualizado_em.gt.' + aspas(desde) + ',and(atualizado_em.eq.' + aspas(desde) + ',' + chaveCol + '.gt.' + aspas(cheio[tabela].k) + '))');
     else if (desde) { var t = Date.parse(desde); filtro = '&atualizado_em=gt.' + encodeURIComponent(isNaN(t) ? desde : new Date(t - SOBREPOSICAO).toISOString()); }
-    var q = tabela + '?select=*&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
-    var linhas = await rest('GET', q);
+    /* VERSÃO DE RETORNO (01/01/2027): aparelho que já usou a versão "OS sem limite" tem códigos no lugar das fotos. Lê a OS do mesmo jeito (sem fotos); a foto vem ao abrir */
+    var leve = tabela === 'registros' && !S.semLeve, linhas, resto = '&order=atualizado_em.asc,' + chaveCol + '.asc&limit=500' + filtro;
+    try { linhas = await rest('GET', tabela + '?select=' + (leve ? 'os,versao,versao_base,atualizado_em,atualizado_por,aparelho,por_verificado,dados:os_leve' : '*') + resto, undefined, undefined); S.leve = leve || S.leve; }
+    catch (e) { if (!leve || e.status !== 400) throw e; S.semLeve = true; return puxar(tabela, chaveCol); }
     cheio[tabela] = linhas.length === 500 ? { k: linhas[linhas.length - 1][chaveCol] } : null;
     linhas.forEach(function (l) {
       var pendente = S.fila.some(function (x) { return x.k === l[chaveCol] && x.t === (tabela === 'registros' ? 'os' : 'estado'); });
@@ -449,7 +453,7 @@
     if (!S.filaPronta) { setTimeout(sincronizar, 300); return; } /* espera ler a fila guardada antes de receber dados de fora */
     if (S.reler) { S.reler = false; S.relendo = true; S.sinc.registros = null; cheio = {}; visto = {}; }
     try { await enviar(); var n = await puxar('registros', 'os');
-      if (S.relendo && n < 500) { S.relendo = false; S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); await enviar(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
+      if (S.relendo && n < 500) { S.relendo = false; if (S.volta) { S.volta = false; try { localStorage.removeItem('nave-hist-ok'); } catch (e) {} } S.versoesProntas = S.versoes.__prontas = true; gravarVersoes(); await enviar(); } await puxar('estado', 'chave'); if (n === 500) setTimeout(sincronizar, 50);
       await completarReservas(); S.online = true; if (!S.pronto) { S.pronto = true; avisar(); } }
     catch (e) { S.online = !(e instanceof TypeError); }
     avisar();
