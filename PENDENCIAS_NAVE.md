@@ -125,14 +125,18 @@ gerência sai sozinha após 15 min parada · troca de todos os PINs após a impl
   Reproduzido de novo em 21/12/2026 com registros de teste da branch (o app envia a OS com número vazio). **Banco principal: 0 casos** (conferido só com leitura).
   O app sempre grava o número; só registros criados fora do app (testes, rotinas) teriam esse formato. **Como:** conferir se alguma rotina grava OS sem o campo; não mudar o app sem autorização.
 
-### GES-003 · Gestão · P1 · ANTES-OPERAÇÃO-COMERCIAL · Pendente · 21/12/2026
-- **O quê (achado na homologação, já existe na `main`, NÃO é regressão):** algumas telas da Gestão leem só as OS mais recentes (ordem: última alteração), sem aviso.
-- **Afetado (lê direto as OS):**
-  - Início da Gestão (`gestao.src.js`, 500 OS, atualiza a cada 20 s): vendido e recebido hoje, nº de vendas, vendas por consultora, laboratório atrasado (>10 dias),
-    óculos prontos aguardando retirada.
-  - `fluxo.js` (1.000 OS): Fluxo do dia, "Quem mexeu" (eventos das OS), lista de OS e etapas, Início (vendas sem pagamento e pendências fiscais).
-- **Não afetado:** comissões, financeiro, caixa, mês, painel, vendas, clientes, estoque e Litz Cam (cálculo no banco, funções `ges_*`, sem esse limite).
-- **Quando vira problema:** a partir de ~500 OS na NAVE (hoje: 1). **Como:** paginação/consulta no banco, antes da operação comercial; sem reestruturar a Gestão.
+### GES-003 · Gestão e app · P1 · ANTES-OPERAÇÃO-COMERCIAL (OBRIGATÓRIA, decisão do Synnuhê de 31/12/2026) · Em homologação · 21/12/2026
+- **Regras dele (31/12/2026):** nada de só aumentar o limite; OS pendente nunca some por antiguidade; histórico concluído com filtros, pesquisa e paginação; indicadores sobre todas as OS;
+  sem infraestrutura adicional; resultados antes de publicar.
+- **O que limitava:** Gestão lia as 500 (Início) ou 1.000 (Fluxo do dia, Quem mexeu, OS, Notas) OS alteradas por último; a lista do app mostrava 80 por aba; e cada aparelho novo baixava
+  a base inteira. Medido com OS fictícias sem foto: com 5.000, a página da versão atual caiu por falta de memória na máquina de teste (7 GB).
+- **Solução (branch `comercial/os-sem-limite`, sobre o pull request 10):** o Postgres calcula a situação de cada OS na gravação (colunas calculadas em `registros`, sem gatilho nem tabela nova);
+  funções de leitura `ges_os_*`, `os_historico`, `os_vendido`. O aparelho guarda todas as em aberto + as recentes; as concluídas antigas vêm por página, busca, QR, ficha do cliente ou ao abrir.
+- **Mesma limitação em outros módulos, corrigida junto:** reservas ativas, trocas de folga pendentes, perguntas da equipe sem resposta e lembretes em aberto agora vêm todos.
+- **Correções que vieram junto:** venda sem óculos de grau aparecia para sempre como "Na loja" na Gestão; a fase da Gestão passa a ser a mesma do app; OS entregue com valor a receber ganhou filtro próprio.
+- **Prova:** `testes/banco/teste_os_sem_limite.py`, `testes/volume/`, `testes/os_sem_limite.py` (500, 5.000, 50.000 e 100.000 OS; réplica local). **Falta:** prova no Supabase de homologação, teste do Synnuhê na
+  NAVE TESTE, autorização para o banco principal e para publicar. Ordem: primeiro o banco, depois o app. Para voltar: primeiro o app, depois o DESFAZER.
+- **Não resolvido aqui:** as fotos continuam dentro da OS (VEN-015). Com foto em toda OS, o aparelho novo ainda baixa as fotos das OS em aberto e recentes.
 
 ## B. DURANTE A IMPLANTAÇÃO
 
