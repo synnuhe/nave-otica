@@ -1,5 +1,5 @@
 /* OS FICTÍCIAS do roteiro da NAVE TESTE (01/01/2027). SOMENTE no banco de homologação. Rodar de novo devolve as três ao estado inicial. As fotos são desenhos. */
-do $t$ declare b text := 'https://raw.githubusercontent.com/synnuhe/nave-otica/__COMMIT__/testes/homolog/'; r text; c text; h bigint := (extract(epoch from now())*1000)::bigint - 400*86400000::bigint; i record; begin
+do $t$ declare b text := 'https://raw.githubusercontent.com/synnuhe/nave-otica/fc20f64d79c27868056506599d46f632fc45e98a/testes/homolog/'; r text; c text; h bigint := (extract(epoch from now())*1000)::bigint - 400*86400000::bigint; i record; begin
   if not exists(select 1 from pg_namespace where nspname='guardian') or (select count(*) from public.ss_vendas) > 100 then raise exception 'NAO E A HOMOLOGACAO'; end if;
   create extension if not exists http with schema extensions;
   r := 'data:image/jpeg;base64,'||replace(encode(extensions.text_to_bytea((extensions.http_get(b||'foto_rosto.jpg')).content),'base64'),E'\n','');
